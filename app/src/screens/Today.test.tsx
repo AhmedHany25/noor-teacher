@@ -61,7 +61,7 @@ describe('Today shortcuts and timeline', () => {
     renderApp('/', seed, { now: NOW })
     const nav = screen.getByRole('navigation', { name: 'اختصارات' })
     expect(within(nav).getByRole('link', { name: /الحلقات/ })).toHaveAttribute('href', '/groups')
-    expect(within(nav).getByRole('link', { name: /الجدول/ })).toHaveAttribute('href', '/groups?view=week')
+    expect(within(nav).getByRole('link', { name: /جدولي/ })).toHaveAttribute('href', '/schedule')
     expect(within(nav).getByRole('link', { name: 'تسجيل مبلغ مستلم' })).toHaveAttribute('href', '/payments/new')
   })
 

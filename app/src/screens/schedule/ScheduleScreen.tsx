@@ -1,0 +1,299 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { PageHeader } from '../../components/PageHeader'
+import { useCommitments, useData, useGroups, useProfile, useStudents } from '../../data/data'
+import { COMMITMENT_KINDS, type Commitment } from '../../domain/commitment'
+import { freeTimeText, hhmm, intervalText, weekSchedule, type DayPlan, type Interval, type WeekItem, type WorkDays } from '../../domain/freeTime'
+import { WEEKDAY_NAMES, WEEK_ORDER, groupTitle, time12, type Weekday } from '../../domain/schedule'
+import { useClock } from '../../lib/clock'
+import { longDate, toArabicDigits } from '../../lib/format'
+import { DEFAULT_WORK } from './scheduleSettings'
+
+const GAPS = [30, 45, 60]
+
+function hoursText(min: number): string {
+  const h = Math.round((min / 60) * 10) / 10
+  return h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : `${toArabicDigits(h)} ساعة`
+}
+
+/** «الاثنين ٥:٠٠–٦:٠٠ م، الأربعاء …» or the date of a one-off commitment. */
+function whenText(c: Commitment): string {
+  if (c.once) return `${longDate(c.once.date)}، ${time12(c.once.from)} – ${time12(c.once.to)}`
+  return [...c.slots]
+    .sort((a, b) => WEEK_ORDER.indexOf(a.weekday) - WEEK_ORDER.indexOf(b.weekday))
+    .map((s) => `${WEEKDAY_NAMES[s.weekday]} ${time12(s.from)} – ${time12(s.to)}`)
+    .join('، ')
+}
+
+/** Route: /schedule — «جدولي»: lessons, commitments and free time for the week, and the commitments list. */
+export function ScheduleScreen() {
+  const { repos, notify } = useData()
+  const { today } = useClock()
+  const { items: groups } = useGroups()
+  const { items: students } = useStudents()
+  const { items: commitments } = useCommitments()
+  const { profile } = useProfile()
+  const work = profile.workHours ?? DEFAULT_WORK
+  const workDays = profile.workDays ?? {}
+  const minGap = profile.minFreeGap ?? 30
+  const plan = weekSchedule({ groups, commitments, today, work, workDays, minGap })
+  const text = freeTimeText(plan)
+  const [openFree, setOpenFree] = useState<string>()
+
+  const lessonMinutes = plan.reduce((n, d) => n + d.minutes, 0)
+  const commitMinutes = plan.reduce((n, d) => n + d.items.filter((x) => x.type === 'commitment').reduce((m, x) => m + (x.to - x.from), 0), 0)
+  const freeMinutes = plan.reduce((n, d) => n + d.free.reduce((m, f) => m + (f.to - f.from), 0), 0)
+  const clashes = plan.reduce((n, d) => n + d.items.filter((x) => x.clash).length, 0)
+
+  const titleOf = (x: WeekItem) => (x.type === 'lesson' ? groupTitle(groups.find((g) => g.id === x.groupId)!, students) : x.name)
+  const setWorkDay = (d: Weekday, v: WorkDays[Weekday] | 'same') => {
+    const next: WorkDays = { ...workDays }
+    if (v === 'same') delete next[d]
+    else next[d] = v
+    repos.profile.patch({ workDays: next })
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      notify('اتنسخت مواعيدك الفاضية')
+    } catch {
+      notify('مقدرتش أنسخ. ابعتها بواتساب من الزرار التاني.')
+    }
+  }
+
+  const active = commitments.filter((c) => !c.archived && (!c.once || c.once.date >= today) && (!c.endDate || c.endDate >= today))
+  const past = commitments.length - active.length
+
+  return (
+    <>
+      <PageHeader
+        title="جدولي"
+        subtitle="الحلقات والتزاماتك والوقت الفاضي"
+        action={
+          <Link to="/commitments/new" className="btn btn-ghost-light">
+            + التزام
+          </Link>
+        }
+      />
+
+      <section className="stats stats-4" aria-label="الأسبوع بالأرقام">
+        <div className="stat stat-good">
+          <b>{toArabicDigits(plan.reduce((n, d) => n + d.lessons, 0))}</b>
+          <span>حصة · {hoursText(lessonMinutes)}</span>
+        </div>
+        <div className="stat">
+          <b>{hoursText(commitMinutes)}</b>
+          <span>التزامات</span>
+        </div>
+        <div className="stat">
+          <b>{hoursText(freeMinutes)}</b>
+          <span>وقت فاضي</span>
+        </div>
+        <div className={clashes ? 'stat stat-warn' : 'stat'}>
+          <b>{toArabicDigits(clashes ? Math.ceil(clashes / 2) : 0)}</b>
+          <span>تعارض</span>
+        </div>
+      </section>
+
+      <ul className="sched-days" aria-label="أيام الأسبوع">
+        {plan.map((d) => (
+          <DayCard
+            key={d.weekday}
+            d={d}
+            titleOf={titleOf}
+            openFree={openFree}
+            onFree={(k) => setOpenFree(openFree === k ? undefined : k)}
+          />
+        ))}
+      </ul>
+
+      <div className="form-actions week-actions">
+        <button type="button" className="btn btn-primary" onClick={() => void copy()}>
+          نسخ مواعيدي الفاضية
+        </button>
+        <a className="btn btn-quiet btn-wa" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+          إرسال بواتساب
+        </a>
+      </div>
+      <p className="field-hint">الرسالة فيها الأوقات الفاضية بس، من غير تفاصيل التزاماتك.</p>
+
+      <section className="lesson-section card" aria-label="التزاماتي">
+        <div className="message-head">
+          <h2 className="lesson-section-title">التزاماتي</h2>
+          <Link to="/commitments/new" className="btn btn-quiet">
+            + إضافة
+          </Link>
+        </div>
+        {active.length === 0 ? (
+          <p className="field-hint">ضيف التزاماتك (تسميع على شيخ، شغل، دراسة…) عشان الجدول والوقت الفاضي يبقوا مظبوطين، ويوصلك تذكير بيها.</p>
+        ) : (
+          <ul className="commit-list">
+            {active.map((c) => (
+              <li key={c.id}>
+                <Link to={`/commitments/${c.id}`} className={`commit-row ck-${c.kind}`}>
+                  <span className="commit-icon" aria-hidden="true">
+                    {COMMITMENT_KINDS[c.kind].icon}
+                  </span>
+                  <span className="commit-main">
+                    <b>{c.name}</b>
+                    <span>{whenText(c)}</span>
+                    <small>
+                      {COMMITMENT_KINDS[c.kind].label}
+                      {c.remindMinutes ? ` · تذكير قبلها بـ ${toArabicDigits(c.remindMinutes)} دقيقة` : ''}
+                      {c.place ? ` · ${c.place}` : ''}
+                    </small>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {past > 0 && <p className="field-hint">{toArabicDigits(past)} التزام خلص أو اتأرشف.</p>}
+      </section>
+
+      <details className="more card sched-settings">
+        <summary>ساعات الشغل والإجازات</summary>
+        <div className="more-body">
+          <div className="form-row">
+            <label className="field">
+              <span>بداية الشغل</span>
+              <input type="time" value={work.from} onChange={(e) => e.target.value && repos.profile.patch({ workHours: { ...work, from: e.target.value } })} />
+            </label>
+            <label className="field">
+              <span>نهاية الشغل</span>
+              <input type="time" value={work.to} onChange={(e) => e.target.value && repos.profile.patch({ workHours: { ...work, to: e.target.value } })} />
+            </label>
+            <label className="field">
+              <span>أقل وقت يتحسب فاضي</span>
+              <select value={minGap} onChange={(e) => repos.profile.patch({ minFreeGap: Number(e.target.value) })}>
+                {GAPS.map((g) => (
+                  <option key={g} value={g}>
+                    {g === 60 ? 'ساعة' : `${toArabicDigits(g)} دقيقة`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <ul className="workday-list">
+            {WEEK_ORDER.map((d) => {
+              const v = workDays[d]
+              const state = !(d in workDays) ? 'same' : v === null ? 'off' : 'custom'
+              return (
+                <li key={d}>
+                  <b>{WEEKDAY_NAMES[d]}</b>
+                  <select aria-label={`ساعات ${WEEKDAY_NAMES[d]}`} value={state} onChange={(e) => setWorkDay(d, e.target.value === 'same' ? 'same' : e.target.value === 'off' ? null : { ...work })}>
+                    <option value="same">مثل باقي الأيام</option>
+                    <option value="custom">ساعات خاصة</option>
+                    <option value="off">إجازة</option>
+                  </select>
+                  {state === 'custom' && v && (
+                    <span className="day-span">
+                      <input type="time" aria-label={`من ${WEEKDAY_NAMES[d]}`} value={v.from} onChange={(e) => e.target.value && setWorkDay(d, { ...v, from: e.target.value })} />
+                      <span aria-hidden="true">–</span>
+                      <input type="time" aria-label={`إلى ${WEEKDAY_NAMES[d]}`} value={v.to} onChange={(e) => e.target.value && setWorkDay(d, { ...v, to: e.target.value })} />
+                    </span>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </details>
+    </>
+  )
+}
+
+function DayCard({ d, titleOf, openFree, onFree }: { d: DayPlan; titleOf: (x: WeekItem) => string; openFree?: string; onFree: (k: string) => void }) {
+  // The visible window: working hours, stretched to include anything outside them.
+  const starts = [d.work?.from ?? 24 * 60, ...d.items.map((x) => x.from)]
+  const ends = [d.work?.to ?? 0, ...d.items.map((x) => x.to)]
+  const from = Math.floor(Math.min(...starts) / 60) * 60
+  const to = Math.max(from + 60, Math.ceil(Math.max(...ends) / 60) * 60)
+  const span = Math.max(60, to - from)
+  const pos = (i: Interval) => ({ insetInlineStart: `${((i.from - from) / span) * 100}%`, width: `${((i.to - i.from) / span) * 100}%` })
+  const vpos = (i: Interval) => ({ top: `${((i.from - from) / span) * 100}%`, height: `${((i.to - i.from) / span) * 100}%` })
+  const rows: ({ kind: 'item'; x: WeekItem } | { kind: 'free'; f: Interval })[] = [
+    ...d.items.map((x) => ({ kind: 'item' as const, x })),
+    ...d.free.map((f) => ({ kind: 'free' as const, f })),
+  ].sort((a, b) => (a.kind === 'item' ? a.x.from : a.f.from) - (b.kind === 'item' ? b.x.from : b.f.from))
+  const empty = !d.items.length && !d.free.length
+
+  return (
+    <li className={d.off ? 'sched-day is-off' : 'sched-day'} aria-label={WEEKDAY_NAMES[d.weekday]}>
+      <div className="sched-head">
+        <b>{WEEKDAY_NAMES[d.weekday]}</b>
+        <span className="field-hint">
+          {d.off ? 'إجازة' : d.lessons ? `${toArabicDigits(d.lessons)} حصة` : 'مفيش حصص'}
+          {d.items.some((x) => x.clash) && <span className="tag tag-warn">تعارض</span>}
+        </span>
+      </div>
+
+      {!empty && (
+        <>
+          <div className="sched-bar" aria-hidden="true">
+            {d.free.map((f) => (
+              <span key={`f${f.from}`} className="seg seg-free" style={pos(f)} />
+            ))}
+            {d.items.map((x, i) => (
+              <span key={i} className={`seg ${x.type === 'lesson' ? 'seg-busy' : `seg-ck ck-${x.kind}`}${x.clash ? ' is-clash' : ''}`} style={pos(x)} />
+            ))}
+          </div>
+          <div className="sched-col" aria-hidden="true">
+            {d.free.map((f) => (
+              <span key={`f${f.from}`} className="vseg seg-free" style={vpos(f)} />
+            ))}
+            {d.items.map((x, i) => (
+              <span key={i} className={`vseg ${x.type === 'lesson' ? 'seg-busy' : `seg-ck ck-${x.kind}`}${x.clash ? ' is-clash' : ''}`} style={vpos(x)}>
+                <small>{x.type === 'lesson' ? titleOf(x) : `${COMMITMENT_KINDS[x.kind].icon} ${x.name}`}</small>
+              </span>
+            ))}
+            <span className="vscale vscale-top">{time12(hhmm(from))}</span>
+            <span className="vscale vscale-bottom">{time12(hhmm(to % 1440))}</span>
+          </div>
+        </>
+      )}
+
+      <ul className="sched-items">
+        {rows.map((r, i) =>
+          r.kind === 'item' ? (
+            <li key={i} className={`sched-item ${r.x.type === 'lesson' ? 'si-lesson' : `si-ck ck-${r.x.kind}`}${r.x.clash ? ' is-clash' : ''}`}>
+              <span className="si-time">{intervalText(r.x)}</span>
+              <span className="si-name">
+                {r.x.type === 'lesson' ? '🕌 ' : `${COMMITMENT_KINDS[r.x.kind].icon} `}
+                {titleOf(r.x)}
+              </span>
+              {r.x.type === 'commitment' ? (
+                <Link to={`/commitments/${r.x.id}`} className="link-btn" aria-label={`تعديل ${r.x.name}`}>
+                  تعديل
+                </Link>
+              ) : (
+                <Link to={`/groups/${r.x.groupId}`} className="link-btn" aria-label={`تعديل حلقة ${titleOf(r.x)}`}>
+                  تعديل
+                </Link>
+              )}
+            </li>
+          ) : (
+            <li key={i} className="sched-item si-free">
+              <button type="button" className="si-free-btn" aria-label={`فاضي ${intervalText(r.f)}`} aria-expanded={openFree === `${d.weekday}-${r.f.from}`} onClick={() => onFree(`${d.weekday}-${r.f.from}`)}>
+                <span className="si-time">{intervalText(r.f)}</span>
+                <span className="si-name">فاضي</span>
+              </button>
+              {openFree === `${d.weekday}-${r.f.from}` && (
+                <span className="si-actions">
+                  <Link to={`/groups/new?day=${d.weekday}&time=${hhmm(r.f.from)}`} className="btn btn-quiet">
+                    اعمل حلقة هنا
+                  </Link>
+                  <Link to={`/commitments/new?day=${d.weekday}&from=${hhmm(r.f.from)}`} className="btn btn-quiet">
+                    التزام هنا
+                  </Link>
+                </span>
+              )}
+            </li>
+          ),
+        )}
+        {empty && <li className="field-hint">{d.off ? 'يوم إجازة.' : 'مفيش حاجة.'}</li>}
+      </ul>
+    </li>
+  )
+}

@@ -25,7 +25,8 @@ describe('Navigation', () => {
     renderApp('/', {}, { now: NOW })
     await userEvent.click(screen.getByRole('link', { name: 'المزيد' }))
     expect(screen.getByRole('heading', { level: 1, name: 'المزيد' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /الحلقات.*الجدول الأسبوعي/ })).toHaveAttribute('href', '/groups')
+    expect(screen.getByRole('link', { name: /^الحلقات.*طلاب كل حلقة/ })).toHaveAttribute('href', '/groups')
+    expect(screen.getByRole('link', { name: /^جدولي.*الوقت الفاضي/ })).toHaveAttribute('href', '/schedule')
   })
 })
 

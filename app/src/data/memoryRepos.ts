@@ -1,3 +1,4 @@
+import type { Commitment, CommitmentInput } from '../domain/commitment'
 import type { GameContent, GameContentInput } from '../domain/gameContent'
 import type { Academy } from '../domain/academy'
 import type { Session } from '../domain/attendance'
@@ -66,7 +67,7 @@ function memRepo<T extends { id: string }, I extends object>(
 
 /** In-memory repos with the same contract as Firestore, for tests. */
 export function memoryRepos(
-  seed: { students?: Student[]; academies?: Academy[]; groups?: Group[]; sessions?: Session[]; payments?: Payment[]; gameContent?: GameContent[]; profile?: Profile; notifications?: NotificationEntry[] } = {},
+  seed: { students?: Student[]; academies?: Academy[]; groups?: Group[]; sessions?: Session[]; payments?: Payment[]; gameContent?: GameContent[]; commitments?: Commitment[]; profile?: Profile; notifications?: NotificationEntry[] } = {},
 ) {
   let legacy: Record<string, unknown> = {}
   let profile: Profile = seed.profile ?? {}
@@ -80,6 +81,7 @@ export function memoryRepos(
     devices: memRepo<Device, Omit<Device, 'id'>>('d', []),
     reminderMarks: memRepo<ReminderMark, Omit<ReminderMark, 'id'>>('r', []),
     gameContent: memRepo<GameContent, GameContentInput>('c', seed.gameContent ?? []),
+    commitments: memRepo<Commitment, CommitmentInput>('k', seed.commitments ?? []),
   }
   return {
     ...repos,

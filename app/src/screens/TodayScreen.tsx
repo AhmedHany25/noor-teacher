@@ -2,7 +2,8 @@ import { Link } from 'react-router'
 import { BookIcon, CashIcon, CircleIcon, GamesIcon, ReportIcon, TrialIcon, WeekIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 import { StudentRemindersCard } from '../components/StudentRemindersCard'
-import { useGroups, useSessions, useStudents } from '../data/data'
+import { useCommitments, useGroups, useSessions, useStudents } from '../data/data'
+import { COMMITMENT_KINDS, commitmentsOn, type CommitmentOccurrence } from '../domain/commitment'
 import { useMissedLessons } from '../data/useMissed'
 import { STATUS_TEXT, lessonStatus, sessionId, type Session } from '../domain/attendance'
 import { countryOf } from '../domain/countries'
@@ -23,6 +24,12 @@ export function TodayScreen() {
   const { items: sessions } = useSessions()
   const missedAll = useMissedLessons().missed
   const lessons = occurrencesOn(groups, today)
+  const { items: commitments } = useCommitments()
+  const todayCommitments = commitmentsOn(commitments, today)
+  const entries: ({ type: 'lesson'; time: string; o: Occurrence } | { type: 'commitment'; time: string; c: CommitmentOccurrence })[] = [
+    ...lessons.map((o) => ({ type: 'lesson' as const, time: o.time, o })),
+    ...todayCommitments.map((c) => ({ type: 'commitment' as const, time: c.from, c })),
+  ].sort((a, b) => a.time.localeCompare(b.time))
   const active = lessons.filter((o) => !o.cancelledBy)
   const next = active.find((o) => o.time >= nowTime)
   const recorded = active.filter((o) => sessions.some((s) => s.id === sessionId(o.groupId, o.date))).length
@@ -101,9 +108,9 @@ export function TodayScreen() {
           <span className="shortcut-icon"><TrialIcon /></span>
           تجريبية
         </Link>
-        <Link to="/groups?view=week" className="shortcut">
+        <Link to="/schedule" className="shortcut">
           <span className="shortcut-icon"><WeekIcon /></span>
-          الجدول
+          جدولي
         </Link>
         <Link
           to={reportsTo}
@@ -161,18 +168,20 @@ export function TodayScreen() {
 
       <StudentRemindersCard />
 
-      {lessons.length === 0 ? (
+      {lessons.length === 0 && todayCommitments.length === 0 ? (
         <section className="empty card">
           <h2>لا توجد حصص اليوم</h2>
           <p>
-            يوم راحة. مواعيد باقي الأيام في <Link to="/attendance">الحضور والغياب</Link>.
+            يوم راحة. مواعيد باقي الأيام في <Link to="/schedule">جدولي</Link>.
           </p>
         </section>
       ) : (
         <ol className="timeline" aria-label="حصص اليوم">
-          {lessons.map((o, i) => {
+          {entries.map((e, i) => {
+            const showNow = e.time > nowTime && i > 0 && entries[i - 1].time <= nowTime
+            if (e.type === 'commitment') return <CommitmentRow key={`c-${e.c.id}-${e.c.from}`} c={e.c} past={e.c.to <= nowTime} now={e.c.from <= nowTime && nowTime < e.c.to} showNow={showNow} />
+            const o = e.o
             const group = groupOf(o)
-            const showNow = o.time > nowTime && (i === 0 || lessons[i - 1].time <= nowTime)
             return (
               <TimelineRow
                 key={`${o.groupId}-${o.time}`}
@@ -181,7 +190,7 @@ export function TodayScreen() {
                 session={sessions.find((s) => s.id === sessionId(o.groupId, o.date))}
                 isNext={o === next}
                 past={o.time <= nowTime}
-                showNow={showNow && i > 0}
+                showNow={showNow}
                 href={`/attendance?date=${today}&focus=${o.groupId}`}
                 localTimes={localTimes(o, group.studentIds, students, timeZone)}
               />
@@ -190,6 +199,33 @@ export function TodayScreen() {
         </ol>
       )}
     </>
+  )
+}
+
+/** A commitment on today's timeline, in its kind's colour. */
+function CommitmentRow({ c, past, now, showNow }: { c: CommitmentOccurrence; past: boolean; now: boolean; showNow: boolean }) {
+  return (
+    <li className={`tl-row tl-commit ck-${c.kind}${past ? ' is-past' : ''}`}>
+      {showNow && (
+        <span className="tl-now" aria-hidden="true">
+          <span>دلوقتي</span>
+        </span>
+      )}
+      <span className="tl-time">{time12(c.from)}</span>
+      <span className="tl-dot" aria-hidden="true" />
+      <Link to={`/commitments/${c.id}`} className="tl-card">
+        <span className="tl-main">
+          <span className="tl-title">
+            {COMMITMENT_KINDS[c.kind].icon} {c.name}
+          </span>
+          <span className="tl-meta">
+            لحد {time12(c.to)}
+            {c.place ? ` · ${c.place}` : ''}
+          </span>
+        </span>
+        <span className="tl-tags">{now ? <span className="tag tag-next">دلوقتي</span> : <span className="tag">{COMMITMENT_KINDS[c.kind].label}</span>}</span>
+      </Link>
+    </li>
   )
 }
 

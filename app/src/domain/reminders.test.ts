@@ -116,3 +116,17 @@ describe('student reminder nudge', () => {
     expect(at('09:05')).toEqual([])
   })
 })
+
+describe('commitment reminders', () => {
+  const sheikh = { id: 'c1', name: 'تسميع على الشيخ', kind: 'sheikh' as const, slots: [{ weekday: 5 as const, from: '20:00', to: '21:00' }], remindMinutes: 30, place: 'المسجد' }
+  const withCommitments = (nowTime: string, sent: string[] = []) =>
+    dueReminders({ today: FRI, nowTime, groups: [], students, sessions: [], settings: { ...DEFAULT_NOTIFY, eodOn: false }, sent: new Set(sent), commitments: [sheikh] })
+
+  it('reminds within the commitment own lead time, once', () => {
+    expect(withCommitments('19:20')).toEqual([])
+    const [r] = withCommitments('19:40')
+    expect(r).toMatchObject({ key: `commit:c1:${FRI}:20:00`, title: '📖 تسميع على الشيخ بعد ٢٠ دقيقة', url: '/schedule' })
+    expect(r.body).toContain('المسجد')
+    expect(withCommitments('19:45', [r.key])).toEqual([])
+  })
+})

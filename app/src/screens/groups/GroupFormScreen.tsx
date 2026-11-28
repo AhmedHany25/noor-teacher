@@ -2,7 +2,9 @@ import { PageHeader } from '../../components/PageHeader'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Field } from '../../components/Field'
-import { useData, useGroups, useSessions, useStudents } from '../../data/data'
+import { useCommitments, useData, useGroups, useProfile, useSessions, useStudents } from '../../data/data'
+import { clashesWith, intervalText, minutesOfTime, weekSchedule } from '../../domain/freeTime'
+import { DEFAULT_WORK } from '../schedule/scheduleSettings'
 import {
   WEEKDAY_NAMES,
   WEEK_ORDER,
@@ -51,14 +53,30 @@ function GroupForm({ group, students, lastGroup }: { group?: Group; students: St
     const pre = params.get('student')
     return pre && students.some((s) => s.id === pre) ? [pre] : []
   })
-  const [times, setTimes] = useState<Partial<Record<Weekday, string>>>(() =>
-    Object.fromEntries((group?.slots ?? []).map((s) => [s.weekday, s.time])),
-  )
+  const [times, setTimes] = useState<Partial<Record<Weekday, string>>>(() => {
+    if (group) return Object.fromEntries(group.slots.map((s) => [s.weekday, s.time]))
+    // Opened from a free time on «جدولي».
+    const day = params.get('day')
+    const time = params.get('time')
+    return day !== null && time ? { [Number(day)]: time } : {}
+  })
   const [durationMin, setDurationMin] = useState(group?.durationMin ?? lastGroup?.durationMin ?? 30)
   const [startDate, setStartDate] = useState(group?.startDate ?? today)
   const [name, setName] = useState(group?.name ?? '')
   const [archived, setArchived] = useState(group?.archived ?? false)
   const [taken, setTaken] = useState('')
+  const { items: allGroups } = useGroups()
+  const { items: commitments } = useCommitments()
+  const { profile } = useProfile()
+  const plan = weekSchedule({ groups: allGroups, commitments, today, work: profile.workHours ?? DEFAULT_WORK })
+  const clashes = (Object.entries(times) as [string, string][]).flatMap(([d, t]) =>
+    t
+      ? clashesWith(plan, Number(d) as Weekday, { from: minutesOfTime(t), to: minutesOfTime(t) + durationMin }, { groupId: group?.id }).map((x) => ({
+          day: Number(d) as Weekday,
+          x,
+        }))
+      : [],
+  )
   const [askTaken, setAskTaken] = useState(false)
   const { items: sessions } = useSessions()
   // Only students with nothing recorded yet can have lessons from before the app.
@@ -159,6 +177,20 @@ function GroupForm({ group, students, lastGroup }: { group?: Group; students: St
         </div>
         {errors.slots && <p className="field-error">{errors.slots}</p>}
       </fieldset>
+
+      {clashes.length > 0 && (
+        <div className="clash-note" role="alert">
+          <b>⚠️ في تعارض:</b>
+          <ul>
+            {clashes.map(({ day, x }, i) => (
+              <li key={i}>
+                {WEEKDAY_NAMES[day]}: {x.type === 'commitment' ? x.name : `حصة ${groupTitle(allGroups.find((g) => g.id === x.groupId)!, students)}`} (
+                {intervalText(x)})
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="form-row">
         <Field id="duration" label="مدة الحصة">

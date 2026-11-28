@@ -18,6 +18,8 @@ import { GameContentScreen } from './screens/games/GameContentScreen'
 import { GamePlayScreen, GameSeriesScreen } from './screens/games/GamePlayScreen'
 import { GamesScreen } from './screens/games/GamesScreen'
 import { MoreScreen } from './screens/MoreScreen'
+import { CommitmentFormScreen } from './screens/schedule/CommitmentFormScreen'
+import { ScheduleScreen } from './screens/schedule/ScheduleScreen'
 import { MushafScreen } from './screens/mushaf/MushafScreen'
 import { NotificationsScreen } from './screens/NotificationsScreen'
 import { PlannedScreen } from './screens/PlannedScreen'
@@ -97,6 +99,9 @@ function SignedInApp({ uid, makeRepos }: { uid: string; makeRepos: (uid: string)
           <Route path="settings" element={<SettingsScreen />} />
           <Route path="more" element={<MoreScreen />} />
           <Route path="mushaf" element={<MushafScreen />} />
+          <Route path="schedule" element={<ScheduleScreen />} />
+          <Route path="commitments/new" element={<CommitmentFormScreen />} />
+          <Route path="commitments/:id" element={<CommitmentFormScreen />} />
           <Route path="games" element={<GamesScreen />} />
           <Route path="games/content" element={<GameContentScreen />} />
           <Route path="games/series" element={<GameSeriesScreen />} />

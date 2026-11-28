@@ -69,6 +69,7 @@ export function firestoreRepos(db: Firestore, uid: string, onWriteError: (e: Err
     devices: repo(db, [...base, 'devices'], onWriteError),
     reminderMarks: repo(db, [...base, 'studentReminders'], onWriteError),
     gameContent: repo(db, [...base, 'gameContent'], onWriteError),
+    commitments: repo(db, [...base, 'commitments'], onWriteError),
     notifications: {
       subscribe: (cb, onError) =>
         onSnapshot(

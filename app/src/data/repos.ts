@@ -1,6 +1,8 @@
 import type { Academy, AcademyInput } from '../domain/academy'
 import type { Session, SessionInput } from '../domain/attendance'
+import type { Commitment, CommitmentInput } from '../domain/commitment'
 import type { Payment, PaymentInput } from '../domain/dues'
+import type { WorkDays } from '../domain/freeTime'
 import type { GameContent, GameContentInput } from '../domain/gameContent'
 import type { BackupData } from '../domain/importData'
 import type { NotifySettings } from '../domain/reminders'
@@ -32,6 +34,10 @@ export type Profile = {
   notifySeenAt?: number
   /** Working hours for the free-time view, Egypt time "HH:mm". */
   workHours?: { from: string; to: string }
+  /** Working hours per weekday (`null` = day off), overriding `workHours`. */
+  workDays?: WorkDays
+  /** Shortest gap counted as free time, in minutes. */
+  minFreeGap?: number
   /** The teacher asked for a test notification at this time (ms); the sender delivers it and clears it. */
   testPushAt?: number
   /** The ready-made games content was loaded once (so deleted items do not come back). */
@@ -61,6 +67,7 @@ export type Repos = {
   devices: CollectionRepo<Device, Omit<Device, 'id'>>
   reminderMarks: CollectionRepo<ReminderMark, Omit<ReminderMark, 'id'>>
   gameContent: CollectionRepo<GameContent, GameContentInput>
+  commitments: CollectionRepo<Commitment, CommitmentInput>
   profile: ProfileRepo
   /** Delivered reminders of the last 30 days, newest first. */
   notifications: { subscribe: (cb: (list: NotificationEntry[]) => void, onError: (e: Error) => void) => Unsubscribe }

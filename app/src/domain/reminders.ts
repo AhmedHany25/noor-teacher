@@ -1,3 +1,4 @@
+import { COMMITMENT_KINDS, commitmentsOn, type Commitment } from './commitment'
 import type { Academy } from './academy'
 import { sessionId, type Session } from './attendance'
 import { groupTitle, occurrencesOn, time12, type Group } from './schedule'
@@ -52,8 +53,10 @@ export function dueReminders(input: {
   /** For student reminders: the academies (their reminder hours) and the reminders already sent from the app. */
   academies?: Academy[]
   marked?: Set<string>
+  /** The teacher's own commitments, each with its own reminder time. */
+  commitments?: Commitment[]
 }): Reminder[] {
-  const { today, nowTime, groups, students, sessions, settings, sent, academies = [], marked = new Set<string>() } = input
+  const { today, nowTime, groups, students, sessions, settings, sent, academies = [], marked = new Set<string>(), commitments = [] } = input
   const now = minutesOf(nowTime)
   const lessons = occurrencesOn(groups, today).filter((o) => !o.cancelledBy)
   const title = (groupId: string) => {
@@ -112,6 +115,21 @@ export function dueReminders(input: {
       title: `ذكّر ${name} بحصة ${r.date === today ? '' : 'بكرة '}الساعة ${time12(r.time)}`,
       body: 'افتح التطبيق وابعت التذكير لولي الأمر على واتساب بضغطة.',
       url: '/',
+    })
+  }
+
+  // The teacher's commitments (reciting to their sheikh, work…), each with its own lead time.
+  for (const c of commitmentsOn(commitments, today)) {
+    const lead = commitments.find((x) => x.id === c.id)?.remindMinutes
+    if (!lead) continue
+    const wait = minutesOf(c.from) - now
+    const key = `commit:${c.id}:${today}:${c.from}`
+    if (wait < 0 || wait > lead || sent.has(key)) continue
+    out.push({
+      key,
+      title: `${COMMITMENT_KINDS[c.kind].icon} ${c.name} ${wait === 0 ? 'دلوقتي' : `بعد ${ar(wait)} ${minutesWord(wait)}`}`,
+      body: `من ${time12(c.from)} لحد ${time12(c.to)}${c.place ? `، ${c.place}` : ''}`,
+      url: '/schedule',
     })
   }
 

@@ -9,6 +9,7 @@ import { cert, initializeApp, type ServiceAccount } from 'firebase-admin/app'
 import { FieldValue, getFirestore, type DocumentReference } from 'firebase-admin/firestore'
 import { getMessaging } from 'firebase-admin/messaging'
 import type { Academy } from '../src/domain/academy'
+import type { Commitment } from '../src/domain/commitment'
 import type { Session } from '../src/domain/attendance'
 import { DEFAULT_NOTIFY, dueReminders, type NotifySettings, type Reminder } from '../src/domain/reminders'
 import type { Group } from '../src/domain/schedule'
@@ -51,13 +52,14 @@ async function main() {
     }
     if (quiet) continue
 
-    const [profile, groupsSnap, studentsSnap, sessionsSnap, logSnap, academiesSnap] = await Promise.all([
+    const [profile, groupsSnap, studentsSnap, sessionsSnap, logSnap, academiesSnap, commitmentsSnap] = await Promise.all([
       user.get(),
       user.collection('groups').get(),
       user.collection('students').get(),
       user.collection('sessions').where('date', '==', today).get(),
       user.collection('notifyLog').where('date', '==', today).get(),
       user.collection('academies').get(),
+      user.collection('commitments').get(),
     ])
     // Student reminders the teacher already sent from the app (keys contain the lesson date).
     const marksSnap = await user.collection('studentReminders').where('sentAt', '>=', Date.now() - 2 * 86_400_000).get()
@@ -72,6 +74,7 @@ async function main() {
       sent: new Set(logSnap.docs.map((d) => d.id)),
       academies: academiesSnap.docs.map((d) => ({ ...(d.data() as Omit<Academy, 'id'>), id: d.id })),
       marked: new Set(marksSnap.docs.map((d) => d.id)),
+      commitments: commitmentsSnap.docs.map((d) => ({ ...(d.data() as Omit<Commitment, 'id'>), id: d.id })),
     })
     if (!due.length) continue
 

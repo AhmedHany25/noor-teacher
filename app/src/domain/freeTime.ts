@@ -1,12 +1,31 @@
+import { weeklyCommitments, type Commitment, type CommitmentKind, type Span } from './commitment'
 import { WEEKDAY_NAMES, WEEK_ORDER, time12, type Group, type Weekday } from './schedule'
 
 export type Interval = { from: number; to: number } // minutes since midnight
-export type DayPlan = { weekday: Weekday; busy: Interval[]; free: Interval[]; lessons: number; minutes: number }
+
+/** Something on the weekly schedule: a lesson of a group, or one of the teacher's commitments. */
+export type WeekItem = Interval & ({ type: 'lesson'; groupId: string } | { type: 'commitment'; id: string; name: string; kind: CommitmentKind }) & { clash?: boolean }
+
+export type DayPlan = {
+  weekday: Weekday
+  /** Day off: no working hours, so no free time is offered. */
+  off: boolean
+  work?: Interval
+  items: WeekItem[]
+  busy: Interval[]
+  free: Interval[]
+  lessons: number
+  minutes: number
+}
+
+/** Working hours per weekday; `null` = day off. Missing days use the general hours. */
+export type WorkDays = Partial<Record<Weekday, Span | null>>
 
 const minutesOf = (t: string) => {
   const [h, m] = t.split(':').map(Number)
   return h * 60 + m
 }
+const endOf = (t: string) => (t === '00:00' ? 1440 : minutesOf(t))
 export const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 
 function merge(list: Interval[]): Interval[] {
@@ -15,40 +34,94 @@ function merge(list: Interval[]): Interval[] {
   for (const x of sorted) {
     const last = out.at(-1)
     if (last && x.from <= last.to) last.to = Math.max(last.to, x.to)
-    else out.push({ ...x })
+    else out.push({ from: x.from, to: x.to })
   }
   return out
 }
 
+const overlaps = (a: Interval, b: Interval) => a.from < b.to && b.from < a.to
+
 /**
- * The weekly picture: for each day (Saturday first), the busy intervals from the groups'
- * regular slots, and the free gaps of at least `minGap` minutes within working hours.
- * Groups that ended before `today` are left out.
+ * The weekly picture: for each day (Saturday first), the lessons and weekly commitments, what clashes,
+ * and the free gaps of at least `minGap` minutes within that day's working hours.
  */
-export function weekPlan(groups: Group[], today: string, work: { from: string; to: string }, minGap = 30): DayPlan[] {
-  const active = groups.filter((g) => !g.archived && (!g.endDate || g.endDate >= today))
-  const start = minutesOf(work.from)
-  const end = work.to === '00:00' ? 1440 : minutesOf(work.to)
+export function weekSchedule(input: {
+  groups: Group[]
+  commitments?: Commitment[]
+  today: string
+  work: Span
+  workDays?: WorkDays
+  minGap?: number
+}): DayPlan[] {
+  const { today, work, workDays = {}, minGap = 30 } = input
+  const active = input.groups.filter((g) => !g.archived && !g.trial && (!g.endDate || g.endDate >= today))
+  const commitments = weeklyCommitments(input.commitments ?? [], today)
   return WEEK_ORDER.map((weekday) => {
-    const raw: Interval[] = []
+    const items: WeekItem[] = []
     for (const g of active) {
       for (const s of g.slots) {
         if (s.weekday !== weekday) continue
         const from = minutesOf(s.time)
-        raw.push({ from, to: Math.min(1440, from + g.durationMin) })
+        items.push({ type: 'lesson', groupId: g.id, from, to: Math.min(1440, from + g.durationMin) })
       }
     }
-    const busy = merge(raw)
-    const free: Interval[] = []
-    let cursor = start
-    for (const b of busy) {
-      if (b.to <= start || b.from >= end) continue
-      if (b.from - cursor >= minGap) free.push({ from: cursor, to: Math.min(b.from, end) })
-      cursor = Math.max(cursor, b.to)
+    for (const c of commitments) {
+      for (const s of c.slots) {
+        if (s.weekday === weekday) items.push({ type: 'commitment', id: c.id, name: c.name, kind: c.kind, from: minutesOf(s.from), to: endOf(s.to) })
+      }
     }
-    if (end - cursor >= minGap) free.push({ from: cursor, to: end })
-    return { weekday, busy, free, lessons: raw.length, minutes: raw.reduce((n, x) => n + (x.to - x.from), 0) }
+    items.sort((a, b) => a.from - b.from || a.to - b.to)
+    // Two things at the same time: a lesson over a commitment, or two lessons.
+    for (let i = 0; i < items.length; i++)
+      for (let j = i + 1; j < items.length; j++) if (overlaps(items[i], items[j])) items[i].clash = items[j].clash = true
+
+    const dayWork = weekday in workDays ? workDays[weekday] : work
+    const busy = merge(items)
+    const free: Interval[] = []
+    let workInterval: Interval | undefined
+    if (dayWork) {
+      const start = minutesOf(dayWork.from)
+      const end = endOf(dayWork.to)
+      workInterval = { from: start, to: end }
+      let cursor = start
+      for (const b of busy) {
+        if (b.to <= start || b.from >= end) continue
+        if (b.from - cursor >= minGap) free.push({ from: cursor, to: Math.min(b.from, end) })
+        cursor = Math.max(cursor, b.to)
+      }
+      if (end - cursor >= minGap) free.push({ from: cursor, to: end })
+    }
+    const lessons = items.filter((x) => x.type === 'lesson')
+    return {
+      weekday,
+      off: !dayWork,
+      work: workInterval,
+      items,
+      busy,
+      free,
+      lessons: lessons.length,
+      minutes: lessons.reduce((n, x) => n + (x.to - x.from), 0),
+    }
   })
+}
+
+/** The weekly picture from lessons only (kept for callers that have no commitments). */
+export function weekPlan(groups: Group[], today: string, work: Span, minGap = 30): DayPlan[] {
+  return weekSchedule({ groups, today, work, minGap })
+}
+
+/** What a weekly time on `weekday` would clash with: lessons of other groups and commitments. */
+export function clashesWith(
+  plan: DayPlan[],
+  weekday: Weekday,
+  span: Interval,
+  skip?: { groupId?: string; commitmentId?: string },
+): WeekItem[] {
+  const day = plan.find((d) => d.weekday === weekday)
+  if (!day) return []
+  return day.items.filter(
+    (x) => overlaps(x, span) && !(x.type === 'lesson' && x.groupId === skip?.groupId) && !(x.type === 'commitment' && x.id === skip?.commitmentId),
+  )
 }
 
 /** «٢:٠٠ م – ٥:٠٠ م». */
@@ -56,8 +129,10 @@ export function intervalText(i: Interval): string {
   return `${time12(hhmm(i.from))} – ${time12(hhmm(i.to === 1440 ? 0 : i.to))}`
 }
 
-/** A message for an academy: the free times of each day. */
+/** A message for an academy: the free times of each day (commitments are never named). */
 export function freeTimeText(plan: DayPlan[]): string {
-  const lines = plan.map((d) => `${WEEKDAY_NAMES[d.weekday]}: ${d.free.length ? d.free.map(intervalText).join('، ') : 'مشغول'}`)
+  const lines = plan.map((d) => `${WEEKDAY_NAMES[d.weekday]}: ${d.off ? 'إجازة' : d.free.length ? d.free.map(intervalText).join('، ') : 'مشغول'}`)
   return ['مواعيدي الفاضية (بتوقيت مصر):', ...lines].join('\n')
 }
+
+export const minutesOfTime = minutesOf

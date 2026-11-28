@@ -1,0 +1,130 @@
+/* ----- «جدولي» and commitments ----- */
+/* One colour per kind of commitment; lessons stay emerald. */
+.ck-sheikh { --ck: #7b5cc4; }
+.ck-teacher { --ck: #2f7fd0; }
+.ck-work { --ck: #b8742a; }
+.ck-study { --ck: #0f8a8a; }
+.ck-personal { --ck: #c2477a; }
+.ck-other { --ck: #6b7a75; }
+
+.kind-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.kind-chip {
+  padding: 0.4rem 0.75rem;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kind-chip[aria-pressed="true"] { border-color: var(--ck); background: color-mix(in srgb, var(--ck) 16%, var(--surface)); }
+
+.day-span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.day-span input { width: auto; min-width: 0; }
+
+.clash-note {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid color-mix(in srgb, #d64541 50%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, #d64541 9%, var(--surface));
+}
+.clash-note ul { margin: 0.25rem 0 0; padding-inline-start: 1.1rem; }
+.btn-danger-text { color: #c0392b; }
+
+.schedule-link { display: block; margin-bottom: 1rem; }
+
+/* Week: a card per day on phones; seven columns with a time axis on wide screens. */
+.sched-days { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.6rem; }
+.sched-day {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.sched-day.is-off { opacity: 0.75; }
+.sched-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.4rem; }
+.sched-head .tag { margin-inline-start: 0.4rem; }
+
+.sched-bar { position: relative; height: 0.7rem; border-radius: 999px; background: var(--line); overflow: hidden; margin-bottom: 0.5rem; }
+.sched-bar .seg { position: absolute; top: 0; bottom: 0; }
+.seg-free { background: color-mix(in srgb, var(--emerald) 22%, var(--surface)); }
+.seg-busy { background: var(--emerald); }
+.seg-ck { background: var(--ck); }
+.seg.is-clash,
+.vseg.is-clash { outline: 2px solid #d64541; outline-offset: -2px; }
+
+.sched-col { display: none; }
+
+.sched-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.sched-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 10px;
+  border-inline-start: 4px solid var(--emerald);
+  background: var(--paper);
+  font-size: 0.88rem;
+}
+.sched-item.si-ck { border-inline-start-color: var(--ck); background: color-mix(in srgb, var(--ck) 9%, var(--surface)); }
+.sched-item.is-clash { box-shadow: inset 0 0 0 1.5px #d64541; }
+.sched-item .link-btn { margin-inline-start: auto; font-size: 0.8rem; }
+.si-time { font-weight: 800; white-space: nowrap; color: var(--ink-muted); font-size: 0.8rem; min-width: 7.5rem; }
+.si-name { font-weight: 700; }
+.sched-item.si-free { border-inline-start-color: color-mix(in srgb, var(--emerald) 35%, transparent); background: transparent; border: 1px dashed var(--line); border-inline-start-width: 4px; }
+.si-free-btn { display: flex; gap: 0.5rem; align-items: center; padding: 0; border: 0; background: none; color: var(--emerald); font: inherit; cursor: pointer; }
+.si-free-btn .si-name { color: var(--emerald); }
+.si-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; width: 100%; }
+
+@media (min-width: 1100px) {
+  .sched-days { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; }
+  .sched-day { padding: 0.6rem; display: flex; flex-direction: column; }
+  .sched-bar { display: none; }
+  .sched-col {
+    position: relative;
+    display: block;
+    height: 26rem;
+    margin: 0.4rem 0 0.6rem;
+    border-radius: 10px;
+    background: var(--paper);
+    overflow: hidden;
+  }
+  .vseg { position: absolute; inset-inline: 3px; border-radius: 6px; overflow: hidden; }
+  .vseg small { display: block; padding: 2px 4px; color: #fff; font-size: 0.68rem; font-weight: 700; line-height: 1.3; }
+  .vseg.seg-free { inset-inline: 0; border-radius: 0; }
+  .vscale { position: absolute; inset-inline-start: 4px; font-size: 0.62rem; color: var(--ink-muted); }
+  .vscale-top { top: 2px; }
+  .vscale-bottom { bottom: 2px; }
+  .sched-item { font-size: 0.75rem; padding: 0.3rem 0.4rem; }
+  .si-time { min-width: 0; font-size: 0.7rem; }
+}
+
+.commit-list { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.45rem; }
+.commit-row {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+  padding: 0.55rem 0.7rem;
+  border-radius: 12px;
+  border-inline-start: 4px solid var(--ck);
+  background: color-mix(in srgb, var(--ck) 8%, var(--surface));
+  color: var(--ink);
+  text-decoration: none;
+}
+.commit-icon { font-size: 1.4rem; line-height: 1.2; }
+.commit-main { display: flex; flex-direction: column; min-width: 0; }
+.commit-main span { font-size: 0.85rem; }
+.commit-main small { color: var(--ink-muted); font-size: 0.75rem; }
+
+.sched-settings { margin-top: 1rem; }
+.workday-list { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; gap: 0.4rem; }
+.workday-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.workday-list b { min-width: 4.5rem; }
+
+/* Commitments on Today's timeline. */
+.tl-commit .tl-dot { border-color: var(--ck); background: color-mix(in srgb, var(--ck) 30%, var(--surface)); }
+.tl-commit .tl-card { border-inline-start: 4px solid var(--ck); background: color-mix(in srgb, var(--ck) 7%, var(--surface)); }
+.tl-commit.is-past .tl-card { opacity: 0.65; }
