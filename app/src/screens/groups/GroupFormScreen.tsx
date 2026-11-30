@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { useGoBack } from '../../lib/navigation'
 import { Field } from '../../components/Field'
 import { useCommitments, useData, useGroups, useProfile, useSessions, useStudents } from '../../data/data'
+import { withJobDaysOff } from '../../domain/commitment'
 import { clashesWith, intervalText, minutesOfTime, weekSchedule } from '../../domain/freeTime'
 import { DEFAULT_WORK } from '../schedule/scheduleSettings'
 import {
@@ -69,7 +70,7 @@ function GroupForm({ group, students, lastGroup }: { group?: Group; students: St
   const { items: allGroups } = useGroups()
   const { items: commitments } = useCommitments()
   const { profile } = useProfile()
-  const plan = weekSchedule({ groups: allGroups, commitments, today, work: profile.workHours ?? DEFAULT_WORK })
+  const plan = weekSchedule({ groups: allGroups, commitments: withJobDaysOff(commitments, profile.jobDaysOff), today, work: profile.workHours ?? DEFAULT_WORK })
   const clashes = (Object.entries(times) as [string, string][]).flatMap(([d, t]) =>
     t
       ? clashesWith(plan, Number(d) as Weekday, { from: minutesOfTime(t), to: minutesOfTime(t) + durationMin }, { groupId: group?.id }).map((x) => ({

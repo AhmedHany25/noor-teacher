@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
 import { useCommitments, useData, useAllStudents, useGroups, useProfile, useSessions } from '../../data/data'
-import { COMMITMENT_KINDS, type Commitment } from '../../domain/commitment'
+import { COMMITMENT_KINDS, withJobDaysOff, type Commitment } from '../../domain/commitment'
 import { freeTimeText, hhmm, intervalText, weekSchedule, type DayPlan, type Interval, type WeekItem, type WorkDays } from '../../domain/freeTime'
 import { WEEKDAY_NAMES, WEEK_ORDER, groupTitle, time12, type Weekday } from '../../domain/schedule'
 import { useReleaseTimes } from '../../data/useReleaseTimes'
@@ -40,7 +40,8 @@ export function ScheduleScreen() {
   const work = profile.workHours ?? DEFAULT_WORK
   const workDays = profile.workDays ?? {}
   const minGap = profile.minFreeGap ?? 30
-  const plan = weekSchedule({ groups, commitments, today, work, workDays, minGap })
+  const jobDaysOff = profile.jobDaysOff ?? []
+  const plan = weekSchedule({ groups, commitments: withJobDaysOff(commitments, jobDaysOff), today, work, workDays, minGap })
   const text = freeTimeText(plan)
   const [openFree, setOpenFree] = useState<string>()
 
@@ -57,6 +58,16 @@ export function ScheduleScreen() {
     if (v === 'same') delete next[d]
     else next[d] = v
     repos.profile.patch({ workDays: next })
+  }
+
+  type DayOff = 'none' | 'job' | 'lessons' | 'both'
+  function setDayOff(d: Weekday, v: DayOff) {
+    const next: WorkDays = { ...workDays }
+    if (v === 'lessons' || v === 'both') next[d] = null
+    else if (next[d] === null) delete next[d]
+    const job = jobDaysOff.filter((x) => x !== d)
+    if (v === 'job' || v === 'both') job.push(d)
+    repos.profile.patch({ workDays: next, jobDaysOff: job })
   }
 
   async function copy() {
@@ -126,6 +137,7 @@ export function ScheduleScreen() {
           <DayCard
             key={d.weekday}
             d={d}
+            jobOff={jobDaysOff.includes(d.weekday)}
             titleOf={titleOf}
             openFree={openFree}
             onFree={(k) => setOpenFree(openFree === k ? undefined : k)}
@@ -178,15 +190,15 @@ export function ScheduleScreen() {
       </section>
 
       <details className="more card sched-settings">
-        <summary>ساعات الشغل والإجازات</summary>
+        <summary>ساعات الحصص والإجازات</summary>
         <div className="more-body">
           <div className="form-row">
             <label className="field">
-              <span>بداية الشغل</span>
+              <span>بداية الحصص</span>
               <input type="time" value={work.from} onChange={(e) => e.target.value && repos.profile.patch({ workHours: { ...work, from: e.target.value } })} />
             </label>
             <label className="field">
-              <span>نهاية الشغل</span>
+              <span>نهاية الحصص</span>
               <input type="time" value={work.to} onChange={(e) => e.target.value && repos.profile.patch({ workHours: { ...work, to: e.target.value } })} />
             </label>
             <label className="field">
@@ -200,18 +212,32 @@ export function ScheduleScreen() {
               </select>
             </label>
           </div>
+          <ul className="field-hint">
+            <li>إجازة من الشغل: التزامات «شغل» الأسبوعية مابتتحسبش اليوم ده ومابيجيش تذكيرها، ومعادها يبقى فاضي للحصص.</li>
+            <li>إجازة من الحصص: مابيتعرضش وقت فاضي اليوم ده. الحصص اللي عليه بتفضل زي ما هي، انقلها أو الغيها بنفسك.</li>
+          </ul>
           <ul className="workday-list">
             {WEEK_ORDER.map((d) => {
               const v = workDays[d]
-              const state = !(d in workDays) ? 'same' : v === null ? 'off' : 'custom'
+              const lessonsOff = v === null
+              const jobOff = jobDaysOff.includes(d)
+              const dayOff: DayOff = lessonsOff ? (jobOff ? 'both' : 'lessons') : jobOff ? 'job' : 'none'
+              const state = v ? 'custom' : 'same'
               return (
                 <li key={d}>
                   <b>{WEEKDAY_NAMES[d]}</b>
-                  <select aria-label={`ساعات ${WEEKDAY_NAMES[d]}`} value={state} onChange={(e) => setWorkDay(d, e.target.value === 'same' ? 'same' : e.target.value === 'off' ? null : { ...work })}>
-                    <option value="same">مثل باقي الأيام</option>
-                    <option value="custom">ساعات خاصة</option>
-                    <option value="off">إجازة</option>
+                  <select aria-label={`إجازة ${WEEKDAY_NAMES[d]}`} value={dayOff} onChange={(e) => setDayOff(d, e.target.value as DayOff)}>
+                    <option value="none">مش إجازة</option>
+                    <option value="job">إجازة من الشغل بس</option>
+                    <option value="lessons">إجازة من الحصص بس</option>
+                    <option value="both">إجازة من الشغل والحصص</option>
                   </select>
+                  {!lessonsOff && (
+                    <select aria-label={`ساعات ${WEEKDAY_NAMES[d]}`} value={state} onChange={(e) => setWorkDay(d, e.target.value === 'same' ? 'same' : { ...work })}>
+                      <option value="same">ساعات الحصص: مثل باقي الأيام</option>
+                      <option value="custom">ساعات الحصص: خاصة</option>
+                    </select>
+                  )}
                   {state === 'custom' && v && (
                     <span className="day-span">
                       <input type="time" aria-label={`من ${WEEKDAY_NAMES[d]}`} value={v.from} onChange={(e) => e.target.value && setWorkDay(d, { ...v, from: e.target.value })} />
@@ -229,7 +255,7 @@ export function ScheduleScreen() {
   )
 }
 
-function DayCard({ d, titleOf, openFree, onFree }: { d: DayPlan; titleOf: (x: WeekItem) => string; openFree?: string; onFree: (k: string) => void }) {
+function DayCard({ d, jobOff, titleOf, openFree, onFree }: { d: DayPlan; jobOff: boolean; titleOf: (x: WeekItem) => string; openFree?: string; onFree: (k: string) => void }) {
   // The visible window: working hours, stretched to include anything outside them.
   const starts = [d.work?.from ?? 24 * 60, ...d.items.map((x) => x.from)]
   const ends = [d.work?.to ?? 0, ...d.items.map((x) => x.to)]
@@ -249,7 +275,12 @@ function DayCard({ d, titleOf, openFree, onFree }: { d: DayPlan; titleOf: (x: We
       <div className="sched-head">
         <b>{WEEKDAY_NAMES[d.weekday]}</b>
         <span className="field-hint">
-          {d.off ? 'إجازة' : d.lessons ? `${toArabicDigits(d.lessons)} حصة` : 'مفيش حصص'}
+          {[
+            d.off && jobOff ? 'إجازة من الشغل والحصص' : d.off ? 'إجازة من الحصص' : jobOff ? 'إجازة من الشغل' : '',
+            d.lessons ? `${toArabicDigits(d.lessons)} حصة` : d.off ? '' : 'مفيش حصص',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
           {d.items.some((x) => x.clash) && <span className="tag tag-warn">تعارض</span>}
         </span>
       </div>

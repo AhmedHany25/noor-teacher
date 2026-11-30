@@ -4,7 +4,7 @@ import { useGoBack } from '../../lib/navigation'
 import { Field } from '../../components/Field'
 import { PageHeader } from '../../components/PageHeader'
 import { useCommitments, useData, useGroups, useProfile, useStudents } from '../../data/data'
-import { COMMITMENT_KINDS, validateCommitment, type Commitment, type CommitmentErrors, type CommitmentInput, type CommitmentKind, type Span } from '../../domain/commitment'
+import { COMMITMENT_KINDS, validateCommitment, withJobDaysOff, type Commitment, type CommitmentErrors, type CommitmentInput, type CommitmentKind, type Span } from '../../domain/commitment'
 import { clashesWith, intervalText, minutesOfTime, weekSchedule, type WeekItem } from '../../domain/freeTime'
 import { WEEKDAY_NAMES, WEEK_ORDER, groupTitle, type Weekday } from '../../domain/schedule'
 import { useClock } from '../../lib/clock'
@@ -84,7 +84,7 @@ function CommitmentForm({ commitment }: { commitment?: Commitment }) {
   }
 
   // What the new times would clash with.
-  const plan = weekSchedule({ groups, commitments, today, work: profile.workHours ?? DEFAULT_WORK })
+  const plan = weekSchedule({ groups, commitments: withJobDaysOff(commitments, profile.jobDaysOff), today, work: profile.workHours ?? DEFAULT_WORK })
   const clashes: { day: Weekday; item: WeekItem }[] = once
     ? []
     : input.slots.flatMap((s) =>

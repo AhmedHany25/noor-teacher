@@ -2,8 +2,8 @@ import { Link } from 'react-router'
 import { BookIcon, CashIcon, CircleIcon, GamesIcon, ReportIcon, TrialIcon, WeekIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 import { StudentRemindersCard } from '../components/StudentRemindersCard'
-import { useCommitments, useData, useGroups, useSessions, useAllStudents } from '../data/data'
-import { COMMITMENT_KINDS, commitmentsOn, type CommitmentOccurrence } from '../domain/commitment'
+import { useCommitments, useData, useProfile, useGroups, useSessions, useAllStudents } from '../data/data'
+import { COMMITMENT_KINDS, commitmentsOn, withJobDaysOff, type CommitmentOccurrence } from '../domain/commitment'
 import { useMissedLessons } from '../data/useMissed'
 import { STATUS_TEXT, lessonStatus, quickRecord, sessionId, type AttendanceStatus, type Session } from '../domain/attendance'
 import { countryOf } from '../domain/countries'
@@ -26,7 +26,8 @@ export function TodayScreen() {
   const missedAll = useMissedLessons().missed
   const lessons = occurrencesOn(groups, today)
   const { items: commitments } = useCommitments()
-  const todayCommitments = commitmentsOn(commitments, today)
+  const { profile } = useProfile()
+  const todayCommitments = commitmentsOn(withJobDaysOff(commitments, profile.jobDaysOff), today)
   const allEntries: ({ type: 'lesson'; time: string; o: Occurrence } | { type: 'commitment'; time: string; c: CommitmentOccurrence })[] = [
     ...lessons.map((o) => ({ type: 'lesson' as const, time: o.time, o })),
     ...todayCommitments.map((c) => ({ type: 'commitment' as const, time: c.from, c })),

@@ -72,6 +72,12 @@ export function commitmentsOn(list: Commitment[], date: string): CommitmentOccur
   return out.sort((a, b) => a.from.localeCompare(b.from))
 }
 
+/** The commitments as they really happen: weekly work is skipped on the teacher's days off from work. */
+export function withJobDaysOff(list: Commitment[], daysOff: Weekday[] = []): Commitment[] {
+  if (!daysOff.length) return list
+  return list.map((c) => (c.kind === 'work' && !c.once ? { ...c, slots: c.slots.filter((s) => !daysOff.includes(s.weekday)) } : c))
+}
+
 /** Weekly commitments active around `today` (one-off ones are left out of the weekly picture). */
 export function weeklyCommitments(list: Commitment[], today: string): Commitment[] {
   return list.filter((c) => !c.archived && !c.once && (!c.endDate || c.endDate >= today))

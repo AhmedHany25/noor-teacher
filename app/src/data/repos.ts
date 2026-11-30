@@ -7,7 +7,7 @@ import type { WorkDays } from '../domain/freeTime'
 import type { GameContent, GameContentInput } from '../domain/gameContent'
 import type { BackupData } from '../domain/importData'
 import type { NotifySettings } from '../domain/reminders'
-import type { Group, GroupInput } from '../domain/schedule'
+import type { Group, GroupInput, Weekday } from '../domain/schedule'
 import type { Student, StudentInput } from '../domain/student'
 
 export type Unsubscribe = () => void
@@ -37,6 +37,8 @@ export type Profile = {
   workHours?: { from: string; to: string }
   /** Working hours per weekday (`null` = day off), overriding `workHours`. */
   workDays?: WorkDays
+  /** Days off from the job: weekly «شغل» commitments do not happen then (lessons are not affected). */
+  jobDaysOff?: Weekday[]
   /** Shortest gap counted as free time, in minutes. */
   minFreeGap?: number
   /** The teacher asked for a test notification at this time (ms); the sender delivers it and clears it. */

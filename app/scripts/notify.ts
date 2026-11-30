@@ -11,7 +11,7 @@ import { getMessaging } from 'firebase-admin/messaging'
 import type { Academy } from '../src/domain/academy'
 import { plannedEvents, validCalendarId, type CalendarProblem, type CalendarStatus } from '../src/domain/calendarSync'
 import type { Profile } from '../src/data/repos'
-import type { Commitment } from '../src/domain/commitment'
+import { withJobDaysOff, type Commitment } from '../src/domain/commitment'
 import type { Session } from '../src/domain/attendance'
 import { DEFAULT_NOTIFY, dueReminders, type NotifySettings, type Reminder } from '../src/domain/reminders'
 import type { Group } from '../src/domain/schedule'
@@ -71,7 +71,10 @@ async function main() {
     const settings: NotifySettings = { ...DEFAULT_NOTIFY, ...(profile.data()?.notify as Partial<NotifySettings> | undefined) }
     const groups = groupsSnap.docs.map((d) => ({ ...(d.data() as Omit<Group, 'id'>), id: d.id }))
     const students = studentsSnap.docs.map((d) => ({ ...(d.data() as Omit<Student, 'id'>), id: d.id }))
-    const commitments = commitmentsSnap.docs.map((d) => ({ ...(d.data() as Omit<Commitment, 'id'>), id: d.id }))
+    const commitments = withJobDaysOff(
+      commitmentsSnap.docs.map((d) => ({ ...(d.data() as Omit<Commitment, 'id'>), id: d.id })),
+      (profile.data() as Profile | undefined)?.jobDaysOff,
+    )
     const due = dueReminders({
       today,
       nowTime,

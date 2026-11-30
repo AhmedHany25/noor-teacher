@@ -60,12 +60,39 @@ describe('جدولي', () => {
 
   it('marks a day off and keeps commitments out of the free-time message', async () => {
     const { repos } = renderApp('/schedule', { students: [yusuf], groups: [group()], commitments: [sheikh] }, { now: NOW })
-    await userEvent.click(screen.getByText('ساعات الشغل والإجازات'))
-    await userEvent.selectOptions(screen.getByLabelText('ساعات الجمعة'), 'إجازة')
+    await userEvent.click(screen.getByText('ساعات الحصص والإجازات'))
+    await userEvent.selectOptions(screen.getByLabelText('إجازة الجمعة'), 'إجازة من الحصص بس')
     expect(repos.profileNow().workDays).toEqual({ 5: null })
     const wa = decodeURIComponent(screen.getByRole('link', { name: 'إرسال بواتساب' }).getAttribute('href')!)
     expect(wa).toContain('الجمعة: إجازة')
     expect(wa).not.toContain('الشيخ')
+  })
+
+  it('a day off from work frees the work time and keeps the lessons; undoing it brings the work back', async () => {
+    const job: Commitment = { id: 'j', name: 'الشركة', kind: 'work', slots: [{ weekday: 6, from: '16:00', to: '20:00' }], remindMinutes: 30 }
+    const { repos } = renderApp('/schedule', { students: [yusuf], groups: [group()], commitments: [job] }, { now: NOW })
+    const sat = screen.getByRole('listitem', { name: 'السبت' })
+    expect(sat).toHaveTextContent('الشركة')
+    await userEvent.selectOptions(screen.getByLabelText('إجازة السبت'), 'إجازة من الشغل بس')
+    expect(repos.profileNow()).toMatchObject({ jobDaysOff: [6], workDays: {} })
+    expect(sat).not.toHaveTextContent('الشركة')
+    expect(sat).toHaveTextContent('يوسف')
+    expect(sat).toHaveTextContent('إجازة من الشغل')
+    expect(within(sat).getByRole('button', { name: 'فاضي ٤:٠٠ م – ١١:٠٠ م' })).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('إجازة السبت'), 'إجازة من الشغل والحصص')
+    expect(repos.profileNow()).toMatchObject({ jobDaysOff: [6], workDays: { 6: null } })
+    expect(within(sat).queryByRole('button', { name: /^فاضي/ })).not.toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('إجازة السبت'), 'مش إجازة')
+    expect(sat).toHaveTextContent('الشركة')
+    expect(repos.commitments.all()[0].slots).toHaveLength(1)
+  })
+
+  it('hides work on Today on a day off from work, but not other commitments', () => {
+    const slots = [{ weekday: 5 as const, from: '20:00', to: '21:00' }]
+    renderApp('/', { students: [yusuf], groups: [group()], commitments: [{ ...sheikh, slots }, { id: 'j', name: 'الشركة', kind: 'work', slots }], profile: { jobDaysOff: [5] } }, { now: NOW })
+    const list = screen.getByRole('list', { name: 'حصص اليوم' })
+    expect(list).toHaveTextContent('تسميع على الشيخ')
+    expect(list).not.toHaveTextContent('الشركة')
   })
 
   it("puts today's commitments on the Today timeline", () => {
