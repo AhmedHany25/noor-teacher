@@ -9,7 +9,7 @@ import { cert, initializeApp, type ServiceAccount } from 'firebase-admin/app'
 import { FieldValue, getFirestore, type DocumentReference } from 'firebase-admin/firestore'
 import { getMessaging } from 'firebase-admin/messaging'
 import type { Academy } from '../src/domain/academy'
-import { plannedEvents, validCalendarId, type CalendarProblem, type CalendarStatus } from '../src/domain/calendarSync'
+import { CALENDAR_KINDS, plannedEvents, validCalendarId, type CalendarKind, type CalendarProblem, type CalendarStatus } from '../src/domain/calendarSync'
 import type { Profile } from '../src/data/repos'
 import { withJobDaysOff, type Commitment } from '../src/domain/commitment'
 import type { Session } from '../src/domain/attendance'
@@ -75,6 +75,8 @@ async function main() {
       commitmentsSnap.docs.map((d) => ({ ...(d.data() as Omit<Commitment, 'id'>), id: d.id })),
       (profile.data() as Profile | undefined)?.jobDaysOff,
     )
+    const academies = academiesSnap.docs.map((d) => ({ ...(d.data() as Omit<Academy, 'id'>), id: d.id }))
+    const marked = new Set(marksSnap.docs.map((d) => d.id))
     const due = dueReminders({
       today,
       nowTime,
@@ -83,25 +85,26 @@ async function main() {
       sessions: sessionsSnap.docs.map((d) => ({ ...(d.data() as Omit<Session, 'id'>), id: d.id })),
       settings,
       sent: new Set(logSnap.docs.map((d) => d.id)),
-      academies: academiesSnap.docs.map((d) => ({ ...(d.data() as Omit<Academy, 'id'>), id: d.id })),
-      marked: new Set(marksSnap.docs.map((d) => d.id)),
+      academies,
+      marked,
       commitments,
     })
 
     for (const r of due) sentCount += await deliver(user, tokens, r, today)
     // After the notifications, and never able to stop them.
-    await syncCalendars(user, profile.data() as Profile | undefined, { groups, students, commitments })
+    await syncCalendars(user, profile.data() as Profile | undefined, { groups, students, commitments, settings, academies, marked })
   }
   console.log(`${today} ${nowTime}${quiet ? ' (quiet hours)' : ''}: ${sentCount} notification(s) delivered.`)
 
   /** Keep the teacher's shared Google calendars up to date, and tell Settings how it went. */
-  async function syncCalendars(user: DocumentReference, profile: Profile | undefined, data: { groups: Group[]; students: Student[]; commitments: Commitment[] }) {
+  async function syncCalendars(user: DocumentReference, profile: Profile | undefined, data: { groups: Group[]; students: Student[]; commitments: Commitment[]; settings: NotifySettings; academies: Academy[]; marked: Set<string> }) {
     const cal = profile?.calendar
     if (!cal?.wanted || DRY_RUN) return
     const old = profile?.calendarStatus ?? {}
     let count = 0
     let problem: CalendarProblem | null = null
-    const ids = (['lessons', 'commitments'] as const).map((kind) => ({ kind, id: cal[kind] ?? '' })).filter((x) => validCalendarId(x.id))
+    let where: CalendarKind | null = null
+    const ids = CALENDAR_KINDS.map((kind) => ({ kind, id: cal[kind] ?? '' })).filter((x) => validCalendarId(x.id))
     for (const { kind, id } of ids) {
       try {
         const planned = plannedEvents(kind, { ...data, today, now: now.getTime(), timeZone: TZ })
@@ -110,13 +113,14 @@ async function main() {
         count += planned.length
       } catch (e) {
         problem = e instanceof CalendarError ? e.problem : 'failed'
+        where = kind
         console.log(`calendar ${kind}: ${problem}`)
       }
     }
-    const changed = old.email !== account.client_email || (old.problem ?? null) !== problem || (old.count ?? 0) !== count || now.getTime() - (old.at ?? 0) > 3_600_000
+    const changed = old.email !== account.client_email || (old.problem ?? null) !== problem || (old.where ?? null) !== where || (old.count ?? 0) !== count || now.getTime() - (old.at ?? 0) > 3_600_000
     if (!changed) return
     const ok = ids.length > 0 && !problem
-    const status: CalendarStatus = { email: account.client_email, count, problem, ...(ok ? { at: now.getTime() } : old.at ? { at: old.at } : {}) }
+    const status: CalendarStatus = { email: account.client_email, count, problem, where, ...(ok ? { at: now.getTime() } : old.at ? { at: old.at } : {}) }
     await user.set({ calendarStatus: status }, { merge: true }).catch(() => console.log('calendar status not saved'))
   }
 

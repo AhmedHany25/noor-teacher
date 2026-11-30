@@ -24,8 +24,24 @@ describe('reminders without internet', () => {
     await userEvent.clear(input)
     await userEvent.type(input, 'abc@group.calendar.google.com')
     await userEvent.click(section().getByRole('button', { name: 'حفظ معرّف تقويم الالتزامات' }))
-    expect(section().getByText(/ده معرّف التقويم التاني/)).toBeInTheDocument()
+    expect(section().getByText(/ده معرّف تقويم تاني/)).toBeInTheDocument()
     expect(repos.profileNow().calendar?.commitments).toBeUndefined()
+  })
+
+  it('takes a third calendar for the morning summary and family reminders', async () => {
+    const id = 'abc@group.calendar.google.com'
+    const { repos } = renderApp('/settings', { profile: { calendar: { wanted: true, lessons: id }, calendarStatus: { problem: 'not-shared', where: 'alerts' } } })
+    expect(section().getByRole('status')).toHaveTextContent('تقويم التنبيهات: مش لاقي التقويم')
+    expect(section().getByText(/ملخص الصبح مقفول دلوقتي/)).toBeInTheDocument()
+    const input = section().getByLabelText('معرّف تقويم التنبيهات')
+    const save = section().getByRole('button', { name: 'حفظ معرّف تقويم التنبيهات' })
+    await userEvent.type(input, id)
+    await userEvent.click(save)
+    expect(section().getByText(/ده معرّف تقويم تاني/)).toBeInTheDocument()
+    await userEvent.clear(input)
+    await userEvent.type(input, 'xyz@group.calendar.google.com')
+    await userEvent.click(save)
+    expect(repos.profileNow().calendar).toEqual({ wanted: true, lessons: id, alerts: 'xyz@group.calendar.google.com' })
   })
 
   it('says what is wrong, or that it works', () => {

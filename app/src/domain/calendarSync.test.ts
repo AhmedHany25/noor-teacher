@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { calendarChanges, plannedEvents, validCalendarId } from './calendarSync'
 import type { Commitment } from './commitment'
 import type { Group } from './schedule'
+import { DEFAULT_NOTIFY } from './reminders'
 import type { Student } from './student'
 
 const yusuf: Student = { id: 's1', name: 'يوسف', academyId: null, status: 'active', createdAt: 1 }
@@ -32,6 +33,31 @@ describe('what goes into the calendar', () => {
   it('has only the commitments that ask for a reminder', () => {
     expect(plannedEvents('commitments', base)).toHaveLength(3)
     expect(plannedEvents('commitments', { ...base, commitments: [{ ...sheikh, remindMinutes: undefined }] })).toEqual([])
+  })
+})
+
+describe('the alerts calendar', () => {
+  const settings = { ...DEFAULT_NOTIFY, morningOn: true, morningTime: '08:00', privateRemindHours: 2 }
+  const alerts = (over: object) => plannedEvents('alerts', { ...base, now: 0, settings, ...over })
+
+  it('has the morning summary and the family reminder of each day with lessons', () => {
+    const list = alerts({})
+    expect(list.map((e) => e.key)).toEqual(['2026-11-27', '2026-12-11'].flatMap((d) => [`morning:${d}`, `student:g:${d}:17:00:s1`]))
+    expect(list[0]).toMatchObject({ title: 'عندك حصة واحدة النهارده: يوسف ٥:٠٠ م', start: Date.UTC(2026, 10, 27, 6) })
+    expect(list[1]).toMatchObject({ title: 'ذكّر يوسف بحصة الساعة ٥:٠٠ م', start: Date.UTC(2026, 10, 27, 13) })
+  })
+
+  it('follows the choices in Settings and the reminders already sent', () => {
+    expect(alerts({ settings: { ...settings, morningOn: false, privateRemindHours: 0 } })).toEqual([])
+    expect(alerts({ marked: new Set(['g:2026-11-27:17:00:s1']) }).map((e) => e.key)).not.toContain('student:g:2026-11-27:17:00:s1')
+  })
+
+  it('reminds the day before when the hours reach back, and never in the small hours', () => {
+    const at = (time: string, hours: number) =>
+      alerts({ groups: [{ ...group, exceptions: {}, slots: [{ weekday: 5, time }] }], settings: { ...settings, morningOn: false, privateRemindHours: hours } })[0]
+    expect(at('17:00', 24)).toMatchObject({ key: 'student:g:2026-12-04:17:00:s1', title: 'ذكّر يوسف بحصة بكرة الساعة ٥:٠٠ م', start: Date.UTC(2026, 11, 3, 15) })
+    expect(at('06:00', 3).start).toBe(Date.UTC(2026, 10, 27, 3))
+    expect(at('04:30', 2)).toBeUndefined()
   })
 })
 

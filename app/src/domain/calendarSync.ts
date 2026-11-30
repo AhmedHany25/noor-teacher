@@ -1,18 +1,23 @@
 /**
  * The phone's calendar rings without internet, so the sender copies upcoming lessons and commitments
- * into two Google calendars the teacher shared with it. Pure: what should be there, and what to change.
+ * into Google calendars the teacher shared with it. Pure: what should be there, and what to change.
  */
+import type { Academy } from './academy'
 import { COMMITMENT_KINDS, commitmentsOn, type Commitment } from './commitment'
 import { addDays, groupTitle, occurrencesOn, zonedInstant, type Group } from './schedule'
+import { familyReminderTitle, morningSummary, type NotifySettings } from './reminders'
 import type { Student } from './student'
+import { studentRemindersFor } from './studentReminders'
 
-export type CalendarKind = 'lessons' | 'commitments'
+export type CalendarKind = 'lessons' | 'commitments' | 'alerts'
+export const CALENDAR_KINDS = ['lessons', 'commitments', 'alerts'] as const
+export const CALENDAR_NAMES: Record<CalendarKind, string> = { lessons: 'الحصص', commitments: 'الالتزامات', alerts: 'التنبيهات' }
 
 /** Calendars chosen in Settings. */
-export type CalendarSettings = { lessons?: string; commitments?: string; /** Asked for the setup: the sender writes its address. */ wanted?: boolean }
+export type CalendarSettings = { lessons?: string; commitments?: string; alerts?: string; /** Asked for the setup: the sender writes its address. */ wanted?: boolean }
 
 /** Written by the sender, shown in Settings. */
-export type CalendarStatus = { email?: string; at?: number; count?: number; problem?: CalendarProblem | null }
+export type CalendarStatus = { email?: string; at?: number; count?: number; problem?: CalendarProblem | null; /** The calendar with the problem. */ where?: CalendarKind | null }
 export type CalendarProblem = 'api-off' | 'not-shared' | 'read-only' | 'failed'
 
 export const PROBLEM_TEXT: Record<CalendarProblem, string> = {
@@ -30,9 +35,19 @@ export type PlannedEvent = { key: string; title: string; start: number; end: num
 /** Only calendars made for this purpose: never the teacher's main calendar. */
 export const validCalendarId = (id: string) => /^[A-Za-z0-9_.-]+@group\.calendar\.google\.com$/.test(id)
 
+/** The sender is silent before this hour, so the calendar is too. */
+const QUIET_UNTIL = '05:00'
+const ALERT_MS = 5 * 60_000
+
 export function plannedEvents(
   kind: CalendarKind,
-  input: { groups: Group[]; students: Student[]; commitments: Commitment[]; today: string; now: number; timeZone: string },
+  input: { groups: Group[]; students: Student[]; commitments: Commitment[]; today: string; now: number; timeZone: string } & {
+    /** For the alerts calendar. */
+    settings?: NotifySettings
+    academies?: Academy[]
+    /** Family reminders the teacher already sent. */
+    marked?: Set<string>
+  },
 ): PlannedEvent[] {
   const { groups, students, commitments, today, now, timeZone } = input
   const out: PlannedEvent[] = []
@@ -49,6 +64,23 @@ export function plannedEvents(
           start,
           end: start + o.durationMin * 60_000,
         })
+      }
+    } else if (kind === 'alerts') {
+      const { settings, academies = [], marked } = input
+      const alert = (key: string, title: string, time: string) => {
+        const start = zonedInstant(date, time, timeZone)
+        out.push({ key, title, start, end: start + ALERT_MS })
+      }
+      const lessons = occurrencesOn(groups, date).filter((o) => !o.cancelledBy)
+      if (settings?.morningOn && lessons.length && settings.morningTime < '12:00') {
+        const m = morningSummary(lessons, (id) => groupTitle(groups.find((g) => g.id === id)!, students))
+        const more = lessons.length > 5 ? '…' : ''
+        alert(`morning:${date}`, `${m.title}: ${m.body}${more}`, settings.morningTime < QUIET_UNTIL ? QUIET_UNTIL : settings.morningTime)
+      }
+      for (const r of studentRemindersFor({ today: date, groups, students, academies, privateHours: settings?.privateRemindHours ?? 0 })) {
+        const time = r.dueTime < QUIET_UNTIL ? QUIET_UNTIL : r.dueTime
+        if (marked?.has(r.key) || (r.date === date && r.time <= time)) continue
+        alert(`student:${r.key}`, familyReminderTitle(students.find((s) => s.id === r.studentId)?.name ?? '', r, date), time)
       }
     } else {
       for (const c of commitmentsOn(commitments, date)) {

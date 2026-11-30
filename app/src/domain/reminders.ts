@@ -38,6 +38,18 @@ const minutesOf = (t: string) => {
 const lessonsCount = (n: number) => (n === 1 ? 'حصة واحدة' : n === 2 ? 'حصتين' : `${ar(n)} ${n <= 10 ? 'حصص' : 'حصة'}`)
 const minutesWord = (n: number) => (n >= 3 && n <= 10 ? 'دقائق' : 'دقيقة')
 
+/** The morning summary of a day's lessons. */
+export const morningSummary = (lessons: { groupId: string; time: string }[], title: (groupId: string) => string) => ({
+  title: `عندك ${lessonsCount(lessons.length)} النهارده`,
+  body: lessons
+    .slice(0, 5)
+    .map((o) => `${title(o.groupId)} ${time12(o.time)}`)
+    .join('، '),
+})
+
+export const familyReminderTitle = (name: string, lesson: { date: string; time: string }, today: string) =>
+  `ذكّر ${name} بحصة ${lesson.date === today ? '' : 'بكرة '}الساعة ${time12(lesson.time)}`
+
 /**
  * Reminders that are due now and not sent yet. Pure: the sender runs it every few minutes
  * with the teacher's data for today and the keys it already sent.
@@ -95,11 +107,7 @@ export function dueReminders(input: {
   if (settings.morningOn && now >= minutesOf(settings.morningTime) && now < 12 * 60 && !sent.has(`morning:${today}`) && lessons.length) {
     out.push({
       key: `morning:${today}`,
-      title: `عندك ${lessonsCount(lessons.length)} النهارده`,
-      body: lessons
-        .slice(0, 5)
-        .map((o) => `${title(o.groupId)} ${time12(o.time)}`)
-        .join('، '),
+      ...morningSummary(lessons, title),
       url: '/',
     })
   }
@@ -112,7 +120,7 @@ export function dueReminders(input: {
     const name = students.find((s) => s.id === r.studentId)?.name ?? ''
     out.push({
       key,
-      title: `ذكّر ${name} بحصة ${r.date === today ? '' : 'بكرة '}الساعة ${time12(r.time)}`,
+      title: familyReminderTitle(name, r, today),
       body: 'افتح التطبيق وابعت التذكير لولي الأمر على واتساب بضغطة.',
       url: '/',
     })
