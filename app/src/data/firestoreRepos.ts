@@ -81,7 +81,8 @@ export function firestoreRepos(db: Firestore, uid: string, onWriteError: (e: Err
     profile: {
       subscribe: (cb, onError) => onSnapshot(doc(db, ...base), (snap) => cb((snap.data() as Profile | undefined) ?? {}), onError),
       patch: (fields) => {
-        setDoc(doc(db, ...base), fields, { merge: true }).catch(onWriteError)
+        // Each field is replaced whole: a deep merge would bring back keys removed from it (e.g. a day off).
+        setDoc(doc(db, ...base), fields, { mergeFields: Object.keys(fields) }).catch(onWriteError)
       },
     },
 

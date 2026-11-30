@@ -140,3 +140,9 @@
 .done-list li { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); }
 .done-list li:last-child { border-bottom: 0; }
 .done-list .link-btn { margin-inline-start: auto; }
+
+/* Settings: offline reminders through Google Calendar. */
+.calendar-steps { display: grid; gap: 0.7rem; padding-inline-start: 1.3rem; }
+.calendar-email, .calendar-id { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.3rem; }
+.calendar-email code { overflow-wrap: anywhere; }
+.calendar-id input { flex: 1 1 12rem; min-width: 0; }

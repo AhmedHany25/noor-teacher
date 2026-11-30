@@ -1,5 +1,6 @@
 import type { Academy, AcademyInput } from '../domain/academy'
 import type { Session, SessionInput } from '../domain/attendance'
+import type { CalendarSettings, CalendarStatus } from '../domain/calendarSync'
 import type { Commitment, CommitmentInput } from '../domain/commitment'
 import type { Payment, PaymentInput } from '../domain/dues'
 import type { WorkDays } from '../domain/freeTime'
@@ -40,6 +41,10 @@ export type Profile = {
   minFreeGap?: number
   /** The teacher asked for a test notification at this time (ms); the sender delivers it and clears it. */
   testPushAt?: number
+  /** Google calendars the sender fills, so the phone rings without internet. */
+  calendar?: CalendarSettings
+  /** How the calendar sync is doing; written by the sender. */
+  calendarStatus?: CalendarStatus
   /** The ready-made games content was loaded once (so deleted items do not come back). */
   gameSeeded?: boolean
 }

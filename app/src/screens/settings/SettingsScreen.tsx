@@ -8,6 +8,7 @@ import { useClock } from '../../lib/clock'
 import { toArabicDigits } from '../../lib/format'
 import { deviceLabel, pushSupported } from '../../lib/pushSupport'
 import { getTheme, setTheme, type Theme } from '../../lib/theme'
+import { CalendarSection } from './CalendarSection'
 import { NotificationsSection, type PushApi } from './NotificationsSection'
 
 const pushApi: PushApi = {
@@ -36,6 +37,7 @@ export function SettingsScreen() {
       </section>
 
       <NotificationsSection push={pushApi} />
+      <CalendarSection />
       <AppearanceSection />
       <ImportSection />
       <BackupSection />
