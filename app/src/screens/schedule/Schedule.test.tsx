@@ -87,6 +87,27 @@ describe('جدولي', () => {
     expect(repos.commitments.all()[0].slots).toHaveLength(1)
   })
 
+  it('offers other looks, remembers the choice, and shows what was tapped', async () => {
+    localStorage.removeItem('noor-schedule-view')
+    renderApp('/schedule', { students: [yusuf], groups: [group()], commitments: [sheikh] }, { now: NOW })
+    expect(screen.getByRole('button', { name: 'البطاقات' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'شبكة' }))
+    await userEvent.click(screen.getByRole('button', { name: 'يوسف ٣:٠٠ م – ٤:٠٠ م، تعارض' }))
+    const details = screen.getByRole('region', { name: 'تفاصيل المعاد' })
+    expect(details).toHaveTextContent('تعارض مع تسميع على الشيخ')
+    expect(within(details).getByRole('link', { name: 'افتح الحلقة' })).toHaveAttribute('href', '/groups/g1')
+    await userEvent.click(screen.getByRole('button', { name: 'يوم بيوم' }))
+    // Opens on today, Friday.
+    expect(screen.getByRole('region', { name: 'الجمعة' })).toBeInTheDocument()
+    await userEvent.click(within(screen.getByRole('group', { name: 'اختيار اليوم' })).getByRole('button', { name: /سبت/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'فاضي ٤:٣٠ م – ١١:٠٠ م' }))
+    expect(screen.getByRole('link', { name: 'اعمل حلقة هنا' })).toHaveAttribute('href', '/groups/new?day=6&time=16:30')
+    await userEvent.click(screen.getByRole('button', { name: 'قايمة' }))
+    expect(within(screen.getByRole('listitem', { name: 'السبت' })).getByRole('link', { name: /يوسف/ })).toHaveAttribute('href', '/groups/g1')
+    expect(localStorage.getItem('noor-schedule-view')).toBe('list')
+    localStorage.removeItem('noor-schedule-view')
+  })
+
   it('hides work on Today on a day off from work, but not other commitments', () => {
     const slots = [{ weekday: 5 as const, from: '20:00', to: '21:00' }]
     renderApp('/', { students: [yusuf], groups: [group()], commitments: [{ ...sheikh, slots }, { id: 'j', name: 'الشركة', kind: 'work', slots }], profile: { jobDaysOff: [5] } }, { now: NOW })

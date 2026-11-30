@@ -9,7 +9,8 @@ import { useReleaseTimes } from '../../data/useReleaseTimes'
 import { releaseTimes, stoppedHolders } from '../../domain/studentExit'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
-import { DEFAULT_WORK } from './scheduleSettings'
+import { DEFAULT_WORK, SCHEDULE_VIEWS, dayNote, saveView, savedView, type ScheduleView } from './scheduleSettings'
+import { DayView, GridView, ListView } from './ScheduleViews'
 
 const GAPS = [30, 45, 60]
 
@@ -44,6 +45,11 @@ export function ScheduleScreen() {
   const plan = weekSchedule({ groups, commitments: withJobDaysOff(commitments, jobDaysOff), today, work, workDays, minGap })
   const text = freeTimeText(plan)
   const [openFree, setOpenFree] = useState<string>()
+  const [view, setView] = useState<ScheduleView>(savedView)
+  const pickView = (v: ScheduleView) => {
+    setView(v)
+    saveView(v)
+  }
 
   const lessonMinutes = plan.reduce((n, d) => n + d.minutes, 0)
   const commitMinutes = plan.reduce((n, d) => n + d.items.filter((x) => x.type === 'commitment').reduce((m, x) => m + (x.to - x.from), 0), 0)
@@ -132,18 +138,33 @@ export function ScheduleScreen() {
         </div>
       )}
 
-      <ul className="sched-days" aria-label="أيام الأسبوع">
-        {plan.map((d) => (
-          <DayCard
-            key={d.weekday}
-            d={d}
-            jobOff={jobDaysOff.includes(d.weekday)}
-            titleOf={titleOf}
-            openFree={openFree}
-            onFree={(k) => setOpenFree(openFree === k ? undefined : k)}
-          />
+      <div className="sv-switch" role="group" aria-label="شكل الجدول">
+        {SCHEDULE_VIEWS.map((v) => (
+          <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => pickView(v.id)}>
+            <span aria-hidden="true">{v.icon}</span>
+            {v.label}
+          </button>
         ))}
-      </ul>
+      </div>
+      <p className="field-hint sv-hint">{SCHEDULE_VIEWS.find((v) => v.id === view)!.hint}</p>
+
+      {view === 'day' && <DayView plan={plan} jobDaysOff={jobDaysOff} titleOf={titleOf} />}
+      {view === 'grid' && <GridView plan={plan} jobDaysOff={jobDaysOff} titleOf={titleOf} />}
+      {view === 'list' && <ListView plan={plan} jobDaysOff={jobDaysOff} titleOf={titleOf} />}
+      {view === 'cards' && (
+        <ul className="sched-days" aria-label="أيام الأسبوع">
+          {plan.map((d) => (
+            <DayCard
+              key={d.weekday}
+              d={d}
+              jobOff={jobDaysOff.includes(d.weekday)}
+              titleOf={titleOf}
+              openFree={openFree}
+              onFree={(k) => setOpenFree(openFree === k ? undefined : k)}
+            />
+          ))}
+        </ul>
+      )}
 
       <div className="form-actions week-actions">
         <button type="button" className="btn btn-primary" onClick={() => void copy()}>
@@ -275,12 +296,7 @@ function DayCard({ d, jobOff, titleOf, openFree, onFree }: { d: DayPlan; jobOff:
       <div className="sched-head">
         <b>{WEEKDAY_NAMES[d.weekday]}</b>
         <span className="field-hint">
-          {[
-            d.off && jobOff ? 'إجازة من الشغل والحصص' : d.off ? 'إجازة من الحصص' : jobOff ? 'إجازة من الشغل' : '',
-            d.lessons ? `${toArabicDigits(d.lessons)} حصة` : d.off ? '' : 'مفيش حصص',
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          {dayNote(d, jobOff)}
           {d.items.some((x) => x.clash) && <span className="tag tag-warn">تعارض</span>}
         </span>
       </div>
