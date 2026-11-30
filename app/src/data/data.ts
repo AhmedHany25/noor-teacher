@@ -1,6 +1,6 @@
 import type { Commitment } from '../domain/commitment'
 import type { GameContent } from '../domain/gameContent'
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState, useMemo } from 'react'
 import type { Academy } from '../domain/academy'
 import type { Session } from '../domain/attendance'
 import type { Payment } from '../domain/dues'
@@ -49,7 +49,12 @@ function useLive<T extends { id: string }>(repo: CollectionRepo<T, never>): Live
   return state
 }
 
-export const useStudents = (): Live<Student> => useLive(useData().repos.students)
+/** Every student, deleted ones included: for dues, past lessons and the backup. */
+export const useAllStudents = (): Live<Student> => useLive(useData().repos.students)
+export function useStudents(): Live<Student> {
+  const { items, loading } = useAllStudents()
+  return { items: useMemo(() => items.filter((s) => !s.deletedAt), [items]), loading }
+}
 export const useAcademies = (): Live<Academy> => useLive(useData().repos.academies)
 export const useGroups = (): Live<Group> => useLive(useData().repos.groups)
 export const useSessions = (): Live<Session> => useLive(useData().repos.sessions)

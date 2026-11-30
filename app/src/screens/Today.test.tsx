@@ -52,7 +52,22 @@ describe('Today', () => {
     expect(items).toHaveLength(1)
     expect(items[0]).toHaveTextContent('يوسف')
     expect(within(items[0]).getByRole('link', { name: /يوسف/ })).toHaveAttribute('href', '/attendance?date=2026-11-27&focus=fri')
-    expect(screen.queryByRole('button', { name: 'يوسف: حضر' })).not.toBeInTheDocument()
+  })
+
+  it('saves attendance with one tap and takes the lesson off the list', async () => {
+    const { repos } = renderApp('/', seed, { now: NOW })
+    await userEvent.click(screen.getByRole('button', { name: 'يوسف: غاب' }))
+    expect(repos.sessions.all()).toMatchObject([{ id: 'fri_2026-11-27', attendance: { s1: { status: 'a' } } }])
+    expect(screen.queryByRole('button', { name: 'يوسف: غاب' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'حصص اليوم' })).queryAllByRole('listitem')).toHaveLength(0)
+    expect(screen.getByRole('list', { name: 'حصص اتسجلت', hidden: true })).toHaveTextContent('يوسف')
+  })
+
+  it('keeps a shared lesson on the list until every student is recorded', () => {
+    const shared = group({ id: 'fri', studentIds: ['s1', 's2'], slots: [{ weekday: 5, time: '17:00' }] })
+    const half = { id: 'fri_2026-11-27', groupId: 'fri', date: '2026-11-27', time: '17:00', kind: 'regular' as const, attendance: { s1: { status: 'p' as const, billable: true } }, updatedAt: 1 }
+    renderApp('/', { students: [yusuf, omar], groups: [shared], sessions: [half] }, { now: NOW })
+    expect(within(screen.getByRole('list', { name: 'حصص اليوم' })).getAllByRole('listitem')).toHaveLength(1)
   })
 })
 

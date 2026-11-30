@@ -1,6 +1,7 @@
 import { PageHeader } from '../../components/PageHeader'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
+import { useGoBack } from '../../lib/navigation'
 import { Field } from '../../components/Field'
 import { parseNumber, toArabicDigits } from '../../lib/format'
 import { useAcademies, useData } from '../../data/data'
@@ -29,7 +30,7 @@ export function AcademyFormScreen() {
 
 function AcademyForm({ academy, others }: { academy?: Academy; others: Academy[] }) {
   const { repos, notify } = useData()
-  const navigate = useNavigate()
+  const goBack = useGoBack('/academies')
   const [name, setName] = useState(academy?.name ?? '')
   const [currency, setCurrency] = useState(academy?.currency ?? others[0]?.currency ?? 'جنيه')
   const [payMode, setPayMode] = useState<PayMode>(academy?.payMode ?? 'session')
@@ -56,7 +57,7 @@ function AcademyForm({ academy, others }: { academy?: Academy; others: Academy[]
     if (academy) repos.academies.update(academy.id, input)
     else repos.academies.create(input)
     notify('تم حفظ الأكاديمية')
-    navigate('/academies')
+    goBack()
   }
 
   return (
@@ -119,9 +120,9 @@ function AcademyForm({ academy, others }: { academy?: Academy; others: Academy[]
         <button type="submit" className="btn btn-primary">
           حفظ
         </button>
-        <Link to="/academies" className="btn btn-quiet">
+        <button type="button" className="btn btn-quiet" onClick={goBack}>
           إلغاء
-        </Link>
+        </button>
       </div>
     </form>
   )

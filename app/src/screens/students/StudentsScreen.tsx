@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { PageHeader } from '../../components/PageHeader'
@@ -6,14 +6,15 @@ import { useAcademies, useStudents } from '../../data/data'
 import { DEFAULT_TIME_ZONE, countryOf } from '../../domain/countries'
 import { STATUS_LABELS, filterStudents, whatsappNumber, type StudentStatus } from '../../domain/student'
 import { toArabicDigits } from '../../lib/format'
+import { useEntryState } from '../../lib/navigation'
 
 const STATUSES: StudentStatus[] = ['active', 'paused', 'left']
 
 export function StudentsScreen() {
   const { items: students, loading } = useStudents()
   const { items: academies } = useAcademies()
-  const [status, setStatus] = useState<StudentStatus>('active')
-  const [query, setQuery] = useState('')
+  const [status, setStatus] = useEntryState<StudentStatus>('status', 'active')
+  const [query, setQuery] = useEntryState('query', '')
 
   const counts = useMemo(() => {
     const c: Record<StudentStatus, number> = { active: 0, paused: 0, left: 0 }
@@ -28,7 +29,18 @@ export function StudentsScreen() {
     <>
       <PageHeader
         title="الطلاب"
-        subtitle={loading ? undefined : `${toArabicDigits(counts.active)} طالب نشط`}
+        subtitle={
+          loading ? undefined : (
+            <>
+              <span>الإجمالي {toArabicDigits(students.length)}</span>
+              {STATUSES.filter((x) => counts[x] > 0).map((x) => (
+                <span key={x}>
+                  {STATUS_LABELS[x]} {toArabicDigits(counts[x])}
+                </span>
+              ))}
+            </>
+          )
+        }
         action={
           <div className="band-actions">
             <Link to="/reports/parents" className="btn btn-ghost-light">

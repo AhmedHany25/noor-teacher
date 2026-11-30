@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { PageHeader } from '../../components/PageHeader'
-import { useAcademies, useData, useGroups, usePayments, useSessions, useStudents } from '../../data/data'
+import { useAcademies, useData, useGroups, usePayments, useSessions, useAllStudents } from '../../data/data'
 import { rateText, sortAcademies } from '../../domain/academy'
 import { DEFAULT_TIME_ZONE } from '../../domain/countries'
 import {
@@ -33,7 +33,7 @@ function perCurrency(items: { amount: number; currency: string }[]): string[] {
 export function AcademiesScreen() {
   const { today } = useClock()
   const { items: academies, loading } = useAcademies()
-  const { items: students, loading: l2 } = useStudents()
+  const { items: students, loading: l2 } = useAllStudents()
   const { items: groups } = useGroups()
   const { items: sessions } = useSessions()
   const { items: payments } = usePayments()

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useNotifications, useProfile } from '../data/data'
 import { toArabicDigits } from '../lib/format'
+import { useScrollMemory } from '../lib/navigation'
 import {
   AcademyIcon,
   BellIcon,
@@ -47,6 +48,7 @@ export function Bell() {
 }
 
 export function AppShell() {
+  useScrollMemory()
   return (
     <div className="shell">
       <nav className="nav" aria-label="التنقل الرئيسي">

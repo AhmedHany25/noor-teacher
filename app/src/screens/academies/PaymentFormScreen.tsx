@@ -1,8 +1,9 @@
 import { PageHeader } from '../../components/PageHeader'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { useGoBack } from '../../lib/navigation'
 import { Field } from '../../components/Field'
-import { useAcademies, useData, useGroups, usePayments, useSessions, useStudents } from '../../data/data'
+import { useAcademies, useData, useGroups, usePayments, useSessions, useAllStudents } from '../../data/data'
 import { DEFAULT_BASE_CURRENCY, balances, payerKey } from '../../domain/dues'
 import { useClock } from '../../lib/clock'
 import { parseNumber } from '../../lib/format'
@@ -10,19 +11,19 @@ import { parseNumber } from '../../lib/format'
 /** Route: /payments/new?payer=<key> */
 export function PaymentFormScreen() {
   const { items: academies, loading } = useAcademies()
-  const { items: students, loading: l2 } = useStudents()
+  const { items: students, loading: l2 } = useAllStudents()
   const { items: groups } = useGroups()
   const { items: sessions } = useSessions()
   const { items: payments, loading: l3 } = usePayments()
   if (loading || l2 || l3) return null
 
+  const bal = balances({ students, academies, groups, sessions, baseCurrency: DEFAULT_BASE_CURRENCY }, payments)
   const payers = [
     ...academies.filter((a) => !a.archived).map((a) => ({ key: a.id, name: a.name, currency: a.currency, academy: true })),
     ...students
-      .filter((s) => !s.academyId && s.status !== 'left')
+      .filter((s) => !s.academyId && ((s.status !== 'left' && !s.deletedAt) || (bal.get(payerKey(s))?.outstanding ?? 0) > 0))
       .map((s) => ({ key: payerKey(s), name: `${s.name} (خصوصي)`, currency: DEFAULT_BASE_CURRENCY, academy: false })),
   ]
-  const bal = balances({ students, academies, groups, sessions, baseCurrency: DEFAULT_BASE_CURRENCY }, payments)
   return <PaymentForm payers={payers} outstanding={(k) => bal.get(k)?.outstanding ?? 0} />
 }
 
@@ -30,7 +31,7 @@ type Payer = { key: string; name: string; currency: string; academy: boolean }
 
 function PaymentForm({ payers, outstanding }: { payers: Payer[]; outstanding: (key: string) => number }) {
   const { repos, notify } = useData()
-  const navigate = useNavigate()
+  const goBack = useGoBack('/academies')
   const [params] = useSearchParams()
   const { today } = useClock()
 
@@ -64,7 +65,7 @@ function PaymentForm({ payers, outstanding }: { payers: Payer[]; outstanding: (k
       note: note.trim() || undefined,
     })
     notify('تم تسجيل المبلغ')
-    navigate('/academies')
+    goBack()
   }
 
   if (payers.length === 0) {
@@ -115,9 +116,9 @@ function PaymentForm({ payers, outstanding }: { payers: Payer[]; outstanding: (k
         <button type="submit" className="btn btn-primary">
           حفظ
         </button>
-        <Link to="/academies" className="btn btn-quiet">
+        <button type="button" className="btn btn-quiet" onClick={goBack}>
           إلغاء
-        </Link>
+        </button>
       </div>
     </form>
   )

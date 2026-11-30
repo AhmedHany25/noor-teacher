@@ -1,7 +1,7 @@
 import { PageHeader } from '../../components/PageHeader'
 import { useState, type ChangeEvent } from 'react'
 import { useAuth } from '../../auth/auth'
-import { useAcademies, useData, useGroups, usePayments, useSessions, useStudents } from '../../data/data'
+import { useAllStudents, useAcademies, useData, useGroups, usePayments, useSessions, useStudents } from '../../data/data'
 import { DEFAULT_BASE_CURRENCY } from '../../domain/dues'
 import { exportBackup, parseBackup, type BackupData, type ImportSummary } from '../../domain/importData'
 import { useClock } from '../../lib/clock'
@@ -124,7 +124,7 @@ function ImportSection() {
 function BackupSection() {
   const { repos, notify } = useData()
   const { today } = useClock()
-  const live = [useStudents(), useAcademies(), useGroups(), useSessions(), usePayments()]
+  const live = [useAllStudents(), useAcademies(), useGroups(), useSessions(), usePayments()]
   const ready = live.every((l) => !l.loading)
   const [students, academies, groups, sessions, payments] = live.map((l) => l.items)
 

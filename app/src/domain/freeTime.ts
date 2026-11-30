@@ -54,7 +54,7 @@ export function weekSchedule(input: {
   minGap?: number
 }): DayPlan[] {
   const { today, work, workDays = {}, minGap = 30 } = input
-  const active = input.groups.filter((g) => !g.archived && !g.trial && (!g.endDate || g.endDate >= today))
+  const active = input.groups.filter((g) => !g.archived && !g.trial && (!g.endDate || g.endDate > today))
   const commitments = weeklyCommitments(input.commitments ?? [], today)
   return WEEK_ORDER.map((weekday) => {
     const items: WeekItem[] = []

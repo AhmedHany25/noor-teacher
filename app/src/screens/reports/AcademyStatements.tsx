@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Avatar } from '../../components/Avatar'
 import { MonthNav } from '../../components/MonthNav'
 import { PageHeader } from '../../components/PageHeader'
-import { useAcademies, useGroups, useSessions, useStudents } from '../../data/data'
+import { useAcademies, useGroups, useSessions, useAllStudents } from '../../data/data'
 import { DEFAULT_BASE_CURRENCY, monthDues, type PayerDues } from '../../domain/dues'
 import { monthLabel } from '../../domain/schedule'
 import { money, statementCsv, statementText } from '../../domain/statement'
@@ -22,7 +22,7 @@ function download(name: string, content: string) {
 export function AcademyStatements() {
   const { today } = useClock()
   const [month, setMonth] = useState(today.slice(0, 7))
-  const { items: students, loading } = useStudents()
+  const { items: students, loading } = useAllStudents()
   const { items: academies } = useAcademies()
   const { items: groups } = useGroups()
   const { items: sessions, loading: l2 } = useSessions()

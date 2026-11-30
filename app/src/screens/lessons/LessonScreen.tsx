@@ -1,10 +1,11 @@
 import { Fragment, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
+import { useGoBack } from '../../lib/navigation'
 import { Field } from '../../components/Field'
 import { LessonNotes } from '../../components/LessonNotes'
 import { ParentMessage } from '../../components/ParentMessage'
 import { PageHeader } from '../../components/PageHeader'
-import { useData, useGroups, useSessions, useStudents } from '../../data/data'
+import { useData, useGroups, useSessions, useAllStudents } from '../../data/data'
 import {
   STATUS_TEXT,
   cancelLesson,
@@ -38,7 +39,7 @@ const stamp = () => Date.now()
 export function LessonScreen() {
   const { groupId = '', date = '' } = useParams()
   const { items: groups, loading } = useGroups()
-  const { items: students, loading: l2 } = useStudents()
+  const { items: students, loading: l2 } = useAllStudents()
   const { items: sessions, loading: l3 } = useSessions()
   if (loading || l2 || l3) return null
 
@@ -85,8 +86,6 @@ function Lesson({
   sessions: Session[]
 }) {
   const { repos, notify } = useData()
-  const navigate = useNavigate()
-  const location = useLocation()
   const { today } = useClock()
   const upcoming = lesson.date > today
   const title = groupTitle(group, students)
@@ -99,7 +98,7 @@ function Lesson({
   const [toDate, setToDate] = useState(addDays(lesson.date, 1))
   const [toTime, setToTime] = useState(lesson.time)
 
-  const goBack = () => (location.key === 'default' ? navigate('/') : navigate(-1))
+  const goBack = useGoBack('/')
 
   function setStatus(id: string, status: AttendanceStatus) {
     setAtt((a) => ({ ...a, [id]: { status, billable: defaultBillable(status) } }))
@@ -115,7 +114,8 @@ function Lesson({
       date: lesson.date,
       time: lesson.time,
       kind: session?.kind ?? lesson.kind,
-      attendance: Object.fromEntries(people.map((p) => [p.id, att[p.id]!])),
+      // Keep what was recorded for students who have since left the group.
+      attendance: { ...session?.attendance, ...Object.fromEntries(people.map((p) => [p.id, att[p.id]!])) },
       actualDurationMin: duration !== lesson.durationMin ? duration : undefined,
       makeupFor: session?.makeupFor ?? lesson.makeupFor,
       note: session?.note,

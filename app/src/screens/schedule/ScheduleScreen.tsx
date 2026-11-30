@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
-import { useCommitments, useData, useGroups, useProfile, useStudents } from '../../data/data'
+import { useCommitments, useData, useAllStudents, useGroups, useProfile, useSessions } from '../../data/data'
 import { COMMITMENT_KINDS, type Commitment } from '../../domain/commitment'
 import { freeTimeText, hhmm, intervalText, weekSchedule, type DayPlan, type Interval, type WeekItem, type WorkDays } from '../../domain/freeTime'
 import { WEEKDAY_NAMES, WEEK_ORDER, groupTitle, time12, type Weekday } from '../../domain/schedule'
+import { useReleaseTimes } from '../../data/useReleaseTimes'
+import { releaseTimes, stoppedHolders } from '../../domain/studentExit'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
 import { DEFAULT_WORK } from './scheduleSettings'
@@ -29,8 +31,10 @@ function whenText(c: Commitment): string {
 export function ScheduleScreen() {
   const { repos, notify } = useData()
   const { today } = useClock()
-  const { items: groups } = useGroups()
-  const { items: students } = useStudents()
+  const { items: groups, loading } = useGroups()
+  const { items: students, loading: l2 } = useAllStudents()
+  const release = useReleaseTimes()
+  const { items: sessions, loading: l3 } = useSessions()
   const { items: commitments } = useCommitments()
   const { profile } = useProfile()
   const work = profile.workHours ?? DEFAULT_WORK
@@ -45,6 +49,8 @@ export function ScheduleScreen() {
   const freeMinutes = plan.reduce((n, d) => n + d.free.reduce((m, f) => m + (f.to - f.from), 0), 0)
   const clashes = plan.reduce((n, d) => n + d.items.filter((x) => x.clash).length, 0)
 
+  const stopped = loading || l2 || l3 ? [] : stoppedHolders(groups, students, today)
+  const held = loading || l2 || l3 ? 0 : releaseTimes(groups, sessions, stopped, today, true).length
   const titleOf = (x: WeekItem) => (x.type === 'lesson' ? groupTitle(groups.find((g) => g.id === x.groupId)!, students) : x.name)
   const setWorkDay = (d: Weekday, v: WorkDays[Weekday] | 'same') => {
     const next: WorkDays = { ...workDays }
@@ -95,6 +101,25 @@ export function ScheduleScreen() {
           <span>تعارض</span>
         </div>
       </section>
+
+      {held > 0 && (
+        <div className="notice stopped-note" role="status">
+          <p>
+            {held === 1 ? 'حلقة واحدة لسه حاجزة معاد' : held === 2 ? 'حلقتين لسه حاجزين معاد' : `${toArabicDigits(held)} حلقات لسه حاجزة معاد`} لطالب واقف أو محذوف، أو من غير طلاب
+            {stopped.length > 0 && `: ${stopped.map((id) => students.find((x) => x.id === id)?.name ?? 'طالب محذوف').join('، ')}`}
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              release(stopped, true)
+              notify('المواعيد بقت فاضية')
+            }}
+          >
+            فضّي المواعيد دي
+          </button>
+        </div>
+      )}
 
       <ul className="sched-days" aria-label="أيام الأسبوع">
         {plan.map((d) => (

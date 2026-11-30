@@ -2,10 +2,10 @@ import { Link } from 'react-router'
 import { BookIcon, CashIcon, CircleIcon, GamesIcon, ReportIcon, TrialIcon, WeekIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 import { StudentRemindersCard } from '../components/StudentRemindersCard'
-import { useCommitments, useGroups, useSessions, useStudents } from '../data/data'
+import { useCommitments, useData, useGroups, useSessions, useAllStudents } from '../data/data'
 import { COMMITMENT_KINDS, commitmentsOn, type CommitmentOccurrence } from '../domain/commitment'
 import { useMissedLessons } from '../data/useMissed'
-import { STATUS_TEXT, lessonStatus, sessionId, type Session } from '../domain/attendance'
+import { STATUS_TEXT, lessonStatus, quickRecord, sessionId, type AttendanceStatus, type Session } from '../domain/attendance'
 import { countryOf } from '../domain/countries'
 import { groupTitle, occurrencesOn, studentLocalTime, time12, type Occurrence } from '../domain/schedule'
 import { dateOf, useClock } from '../lib/clock'
@@ -19,20 +19,28 @@ const minutesOf = (t: string) => {
 /** Route: / — today only: the next lesson, today's numbers and today's lessons in time order. */
 export function TodayScreen() {
   const { timeZone, today, nowTime } = useClock()
+  const { repos, notify } = useData()
   const { items: groups, loading } = useGroups()
-  const { items: students, loading: loadingStudents } = useStudents()
+  const { items: students, loading: loadingStudents } = useAllStudents()
   const { items: sessions } = useSessions()
   const missedAll = useMissedLessons().missed
   const lessons = occurrencesOn(groups, today)
   const { items: commitments } = useCommitments()
   const todayCommitments = commitmentsOn(commitments, today)
-  const entries: ({ type: 'lesson'; time: string; o: Occurrence } | { type: 'commitment'; time: string; c: CommitmentOccurrence })[] = [
+  const allEntries: ({ type: 'lesson'; time: string; o: Occurrence } | { type: 'commitment'; time: string; c: CommitmentOccurrence })[] = [
     ...lessons.map((o) => ({ type: 'lesson' as const, time: o.time, o })),
     ...todayCommitments.map((c) => ({ type: 'commitment' as const, time: c.from, c })),
   ].sort((a, b) => a.time.localeCompare(b.time))
   const active = lessons.filter((o) => !o.cancelledBy)
-  const next = active.find((o) => o.time >= nowTime)
-  const recorded = active.filter((o) => sessions.some((s) => s.id === sessionId(o.groupId, o.date))).length
+  // Recorded for every student: a shared lesson with someone still missing stays on the list.
+  const isDone = (o: Occurrence) => {
+    const s = sessions.find((x) => x.id === sessionId(o.groupId, o.date))
+    const ids = groups.find((g) => g.id === o.groupId)?.studentIds ?? []
+    return !o.cancelledBy && !!s && ids.every((id) => s.attendance[id])
+  }
+  const next = active.find((o) => o.time >= nowTime && !isDone(o))
+  const done = active.filter(isDone)
+  const recorded = done.length
   // Earlier days only: today's lessons are already on screen.
   const missed = missedAll.filter((o) => o.date !== today).length
   const groupOf = (o: Occurrence) => groups.find((g) => g.id === o.groupId)!
@@ -54,9 +62,18 @@ export function TodayScreen() {
     />
   )
 
+  // A recorded lesson leaves the list (it moves to «اتسجلت» below), so it is not tapped again by mistake.
+  const entries = allEntries.filter((e) => e.type === 'commitment' || !isDone(e.o))
+
+  function record(o: Occurrence, status: AttendanceStatus) {
+    const id = sessionId(o.groupId, o.date)
+    repos.sessions.put(id, quickRecord(o, groupOf(o), status, sessions.find((s) => s.id === id), Date.now()))
+    notify(`${groupTitle(groupOf(o), students)}: ${STATUS_TEXT[status]}، اتحفظت`)
+  }
+
   if (loading || loadingStudents) return header
 
-  if (students.length === 0) {
+  if (students.every((s) => s.deletedAt)) {
     return (
       <>
         {header}
@@ -176,6 +193,7 @@ export function TodayScreen() {
           </p>
         </section>
       ) : (
+        <>
         <ol className="timeline" aria-label="حصص اليوم">
           {entries.map((e, i) => {
             const showNow = e.time > nowTime && i > 0 && entries[i - 1].time <= nowTime
@@ -193,10 +211,32 @@ export function TodayScreen() {
                 showNow={showNow}
                 href={`/attendance?date=${today}&focus=${o.groupId}`}
                 localTimes={localTimes(o, group.studentIds, students, timeZone)}
+                onRecord={group.studentIds.length === 1 ? (st) => record(o, st) : undefined}
               />
             )
           })}
         </ol>
+        {done.length > 0 && (
+          <details className="more done-today">
+            <summary>اتسجلت النهارده ({toArabicDigits(done.length)})</summary>
+            <ul className="done-list" aria-label="حصص اتسجلت">
+              {done.map((o) => {
+                const status = lessonStatus(sessions.find((s) => s.id === sessionId(o.groupId, o.date)))
+                return (
+                  <li key={`${o.groupId}-${o.time}`}>
+                    <span className="tl-time">{time12(o.time)}</span>
+                    <b>{groupTitle(groupOf(o), students)}</b>
+                    {status && status !== 'mixed' ? <span className={`tag att-tag-${status}`}>{STATUS_TEXT[status]}</span> : <span className="tag">اتسجل الحضور</span>}
+                    <Link to={`/lessons/${o.groupId}/${o.date}`} className="link-btn" aria-label={`تعديل حصة ${groupTitle(groupOf(o), students)}`}>
+                      تعديل
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </details>
+        )}
+        </>
       )}
     </>
   )
@@ -241,6 +281,7 @@ function TimelineRow({
   showNow,
   href,
   localTimes,
+  onRecord,
 }: {
   o: Occurrence
   title: string
@@ -250,6 +291,8 @@ function TimelineRow({
   showNow: boolean
   href: string
   localTimes: string[]
+  /** One tap saves the attendance (lessons of one student). */
+  onRecord?: (status: AttendanceStatus) => void
 }) {
   const status = lessonStatus(session)
   const state = o.cancelledBy ? 'cancelled' : status ? status : isNext ? 'next' : past ? 'due' : 'later'
@@ -286,6 +329,15 @@ function TimelineRow({
           ) : null}
         </span>
       </Link>
+      {!o.cancelledBy && !status && onRecord && (
+        <span className="tl-actions" role="group" aria-label={`حضور ${title}`}>
+          {(['p', 'a', 'e'] as const).map((s) => (
+            <button key={s} type="button" className={`att-btn att-${s}`} aria-label={`${title}: ${STATUS_TEXT[s]}`} onClick={() => onRecord(s)}>
+              {STATUS_TEXT[s]}
+            </button>
+          ))}
+        </span>
+      )}
     </li>
   )
 }

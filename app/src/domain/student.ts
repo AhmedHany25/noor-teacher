@@ -24,12 +24,14 @@ export type Student = {
   cycleLessons?: number
   /** Lessons taken in the current unpaid batch before using the app; count in dues until the next payment. */
   openingLessons?: OpeningLessons
+  /** Deleted by the teacher (ms): hidden everywhere, kept only so past lessons and dues stay right. */
+  deletedAt?: number
   /** When each monthly report was sent to the parent: month (YYYY-MM) → ms since epoch. */
   reportsSent?: Record<string, number>
 }
 
 /** The editable part of a student (what the form produces). */
-export type StudentInput = Omit<Student, 'id' | 'createdAt' | 'trackFrom' | 'reportsSent' | 'openingLessons'>
+export type StudentInput = Omit<Student, 'id' | 'createdAt' | 'trackFrom' | 'reportsSent' | 'openingLessons' | 'deletedAt'>
 
 export const STATUS_LABELS: Record<StudentStatus, string> = {
   active: 'نشط',

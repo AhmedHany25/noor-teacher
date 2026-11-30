@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useSearchParams } from 'react-router'
 import { Calendar } from '../../components/Calendar'
 import { LessonRow } from '../../components/LessonRow'
 import { PageHeader } from '../../components/PageHeader'
-import { useAcademies, useGroups, useSessions, useStudents } from '../../data/data'
+import { useAcademies, useGroups, useSessions, useAllStudents } from '../../data/data'
 import {
   STATE_TEXT,
   countStates,
@@ -16,6 +16,7 @@ import {
 import { groupTitle, occurrencesOn } from '../../domain/schedule'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
+import { useEntryState } from '../../lib/navigation'
 import { BatchStarts } from './BatchStarts'
 
 const PRESETS: { value: Preset; label: string }[] = [
@@ -35,22 +36,25 @@ export function AttendanceScreen() {
   const { today, nowTime } = useClock()
   const [params] = useSearchParams()
   const { items: groups, loading } = useGroups()
-  const { items: students } = useStudents()
+  const { items: students } = useAllStudents()
   const { items: academies } = useAcademies()
   const { items: sessions, loading: l2 } = useSessions()
 
   const date = params.get('date')
-  const [preset, setPreset] = useState<Preset>(() => (date ? 'custom' : ((params.get('preset') as Preset) ?? 'week')))
-  const [custom, setCustom] = useState(() => ({ from: date ?? today, to: date ?? today }))
-  const [studentId, setStudentId] = useState('')
-  const [payer, setPayer] = useState('')
-  const [state, setState] = useState<LessonState | ''>(() => (params.get('status') as LessonState) ?? '')
+  const [preset, setPreset] = useEntryState<Preset>('preset', () => (date ? 'custom' : ((params.get('preset') as Preset) ?? 'week')))
+  const [custom, setCustom] = useEntryState('custom', () => ({ from: date ?? today, to: date ?? today }))
+  const [studentId, setStudentId] = useEntryState('student', '')
+  const [payer, setPayer] = useEntryState('payer', '')
+  const [state, setState] = useEntryState<LessonState | ''>('state', () => (params.get('status') as LessonState) ?? '')
   const focus = params.get('focus')
 
+  const [focused, setFocused] = useEntryState('focused', false)
   useEffect(() => {
-    if (!focus) return
+    // Only on arriving from Today; coming back keeps the place in the list.
+    if (!focus || focused || loading || l2) return
+    setFocused(true)
     document.getElementById(`lesson-${focus}`)?.scrollIntoView?.({ block: 'center' })
-  }, [focus, loading, l2])
+  }, [focus, focused, setFocused, loading, l2])
 
   if (loading || l2) return null
 

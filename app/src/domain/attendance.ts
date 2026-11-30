@@ -44,7 +44,11 @@ export function quickRecord(
   existing: Session | undefined,
   now: number,
 ): SessionInput {
-  const attendance = Object.fromEntries(group.studentIds.map((id) => [id, { status, billable: defaultBillable(status) }]))
+  // Keep what was recorded for students who have since left the group.
+  const attendance = {
+    ...existing?.attendance,
+    ...Object.fromEntries(group.studentIds.map((id) => [id, { status, billable: defaultBillable(status) }])),
+  }
   return {
     groupId: occ.groupId,
     date: occ.date,

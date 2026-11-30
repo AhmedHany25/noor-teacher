@@ -1,4 +1,9 @@
 import type { ReactNode } from 'react'
+import { useLocation } from 'react-router'
+import { useGoBack } from '../lib/navigation'
+
+/** Pages of the bottom bar (and the public games page) have nothing to go back to. */
+const ROOTS = ['/', '/attendance', '/mushaf', '/students', '/academies', '/more', '/play']
 
 /** Eight-point star lattice, drawn once and reused as the band's texture. */
 function StarPattern() {
@@ -36,10 +41,19 @@ export function PageHeader({
   big?: boolean
   titleClassName?: string
 }) {
+  const { pathname } = useLocation()
+  const goBack = useGoBack('/')
   return (
     <header className={big ? 'band band-big' : 'band'}>
       <StarPattern />
       <div className="band-inner">
+        {!ROOTS.includes(pathname) && (
+          <button type="button" className="band-back" aria-label="رجوع" onClick={goBack}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
         <div className="band-text">
           <h1 className={titleClassName ?? (big ? 'band-title-big' : 'band-title')}>{title}</h1>
           {subtitle && <p className="band-sub">{subtitle}</p>}

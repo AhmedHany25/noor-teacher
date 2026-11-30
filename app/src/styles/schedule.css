@@ -128,3 +128,15 @@
 .tl-commit .tl-dot { border-color: var(--ck); background: color-mix(in srgb, var(--ck) 30%, var(--surface)); }
 .tl-commit .tl-card { border-inline-start: 4px solid var(--ck); background: color-mix(in srgb, var(--ck) 7%, var(--surface)); }
 .tl-commit.is-past .tl-card { opacity: 0.65; }
+
+.stopped-note { display: grid; gap: 0.6rem; font-weight: 600; }
+.stopped-note p { margin: 0; }
+
+/* Today: one-tap attendance under each lesson, and the recorded lessons folded below. */
+.tl-actions { grid-column: 3; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem; }
+.tl-actions .att-btn { min-height: 2.5rem; }
+.done-today { margin-top: 0.75rem; }
+.done-list { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.done-list li { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); }
+.done-list li:last-child { border-bottom: 0; }
+.done-list .link-btn { margin-inline-start: auto; }

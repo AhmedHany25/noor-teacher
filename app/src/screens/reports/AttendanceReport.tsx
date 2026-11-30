@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { PageHeader } from '../../components/PageHeader'
-import { useAcademies, useGroups, useSessions, useStudents } from '../../data/data'
+import { useAcademies, useGroups, useSessions, useAllStudents } from '../../data/data'
 import { attendanceByStudent, attendanceCsv, filterLessons, lessonsInRange, presetRange, type Preset } from '../../domain/attendanceList'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
@@ -14,7 +14,7 @@ const PRESETS: { value: Preset; label: string }[] = [
 /** Route: /reports/attendance — attendance per student for a period, exportable to Excel. */
 export function AttendanceReport() {
   const { today, nowTime } = useClock()
-  const { items: students, loading } = useStudents()
+  const { items: students, loading } = useAllStudents()
   const { items: academies } = useAcademies()
   const { items: groups } = useGroups()
   const { items: sessions, loading: l2 } = useSessions()

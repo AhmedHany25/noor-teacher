@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { useGoBack } from '../../lib/navigation'
 import { Field } from '../../components/Field'
 import { PageHeader } from '../../components/PageHeader'
 import { useCommitments, useData, useGroups, useProfile, useStudents } from '../../data/data'
@@ -37,7 +38,7 @@ export function CommitmentFormScreen() {
 
 function CommitmentForm({ commitment }: { commitment?: Commitment }) {
   const { repos, notify } = useData()
-  const navigate = useNavigate()
+  const goBack = useGoBack('/schedule')
   const [params] = useSearchParams()
   const { today } = useClock()
   const { items: groups } = useGroups()
@@ -101,14 +102,14 @@ function CommitmentForm({ commitment }: { commitment?: Commitment }) {
     if (commitment) repos.commitments.update(commitment.id, full)
     else repos.commitments.create(input)
     notify('اتحفظ الالتزام')
-    navigate('/schedule')
+    goBack()
   }
 
   function remove() {
     if (!commitment || !window.confirm(`حذف «${commitment.name}»؟`)) return
     repos.commitments.remove(commitment.id)
     notify('اتحذف الالتزام')
-    navigate('/schedule')
+    goBack()
   }
 
   return (
@@ -213,9 +214,9 @@ function CommitmentForm({ commitment }: { commitment?: Commitment }) {
         <button type="submit" className="btn btn-primary">
           حفظ
         </button>
-        <Link to="/schedule" className="btn btn-quiet">
+        <button type="button" className="btn btn-quiet" onClick={goBack}>
           إلغاء
-        </Link>
+        </button>
         {commitment && (
           <button type="button" className="btn btn-quiet btn-danger-text" onClick={remove}>
             حذف

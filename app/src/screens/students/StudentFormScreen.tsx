@@ -1,9 +1,11 @@
 import { PageHeader } from '../../components/PageHeader'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { useGoBack } from '../../lib/navigation'
 import { Field } from '../../components/Field'
 import { parseNumber } from '../../lib/format'
 import { useAcademies, useData, useGroups, useStudents } from '../../data/data'
+import { useReleaseTimes } from '../../data/useReleaseTimes'
 import { useClock } from '../../lib/clock'
 import { COUNTRIES } from '../../domain/countries'
 import {
@@ -96,6 +98,8 @@ function StudentForm({ student }: { student?: Student }) {
   const { items: academies } = useAcademies()
   const { items: groups } = useGroups()
   const { today } = useClock()
+  const goBack = useGoBack(student ? `/students/${student.id}` : '/students')
+  const release = useReleaseTimes()
   const navigate = useNavigate()
   const [draft, setDraft] = useState<Draft>(() => toDraft(student))
   const [errors, setErrors] = useState<StudentErrors>({})
@@ -121,9 +125,30 @@ function StudentForm({ student }: { student?: Student }) {
           openingLessons: n ? { count: n, date: student.openingLessons?.date ?? today, minutes: n * duration } : undefined,
         })
       }
-    } else repos.students.create(input)
-    notify('تم حفظ الطالب')
-    navigate(student ? `/students/${student.id}` : '/students')
+      const freed = input.status === 'active' ? 0 : release([student.id])
+      notify(freed ? 'تم حفظ الطالب، ومعاده بقى فاضي' : 'تم حفظ الطالب')
+    } else {
+      repos.students.create(input)
+      notify('تم حفظ الطالب')
+    }
+    goBack()
+  }
+
+  function remove() {
+    if (!student) return
+    const ask = `حذف ${student.name}؟\n\nهيختفي من كل القوايم، ومعاده يفضى، ورقم ولي الأمر والملاحظات اللي في بياناته هيتمسحوا. مش هتقدر ترجّعه.\n\nحصصه اللي فاتت هتفضل محسوبة في المستحقات والتقارير.`
+    if (!window.confirm(ask)) return
+    release([student.id])
+    repos.students.patch(student.id, {
+      deletedAt: Date.now(),
+      status: 'left',
+      guardianPhone: undefined,
+      notes: undefined,
+      age: undefined,
+      level: undefined,
+    })
+    notify(`اتحذف ${student.name} ومعاده بقى فاضي`)
+    navigate('/students', { replace: true })
   }
 
   return (
@@ -180,6 +205,7 @@ function StudentForm({ student }: { student?: Student }) {
             </label>
           ))}
         </div>
+        {student && draft.status !== 'active' && <p className="field-hint">لما تحفظ، معاد الطالب هيتشال من جدولك وتقدر تحط مكانه طالب تاني. حصصه اللي فاتت بتفضل محسوبة.</p>}
       </fieldset>
 
       <details className="more" open={showMore} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
@@ -238,9 +264,14 @@ function StudentForm({ student }: { student?: Student }) {
         <button type="submit" className="btn btn-primary">
           حفظ
         </button>
-        <Link to="/students" className="btn btn-quiet">
+        <button type="button" className="btn btn-quiet" onClick={goBack}>
           إلغاء
-        </Link>
+        </button>
+        {student && (
+          <button type="button" className="btn btn-quiet btn-danger-text" onClick={remove}>
+            حذف الطالب
+          </button>
+        )}
       </div>
     </form>
   )

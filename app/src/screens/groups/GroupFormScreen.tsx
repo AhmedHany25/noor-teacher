@@ -1,6 +1,7 @@
 import { PageHeader } from '../../components/PageHeader'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { useGoBack } from '../../lib/navigation'
 import { Field } from '../../components/Field'
 import { useCommitments, useData, useGroups, useProfile, useSessions, useStudents } from '../../data/data'
 import { clashesWith, intervalText, minutesOfTime, weekSchedule } from '../../domain/freeTime'
@@ -44,7 +45,7 @@ export function GroupFormScreen() {
 
 function GroupForm({ group, students, lastGroup }: { group?: Group; students: Student[]; lastGroup?: Group }) {
   const { repos, notify } = useData()
-  const navigate = useNavigate()
+  const goBack = useGoBack('/groups')
   const [params] = useSearchParams()
   const { today } = useClock()
 
@@ -131,7 +132,7 @@ function GroupForm({ group, students, lastGroup }: { group?: Group; students: St
       }
     }
     notify('تم حفظ الحلقة')
-    navigate('/groups')
+    goBack()
   }
 
   return (
@@ -239,9 +240,9 @@ function GroupForm({ group, students, lastGroup }: { group?: Group; students: St
         <button type="submit" className="btn btn-primary">
           حفظ
         </button>
-        <Link to="/groups" className="btn btn-quiet">
+        <button type="button" className="btn btn-quiet" onClick={goBack}>
           إلغاء
-        </Link>
+        </button>
       </div>
     </form>
   )

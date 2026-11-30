@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { MonthNav } from '../../components/MonthNav'
 import { PageHeader } from '../../components/PageHeader'
-import { useAcademies, useGroups, usePayments, useSessions, useStudents } from '../../data/data'
+import { useAcademies, useGroups, usePayments, useSessions, useAllStudents } from '../../data/data'
 import { DEFAULT_BASE_CURRENCY } from '../../domain/dues'
 import { money } from '../../domain/statement'
 import { teacherMonth } from '../../domain/summary'
@@ -12,7 +12,7 @@ import { toArabicDigits } from '../../lib/format'
 export function MySummary() {
   const { today } = useClock()
   const [month, setMonth] = useState(today.slice(0, 7))
-  const { items: students, loading } = useStudents()
+  const { items: students, loading } = useAllStudents()
   const { items: academies } = useAcademies()
   const { items: groups } = useGroups()
   const { items: sessions, loading: l2 } = useSessions()

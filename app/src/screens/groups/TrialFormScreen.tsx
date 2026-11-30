@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useGoBack } from '../../lib/navigation'
 import { Field } from '../../components/Field'
 import { PageHeader } from '../../components/PageHeader'
 import { useAcademies, useData, useStudents } from '../../data/data'
@@ -22,7 +22,7 @@ function nextHour(nowTime: string): string {
  */
 export function TrialFormScreen() {
   const { repos, notify } = useData()
-  const navigate = useNavigate()
+  const goBack = useGoBack('/')
   const { today, nowTime } = useClock()
   const { items: students, loading } = useStudents()
   const { items: academies } = useAcademies()
@@ -57,7 +57,7 @@ export function TrialFormScreen() {
     }
     repos.groups.create(group)
     notify('اتعملت الحصة التجريبية')
-    navigate('/')
+    goBack()
   }
 
   return (
@@ -132,9 +132,9 @@ export function TrialFormScreen() {
         <button type="submit" className="btn btn-primary">
           حفظ
         </button>
-        <Link to="/" className="btn btn-quiet">
+        <button type="button" className="btn btn-quiet" onClick={goBack}>
           إلغاء
-        </Link>
+        </button>
       </div>
       {isNew && <p className="field-hint">لو كمّل معاك، اعمله حلقة عادية من صفحته بعد الحصة.</p>}
     </form>

@@ -4,6 +4,7 @@ import { Avatar } from '../../components/Avatar'
 import { PageHeader } from '../../components/PageHeader'
 import { useAcademies, useGroups, useStudents } from '../../data/data'
 import { WEEKDAY_NAMES, WEEK_ORDER, groupTitle, scheduleText, time12, weekdayOf, type Weekday } from '../../domain/schedule'
+import { groupEnded } from '../../domain/studentExit'
 import { useClock } from '../../lib/clock'
 import { toArabicDigits } from '../../lib/format'
 
@@ -22,10 +23,10 @@ export function GroupsScreen() {
 
   const today = weekdayOf(todayDate)
   const active = groups
-    .filter((g) => !g.archived && !g.trial)
+    .filter((g) => !groupEnded(g, todayDate) && !g.trial)
     .map((g) => ({ g, title: groupTitle(g, students) }))
     .sort((a, b) => a.title.localeCompare(b.title, 'ar'))
-  const ended = groups.filter((g) => g.archived).length
+  const ended = groups.filter((g) => groupEnded(g, todayDate) && !g.trial).length
   const perDay = (d: Weekday) => active.filter(({ g }) => g.slots.some((s) => s.weekday === d)).length
   const shown = day === null ? active : active.filter(({ g }) => g.slots.some((s) => s.weekday === day))
   const minutesPerWeek = active.reduce((sum, { g }) => sum + g.slots.length * g.durationMin, 0)
