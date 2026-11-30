@@ -23,22 +23,3 @@ export const SCHEDULE_VIEWS: { id: ScheduleView; label: string; icon: string; hi
   { id: 'grid', label: 'شبكة', icon: '▦', hint: 'أنسب للكمبيوتر: الأسبوع كله بالساعات. دوس على أي معاد تشوف تفاصيله.' },
   { id: 'list', label: 'قايمة', icon: '☰', hint: 'سطر لكل معاد: أنسب لو مواعيدك كتير.' },
 ]
-
-const VIEW_KEY = 'noor-schedule-view'
-
-export function savedView(): ScheduleView {
-  try {
-    const v = localStorage.getItem(VIEW_KEY)
-    return SCHEDULE_VIEWS.find((x) => x.id === v)?.id ?? 'cards'
-  } catch {
-    return 'cards'
-  }
-}
-
-export function saveView(v: ScheduleView) {
-  try {
-    localStorage.setItem(VIEW_KEY, v)
-  } catch {
-    // Private mode: the choice lasts until the page closes.
-  }
-}

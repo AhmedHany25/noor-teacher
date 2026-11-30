@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { Academy } from '../../domain/academy'
 import type { Session } from '../../domain/attendance'
 import type { Payment } from '../../domain/dues'
@@ -128,5 +128,53 @@ describe('Dues screen', () => {
       'href',
       '/academies/a1',
     )
+  })
+
+  describe('other looks', () => {
+    afterEach(() => localStorage.removeItem('noor-dues-view'))
+    const look = (name: string) => userEvent.click(within(screen.getByRole('group', { name: 'شكل المستحقات' })).getByRole('button', { name }))
+
+    it('keeps the cards by default, and remembers another choice on this device', async () => {
+      renderApp('/academies', seed, { now: NOW })
+      expect(screen.getByRole('button', { name: 'البطاقات' })).toHaveAttribute('aria-pressed', 'true')
+      await look('قايمة')
+      expect(localStorage.getItem('noor-dues-view')).toBe('list')
+    })
+
+    it('lists one line per payer that opens to everything about it', async () => {
+      renderApp('/academies', seed, { now: NOW })
+      await look('قايمة')
+      expect(screen.queryByRole('link', { name: 'تسجيل مبلغ مستلم' })).not.toBeInTheDocument()
+      const line = screen.getByRole('button', { name: /الفرقان/ })
+      expect(line).toHaveTextContent('١٢٠ ريال')
+      await userEvent.click(line)
+      expect(screen.getByRole('link', { name: 'إرسال الكشف واتساب' })).toBeInTheDocument()
+    })
+
+    it('shows a table with totals per currency, sorted by any column', async () => {
+      renderApp('/academies', seed, { now: NOW })
+      await look('جدول')
+      const names = () => screen.getAllByRole('rowheader').map((h) => h.textContent)
+      const total = screen.getByRole('row', { name: /^الإجمالي/ })
+      expect(total).toHaveTextContent('١٢٠ ريال')
+      expect(total).toHaveTextContent('٦٠٠ جنيه')
+      await userEvent.click(screen.getByRole('button', { name: 'الحصص' }))
+      expect(names()[0]).toContain('الفرقان')
+      await userEvent.click(screen.getByRole('button', { name: /^الحصص/ }))
+      expect(names()[0]).toContain('سارة')
+      expect(names().at(-1)).toBe('الإجمالي')
+    })
+
+    it('groups payers by what to do: ask now, still owes, clear', async () => {
+      const paid: Payment = { id: 'p1', payerKey: 'student:s2', amount: 600, currency: 'جنيه', date: '2026-11-20', resetsCycle: true }
+      renderApp('/academies', { ...seed, academies: [{ ...furqan, cycleLessons: 3 }], payments: [paid] }, { now: NOW })
+      await look('متابعة')
+      const ready = screen.getByRole('region', { name: 'اكتملت الدفعة: اطلب منهم' })
+      expect(ready).toHaveTextContent('الفرقان')
+      expect(ready).toHaveTextContent('٣ من ٣ ✓')
+      expect(within(ready).getByRole('link', { name: 'تسجيل مبلغ من الفرقان' })).toHaveAttribute('href', '/payments/new?payer=a1')
+      expect(screen.getByRole('region', { name: 'عليهم فلوس' })).toHaveTextContent('مفيش حد هنا')
+      expect(screen.getByRole('region', { name: 'خالصين' })).toHaveTextContent('سارة')
+    })
   })
 })

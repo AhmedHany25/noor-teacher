@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
+import { ViewSwitch } from '../../components/ViewSwitch'
 import { useCommitments, useData, useAllStudents, useGroups, useProfile, useSessions } from '../../data/data'
 import { COMMITMENT_KINDS, withJobDaysOff, type Commitment } from '../../domain/commitment'
 import { freeTimeText, hhmm, intervalText, weekSchedule, type DayPlan, type Interval, type WeekItem, type WorkDays } from '../../domain/freeTime'
@@ -9,7 +10,8 @@ import { useReleaseTimes } from '../../data/useReleaseTimes'
 import { releaseTimes, stoppedHolders } from '../../domain/studentExit'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
-import { DEFAULT_WORK, SCHEDULE_VIEWS, dayNote, saveView, savedView, type ScheduleView } from './scheduleSettings'
+import { useSavedView } from '../../lib/savedView'
+import { DEFAULT_WORK, SCHEDULE_VIEWS, dayNote } from './scheduleSettings'
 import { DayView, GridView, ListView } from './ScheduleViews'
 
 const GAPS = [30, 45, 60]
@@ -45,11 +47,7 @@ export function ScheduleScreen() {
   const plan = weekSchedule({ groups, commitments: withJobDaysOff(commitments, jobDaysOff), today, work, workDays, minGap })
   const text = freeTimeText(plan)
   const [openFree, setOpenFree] = useState<string>()
-  const [view, setView] = useState<ScheduleView>(savedView)
-  const pickView = (v: ScheduleView) => {
-    setView(v)
-    saveView(v)
-  }
+  const [view, setView] = useSavedView('noor-schedule-view', SCHEDULE_VIEWS)
 
   const lessonMinutes = plan.reduce((n, d) => n + d.minutes, 0)
   const commitMinutes = plan.reduce((n, d) => n + d.items.filter((x) => x.type === 'commitment').reduce((m, x) => m + (x.to - x.from), 0), 0)
@@ -138,15 +136,7 @@ export function ScheduleScreen() {
         </div>
       )}
 
-      <div className="sv-switch" role="group" aria-label="شكل الجدول">
-        {SCHEDULE_VIEWS.map((v) => (
-          <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => pickView(v.id)}>
-            <span aria-hidden="true">{v.icon}</span>
-            {v.label}
-          </button>
-        ))}
-      </div>
-      <p className="field-hint sv-hint">{SCHEDULE_VIEWS.find((v) => v.id === view)!.hint}</p>
+      <ViewSwitch label="شكل الجدول" views={SCHEDULE_VIEWS} value={view} onChange={setView} />
 
       {view === 'day' && <DayView plan={plan} jobDaysOff={jobDaysOff} titleOf={titleOf} />}
       {view === 'grid' && <GridView plan={plan} jobDaysOff={jobDaysOff} titleOf={titleOf} />}

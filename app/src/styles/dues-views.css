@@ -1,0 +1,55 @@
+/* Dues: the looks beside the original cards. Colour says the stage: gold = ask now, red = owes, emerald = clear. */
+.st-ready { --st: var(--gold); }
+.st-owes { --st: #d64541; }
+.st-clear { --st: var(--emerald); }
+
+/* An opened payer: the full card without its frame (the row above already says who). */
+.dv-open .payer { margin: 0; padding: 0.2rem 0 0; border: 0; box-shadow: none; background: none; }
+.dv-open .payer-head { display: none; }
+.dv-open .payer-lines { margin-top: 0; }
+
+.dv-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.5rem; }
+.dv-item { border: 1px solid var(--line); border-inline-start: 4px solid var(--st); border-radius: var(--card-radius); background: var(--surface); overflow: hidden; }
+.dv-line { display: flex; align-items: center; gap: 0.65rem; width: 100%; padding: 0.6rem 0.75rem; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.dv-who { flex: 1; min-width: 0; display: grid; }
+.dv-who b { line-height: 1.4; overflow-wrap: anywhere; }
+.dv-who small, .dv-owed small { color: var(--ink-muted); font-size: 0.75rem; }
+.dv-owed { display: grid; justify-items: end; text-align: end; }
+.dv-owed b { font-weight: 800; white-space: nowrap; }
+.dv-list .dv-open { padding: 0 0.75rem 0.75rem; }
+
+.dv-scroll { overflow: auto; max-height: 85vh; margin-bottom: 1rem; border: 1px solid var(--line); border-radius: var(--card-radius); background: var(--surface); }
+.dv-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.88rem; }
+.dv-table th, .dv-table td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); text-align: start; white-space: nowrap; }
+.dv-table thead th { position: sticky; top: 0; z-index: 2; background: var(--emerald-soft); }
+.dv-table thead button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; }
+.dv-table th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--surface); }
+.dv-table thead th:first-child { z-index: 3; background: var(--emerald-soft); }
+.dv-table tbody th { border-inline-start: 4px solid var(--st); }
+.dv-name { display: grid; width: max-content; max-width: min(14rem, 38vw); padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; white-space: normal; cursor: pointer; }
+.dv-name small { color: var(--ink-muted); font-size: 0.72rem; font-weight: 400; }
+.dv-table .is-owed { font-weight: 800; }
+.dv-table .btn { min-height: 2.25rem; padding: 0.2rem 0.8rem; }
+.dv-table tfoot th, .dv-table tfoot td { border-bottom: 0; background: var(--paper); font-weight: 800; }
+.dv-sum span { display: block; }
+.dv-detail td { white-space: normal; background: var(--paper); }
+.dv-detail .dv-open { max-width: 46rem; }
+
+.dv-board { display: grid; gap: 1rem; margin-bottom: 1rem; align-items: start; }
+.dv-stage { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--line); border-top: 4px solid var(--st); border-radius: var(--card-radius); background: var(--paper); }
+.dv-stage h3 { margin: 0; font-size: 1rem; }
+.dv-stage h3 span { color: var(--ink-muted); font-weight: 400; }
+.dv-stage-total { margin: 0; font-weight: 800; }
+.dv-tile { padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.dv-tile-head { display: flex; justify-content: space-between; gap: 0.6rem; }
+.dv-tile-head b { min-width: 0; overflow-wrap: anywhere; }
+.dv-tile-head strong { white-space: nowrap; }
+.dv-tile small { color: var(--ink-muted); }
+.dv-tile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 0.35rem; }
+.dv-tile-actions .btn { min-height: 2.25rem; padding: 0.2rem 0.9rem; }
+.dv-tile-actions .link-btn { min-height: 2.25rem; }
+
+@media (min-width: 900px) {
+  .shell-main:has(.dv-table, .dv-board) { max-width: 80rem; }
+  .dv-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
