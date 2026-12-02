@@ -1,4 +1,4 @@
-import type { PayerDues } from './dues'
+import type { PayerBatch, PayerDues } from './dues'
 
 const AR = '٠١٢٣٤٥٦٧٨٩'
 const ar = (n: number | string) => String(n).replace(/[0-9]/g, (d) => AR[Number(d)]).replace('.', '٫')
@@ -29,6 +29,20 @@ export function statementText(p: PayerDues, monthLabel: string): string {
     `الإجمالي: ${money(p.total, p.currency)}`,
   ]
   return lines.join('\n')
+}
+
+/** What is still owed, lesson by lesson count, ready to paste into WhatsApp. */
+export function unpaidStatementText(name: string, b: PayerBatch, currency: string): string {
+  const count = (n: number) => `${ar(n)} ${n === 1 ? 'حصة' : n <= 10 ? 'حصص' : 'حصة'}`
+  return [
+    `كشف حساب: ${name}`,
+    'الحصص اللي لسه ماتحاسبتش عليها',
+    '',
+    ...b.lines.map((l) => `• ${l.name}: ${count(l.lessons)} = ${money(l.amount, currency)}`),
+    ...(b.credit ? ['', `مستلم تحت الحساب: ${money(b.credit, currency)}`] : []),
+    '',
+    `الإجمالي: ${money(b.total, currency)}`,
+  ].join('\n')
 }
 
 const cell = (v: string | number) => {

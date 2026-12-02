@@ -3,13 +3,10 @@ import { money } from '../../domain/statement'
 import type { Student } from '../../domain/student'
 import { toArabicDigits } from '../../lib/format'
 
-export type Balance = { earned: number; received: number; outstanding: number }
-
 /** Everything the dues page shows about one payer. */
 export type PayerRow = {
   p: PayerDues
   month: string
-  balance: Balance
   students: Student[]
   batch: PayerBatch
   /** Received in the month shown. */
@@ -22,21 +19,19 @@ export const DUES_VIEWS: { id: DuesView; label: string; icon: string; hint: stri
   { id: 'cards', label: 'البطاقات', icon: '▤', hint: 'التصميم الأساسي: بطاقة بكل التفاصيل.' },
   { id: 'list', label: 'قايمة', icon: '☰', hint: 'أنسب للموبايل: سطر لكل جهة. دوس عليه تشوف التفاصيل.' },
   { id: 'table', label: 'جدول', icon: '▦', hint: 'أنسب للكمبيوتر: كل الأرقام جنب بعض. دوس على عنوان العمود ترتّب بيه، وعلى الاسم تشوف التفاصيل.' },
-  { id: 'board', label: 'متابعة', icon: '◫', hint: 'مين تطلب منه دلوقتي، ومين عليه فلوس، ومين خالص.' },
+  { id: 'board', label: 'متابعة', icon: '◫', hint: 'مين ليك عنده فلوس، ومين خالص.' },
 ]
 
-export const owedBy = (r: PayerRow) => Math.max(0, r.balance.outstanding)
+/** What the payer still owes: their unpaid lessons, less money on account. */
+export const owedBy = (r: PayerRow) => r.batch.total
 export const receivedFrom = (r: PayerRow) => r.payments.reduce((n, x) => n + x.amount, 0)
-/** How many students of the payer finished their batch. */
-export const finishedBatches = (r: PayerRow) => r.batch.lines.filter((l) => l.target && l.lessons >= l.target).length
 
-export type Stage = 'ready' | 'owes' | 'clear'
+export type Stage = 'owes' | 'clear'
 export const STAGES: { id: Stage; title: string }[] = [
-  { id: 'ready', title: 'اكتملت الدفعة: اطلب منهم' },
-  { id: 'owes', title: 'عليهم فلوس' },
+  { id: 'owes', title: 'ليك عندهم فلوس' },
   { id: 'clear', title: 'خالصين' },
 ]
-export const stageOf = (r: PayerRow): Stage => (!owedBy(r) ? 'clear' : finishedBatches(r) ? 'ready' : 'owes')
+export const stageOf = (r: PayerRow): Stage => (owedBy(r) > 0 ? 'owes' : 'clear')
 
 /** Sum amounts per currency: [«١٢٠ ريال», «٦٠٠ جنيه»]. */
 export function perCurrency(items: { amount: number; currency: string }[]): string[] {
@@ -67,9 +62,5 @@ export function kindText(p: PayerDues): string {
 }
 
 export function batchText(r: PayerRow): string {
-  const { lines, lessons } = r.batch
-  if (!lessons) return ''
-  const done = finishedBatches(r)
-  if (lines.length === 1 && lines[0].target) return `${toArabicDigits(lessons)} من ${toArabicDigits(lines[0].target)}${done ? ' ✓' : ''}`
-  return `${lessonsText(lessons)}${done ? ` · اكتملت لـ ${toArabicDigits(done)}` : ''}`
+  return r.batch.lessons ? `${lessonsText(r.batch.lessons)} لسه ماتدفعتش` : ''
 }

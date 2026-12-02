@@ -51,5 +51,22 @@
 
 @media (min-width: 900px) {
   .shell-main:has(.dv-table, .dv-board) { max-width: 80rem; }
-  .dv-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dv-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Recording money: which students it pays for, and how many lessons stay unpaid. */
+.pay-who { margin: 0; padding: 0; border: 0; min-width: 0; }
+.pay-who legend { padding: 0; margin-bottom: 0.4rem; font-weight: 700; }
+.pay-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.pay-row { display: grid; gap: 0.45rem; padding: 0.65rem 0.75rem; border: 1px solid var(--line); border-inline-start: 4px solid var(--emerald); border-radius: 12px; background: var(--surface); }
+.pay-row.is-some { border-inline-start-color: var(--gold); }
+.pay-row.is-none { border-inline-start-color: var(--line); opacity: 0.8; }
+.pay-row-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 0.75rem; }
+.pay-row-head span { color: var(--ink-muted); font-size: 0.85rem; }
+.pay-row .segmented { display: flex; width: 100%; }
+.pay-row .segment-btn { flex: 1; }
+.pay-left { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.pay-left input { width: 5rem; }
+.pay-left small { color: var(--ink-muted); }
+.pay-row .segment-btn { padding: 0.45rem 0.3rem; font-size: 0.85rem; white-space: nowrap; }
+.pay-left input { min-height: 2.5rem; padding: 0.3rem 0.6rem; border: 1.5px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font: inherit; }

@@ -4,64 +4,47 @@ import { useData } from '../../data/data'
 import { DEFAULT_TIME_ZONE } from '../../domain/countries'
 import type { PayerBatch } from '../../domain/dues'
 import { monthLabel } from '../../domain/schedule'
-import { money, statementCsv, statementText } from '../../domain/statement'
+import { money, statementCsv, statementText, unpaidStatementText } from '../../domain/statement'
 import { whatsappNumber } from '../../domain/student'
-import { longDate, toArabicDigits } from '../../lib/format'
+import { longDate } from '../../lib/format'
 import { kindText, lessonsText, lineDetail, soloLineOf, type PayerRow } from './duesRows'
 
-/** The batch's lessons: dots filling up to the payer's count, or just the number when there is none. */
-function CycleDots({ count, target }: { count: number; target?: number }) {
-  if (!target) return <span className="cycle-text">{lessonsText(count)}</span>
-  const done = count >= target
+/** Each student's lessons not paid for yet. */
+function UnpaidBox({ batch, currency, solo }: { batch: PayerBatch; currency: string; solo: boolean }) {
+  if (!batch.lessons && !batch.credit) return null
   return (
-    <span className="cycle">
-      <span className="cycle-dots" aria-hidden="true">
-        {Array.from({ length: target }, (_, i) => (
-          <span key={i} className={i < count ? 'cd is-on' : 'cd'} />
-        ))}
-      </span>
-      <span className="cycle-text">
-        {toArabicDigits(count)} من {toArabicDigits(target)}
-      </span>
-      {done && <span className="tag tag-done">اكتملت الدفعة</span>}
-    </span>
-  )
-}
-
-/** Lessons and money since the last payment that closed a batch. */
-function BatchBox({ batch, currency, solo }: { batch: PayerBatch; currency: string; solo: boolean }) {
-  if (!batch.lessons) return null
-  return (
-    <div className="payer-batch" role="group" aria-label="الدفعة الحالية">
+    <div className="payer-batch" role="group" aria-label="لسه ماتدفعش">
       <p className="batch-head">
-        <b>الدفعة الحالية</b>
-        {batch.start && <span> من {longDate(batch.start)}</span>}: {lessonsText(batch.lessons)} = {money(batch.total, currency)}
+        <b>لسه ماتدفعش</b>: {lessonsText(batch.lessons)}
+        {batch.lessons > 0 && solo && batch.start && <span> من {longDate(batch.start)}</span>}
       </p>
-      {(batch.lines.length > 1 || batch.lines.some((l) => l.target)) && (
+      {!solo && batch.lines.length > 0 && (
         <ul className="batch-lines">
           {batch.lines.map((l) => (
             <li key={l.studentId}>
-              {!solo && <span className="bl-name">{l.name}</span>}
-              <CycleDots count={l.lessons} target={l.target} />
+              <span className="bl-name">{l.name}</span>
+              <span className="cycle-text">
+                {lessonsText(l.lessons)} = {money(l.amount, currency)}
+              </span>
             </li>
           ))}
         </ul>
       )}
+      {batch.credit > 0 && <p className="field-hint">مستلم تحت الحساب: {money(batch.credit, currency)}، متخصوم من المتبقي.</p>}
     </div>
   )
 }
 
 /** Everything about one payer, with what can be done. */
-export function PayerCard({ p, month, balance, students, batch, payments }: PayerRow) {
+export function PayerCard({ p, month, students, batch, payments }: PayerRow) {
   const { repos, notify } = useData()
-  const text = statementText(p, monthLabel(month))
+  const text = batch.lessons ? unpaidStatementText(p.name, batch, p.currency) : statementText(p, monthLabel(month))
   const guardian = p.kind === 'private' ? students.find((s) => `student:${s.id}` === p.key) : undefined
   const phone = guardian?.guardianPhone ? whatsappNumber(guardian.guardianPhone, guardian.timeZone, DEFAULT_TIME_ZONE) : null
   const waHref = `https://wa.me/${phone ?? ''}?text=${encodeURIComponent(text)}`
   // A private payer is one student: show their detail in the header instead of repeating the name.
   const soloLine = soloLineOf(p)
-  const outstanding = Math.max(0, balance.outstanding)
-  const paidShare = balance.earned > 0 ? Math.min(1, balance.received / balance.earned) : 0
+  const outstanding = batch.total
 
   function downloadCsv() {
     const blob = new Blob([statementCsv(p, month)], { type: 'text/csv;charset=utf-8' })
@@ -87,7 +70,7 @@ export function PayerCard({ p, month, balance, students, batch, payments }: Paye
           <h3 className="payer-name">{p.name}</h3>
           <span className="payer-kind">{kindText(p)}</span>
         </div>
-        <strong className="payer-total">{money(p.total, p.currency)}</strong>
+        <strong className="payer-total" title="المتبقي ليك">{money(outstanding, p.currency)}</strong>
       </header>
 
       {soloLine ? null : p.lines.length > 0 ? (
@@ -107,12 +90,9 @@ export function PayerCard({ p, month, balance, students, batch, payments }: Paye
         <p className="payer-note">لا حصص محسوبة هذا الشهر.</p>
       )}
 
-      <BatchBox batch={batch} currency={p.currency} solo={p.kind === 'private'} />
+      <UnpaidBox batch={batch} currency={p.currency} solo={p.kind === 'private'} />
 
       <div className="payer-balance-box">
-        <div className="paid-bar" aria-hidden="true">
-          <span style={{ width: `${Math.round(paidShare * 100)}%` }} />
-        </div>
         <p className={outstanding > 0 ? 'payer-balance is-owed' : 'payer-balance'}>
           المتبقي ليك: {money(outstanding, p.currency)}
         </p>
@@ -137,7 +117,7 @@ export function PayerCard({ p, month, balance, students, batch, payments }: Paye
         <Link to={`/payments/new?payer=${encodeURIComponent(p.key)}`} className="btn btn-primary">
           تسجيل مبلغ مستلم
         </Link>
-        {p.lines.length > 0 && (
+        {(p.lines.length > 0 || batch.lessons > 0) && (
           <>
             <a href={waHref} target="_blank" rel="noreferrer" className="btn btn-quiet btn-wa" aria-label="إرسال الكشف واتساب">
               <svg viewBox="0 0 24 24" aria-hidden="true">

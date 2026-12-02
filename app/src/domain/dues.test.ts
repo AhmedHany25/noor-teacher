@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Academy } from './academy'
 import type { Session } from './attendance'
-import { balances, batchStart, cycleTarget, groupBatchStart, monthDues, payerBatch, payerKey, type Payment } from './dues'
+import { balances, batchStart, groupBatchStart, monthDues, payerBatch, payerKey, settle, type Payment } from './dues'
 import type { Group } from './schedule'
 import type { Student } from './student'
 
@@ -164,13 +164,12 @@ describe('balances and cycle', () => {
 
 })
 
-describe('current batch', () => {
-  const P = { status: 'p' as const, billable: true }
+describe('what is still unpaid, in lessons', () => {
   const g = group('g1', ['s1', 's2'], 30)
-  const pay = (date: string, over: Partial<Payment> = {}): Payment => ({ id: date, payerKey: 'a1', amount: 80, currency: 'ريال', date, resetsCycle: true, ...over })
+  const pay = (date: string, over: Partial<Payment> = {}): Payment => ({ id: date, payerKey: 'a1', amount: 80, currency: 'ريال', date, ...over })
   const base = {
     students: [stu('s1'), stu('s2')],
-    academies: [{ ...furqan, cycleLessons: 8 }],
+    academies: [furqan],
     groups: [g],
     sessions: [
       ses('g1', '2026-10-30', { s1: P }),
@@ -180,51 +179,60 @@ describe('current batch', () => {
     baseCurrency: 'جنيه',
   }
 
-  it('counts lessons after the last payment that closed the batch', () => {
-    const b = payerBatch('a1', base, [pay('2026-10-31')])
-    expect(b.start).toBe('2026-11-01')
-    expect(b.lessons).toBe(3)
-    expect(b.total).toBe(120)
-    expect(b.lines.map((l) => [l.studentId, l.lessons, l.target])).toEqual([
-      ['s1', 2, 8],
-      ['s2', 1, 8],
+  it('starts with every billable lesson unpaid', () => {
+    const b = payerBatch('a1', base, [])
+    expect(b).toMatchObject({ lessons: 4, total: 160, start: '2026-10-30' })
+    expect(b.lines.map((l) => [l.studentId, l.lessons, l.amount, l.since])).toEqual([
+      ['s1', 3, 120, '2026-10-30'],
+      ['s2', 1, 40, '2026-11-06'],
     ])
   })
 
-  it('a partial payment does not close the batch', () => {
-    expect(payerBatch('a1', base, [pay('2026-11-07', { resetsCycle: false })]).lessons).toBe(4)
-    expect(payerBatch('a1', base, [pay('2026-11-07')]).lessons).toBe(1)
+  it('pays one student fully and leaves another out', () => {
+    const { settled, amount } = settle(base, [], base.students, { s1: 0 })
+    expect(amount).toBe(120)
+    const b = payerBatch('a1', base, [pay('2026-12-01', { settled, amount })])
+    expect(b.lines.map((l) => [l.studentId, l.lessons])).toEqual([['s2', 1]])
   })
 
-  it('a later payment wins over a start date set by hand', () => {
-    const academies = [{ ...base.academies[0], trackFrom: '2026-10-01' }]
-    expect(batchStart('a1', academies, [], [pay('2026-11-07')])).toBe('2026-11-08')
-    expect(batchStart('a1', academies, [], [pay('2026-09-07')])).toBe('2026-10-01')
+  it('«باقي ٢ حصة»: pays the oldest lessons and keeps the last ones for the next payment', () => {
+    const { settled, amount } = settle(base, [], base.students, { s1: 2, s2: 0 })
+    expect(amount).toBe(80)
+    const payments = [pay('2026-12-01', { settled, amount })]
+    expect(payerBatch('a1', base, payments).lines.map((l) => [l.studentId, l.lessons, l.since])).toEqual([['s1', 2, '2026-11-06']])
+    // New lessons simply add to what is left.
+    const later = { ...base, sessions: [...base.sessions, ses('g1', '2026-12-04', { s1: P, s2: P })] }
+    expect(payerBatch('a1', later, payments).lines.map((l) => [l.studentId, l.lessons])).toEqual([['s1', 3], ['s2', 1]])
   })
 
-  it('adds lessons taken before the app to the batch and to the dues', () => {
-    const students = [stu('s1', { openingLessons: { count: 5, date: '2026-11-01', minutes: 150 } }), stu('s2')]
-    const b = payerBatch('a1', { ...base, students }, [pay('2026-10-31')])
-    expect(b.lines[0].lessons).toBe(7)
-    expect(monthDues({ ...base, students, month: '2026-11' })[0].lines[0]).toMatchObject({ lessons: 7, minutes: 210, amount: 280 })
-    // once paid, the opening lessons belong to the closed batch
-    expect(payerBatch('a1', { ...base, students }, [pay('2026-11-14')]).lessons).toBe(0)
+  it('money on account lowers what is owed without settling lessons', () => {
+    const b = payerBatch('a1', base, [pay('2026-11-20', { settled: {}, amount: 50 })])
+    expect(b).toMatchObject({ lessons: 4, credit: 50, total: 110 })
   })
 
-  it('takes the lesson count per batch from the student, then the academy', () => {
-    expect(cycleTarget(stu('s1'), [{ ...furqan, cycleLessons: 12 }])).toBe(12)
-    expect(cycleTarget(stu('s1', { cycleLessons: 4 }), [{ ...furqan, cycleLessons: 12 }])).toBe(4)
-    expect(cycleTarget(stu('s1'), [furqan])).toBeUndefined()
+  it('reads old payments: a full one covered everything up to its day, a partial one was on account', () => {
+    expect(payerBatch('a1', base, [pay('2026-11-07', { resetsCycle: true })]).lessons).toBe(1)
+    expect(payerBatch('a1', base, [pay('2026-11-07', { resetsCycle: false })])).toMatchObject({ lessons: 4, credit: 80 })
+  })
+
+  it('counts lessons taken before the app, and pays them as a block', () => {
+    const students = [stu('s1', { openingLessons: { count: 5, date: '2026-10-01', minutes: 150 } }), stu('s2')]
+    const input = { ...base, students }
+    expect(payerBatch('a1', input, []).lines[0].lessons).toBe(8)
+    expect(monthDues({ ...input, month: '2026-10' })[0].lines[0]).toMatchObject({ lessons: 6, amount: 240 })
+    const { settled } = settle(input, [], students, { s1: 3 })
+    expect(payerBatch('a1', input, [pay('2026-12-01', { settled })]).lines[0].lessons).toBe(3)
   })
 })
 
-describe('batch start', () => {
+describe('where unpaid lessons begin', () => {
   const pay = (key: string, date: string): Payment => ({ id: key + date, payerKey: key, amount: 1, currency: 'ريال', date, resetsCycle: true })
 
-  it('starts the day after the last payment, or at a date set by hand', () => {
-    expect(batchStart('a1', [furqan], [], [pay('a1', '2026-10-31'), pay('a1', '2026-09-30')])).toBe('2026-11-01')
-    expect(batchStart('a1', [{ ...furqan, trackFrom: '2026-11-15' }], [], [pay('a1', '2026-10-31')])).toBe('2026-11-15')
-    expect(batchStart('a1', [furqan], [], [])).toBeUndefined()
+  it('the day after the last old payment, or a date set by hand, whichever is later', () => {
+    const s = [stu('s1')]
+    expect(batchStart('a1', [furqan], s, [pay('a1', '2026-10-31'), pay('a1', '2026-09-30')])).toBe('2026-11-01')
+    expect(batchStart('a1', [{ ...furqan, trackFrom: '2026-11-15' }], s, [pay('a1', '2026-10-31')])).toBe('2026-11-15')
+    expect(batchStart('a1', [furqan], s, [])).toBeUndefined()
   })
 
   it('uses a private student own start date', () => {

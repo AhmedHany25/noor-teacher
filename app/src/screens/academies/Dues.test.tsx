@@ -78,40 +78,60 @@ describe('Dues screen', () => {
     expect(screen.getByRole('region', { name: 'الفرقان' })).toHaveTextContent('المتبقي ليك: ٨٠ ريال')
   })
 
-  it("shows the current batch since the last payment, against the academy's lesson count", () => {
+  it('lists what each student still has unpaid, in lessons', () => {
     const paid: Payment = { id: 'p1', payerKey: 'a1', amount: 40, currency: 'ريال', date: '2026-10-31', resetsCycle: true }
-    renderApp('/academies', { ...seed, academies: [{ ...furqan, cycleLessons: 2 }], payments: [paid] }, { now: NOW })
-    const batch = within(screen.getByRole('region', { name: 'الفرقان' })).getByRole('group', { name: 'الدفعة الحالية' })
-    expect(batch).toHaveTextContent('من الأحد، ١ نوفمبر')
-    expect(batch).toHaveTextContent('حصتين = ٨٠ ريال')
-    expect(batch).toHaveTextContent('٢ من ٢')
-    expect(batch).toHaveTextContent('اكتملت الدفعة')
+    const omar: Student = { id: 's3', name: 'عمر', academyId: 'a1', status: 'active', createdAt: 1 }
+    renderApp('/academies', { ...seed, students: [yusuf, sara, omar], groups: [...seed.groups, g('g3', 's3')], sessions: [...seed.sessions, ses('g3', 's3', '2026-11-06')], payments: [paid] }, { now: NOW })
+    const unpaid = within(screen.getByRole('region', { name: 'الفرقان' })).getByRole('group', { name: 'لسه ماتدفعش' })
+    expect(unpaid).toHaveTextContent('٣ حصص')
+    expect(unpaid).toHaveTextContent('يوسف')
+    expect(unpaid).toHaveTextContent('حصتين = ٨٠ ريال')
+    expect(unpaid).toHaveTextContent('عمر')
+    expect(unpaid).toHaveTextContent('حصة واحدة = ٤٠ ريال')
   })
 
-  it('counts lessons taken before the app in the batch', () => {
+  it('counts lessons taken before the app as unpaid', () => {
     const students = [{ ...yusuf, openingLessons: { count: 3, date: '2026-11-01', minutes: 90 } }, sara]
     renderApp('/academies', { ...seed, students, payments: [{ id: 'p1', payerKey: 'a1', amount: 40, currency: 'ريال', date: '2026-10-31', resetsCycle: true }] }, { now: NOW })
-    expect(within(screen.getByRole('region', { name: 'الفرقان' })).getByRole('group', { name: 'الدفعة الحالية' })).toHaveTextContent('٥ حصص = ٢٠٠ ريال')
+    expect(within(screen.getByRole('region', { name: 'الفرقان' })).getByRole('group', { name: 'لسه ماتدفعش' })).toHaveTextContent('٥ حصص')
+    expect(screen.getByRole('region', { name: 'الفرقان' })).toHaveTextContent('المتبقي ليك: ٢٠٠ ريال')
   })
 
-  it('keeps the batch open after a partial payment', async () => {
-    const { repos } = renderApp('/payments/new?payer=a1', seed, { now: NOW })
-    await userEvent.click(screen.getByRole('checkbox', { name: /مبلغ جزئي/ }))
+  it('records money for some students, and «باقي حصص» keeps the last lessons for later', async () => {
+    const omar: Student = { id: 's3', name: 'عمر', academyId: 'a1', status: 'active', createdAt: 1 }
+    const more = { ...seed, students: [yusuf, sara, omar], groups: [...seed.groups, g('g3', 's3')], sessions: [...seed.sessions, ses('g3', 's3', '2026-11-06')] }
+    const { repos } = renderApp('/payments/new?payer=a1', more, { now: NOW })
+    expect(screen.getByLabelText('المبلغ')).toHaveValue('160')
+    const y = screen.getByRole('group', { name: 'يوسف' })
+    await userEvent.click(within(y).getByRole('button', { name: 'باقي حصص' }))
+    const left = within(y).getByRole('spinbutton')
+    await userEvent.clear(left)
+    await userEvent.type(left, '2')
+    expect(y).toHaveTextContent('يعني اتحاسبت على حصة واحدة')
+    await userEvent.click(within(screen.getByRole('group', { name: 'عمر' })).getByRole('button', { name: 'مادفعتش' }))
+    expect(screen.getByLabelText('المبلغ')).toHaveValue('40')
     await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
-    expect(repos.payments.all()[0].resetsCycle).toBe(false)
-    expect(within(screen.getByRole('region', { name: 'الفرقان' })).getByRole('group', { name: 'الدفعة الحالية' })).toHaveTextContent('٣ حصص')
+    expect(repos.payments.all()[0]).toMatchObject({ payerKey: 'a1', amount: 40, date: '2026-11-27', settled: { s1: expect.stringContaining('2026-10-30') } })
+    const unpaid = within(screen.getByRole('region', { name: 'الفرقان' })).getByRole('group', { name: 'لسه ماتدفعش' })
+    expect(unpaid).toHaveTextContent('يوسف')
+    expect(unpaid).toHaveTextContent('حصتين = ٨٠ ريال')
+    expect(unpaid).toHaveTextContent('عمر')
   })
 
-  it('records a received payment prefilled with the outstanding amount', async () => {
+  it('records a received payment for every unpaid lesson by default', async () => {
     const { repos } = renderApp('/academies', seed, { now: NOW })
     await userEvent.click(within(screen.getByRole('region', { name: 'الفرقان' })).getByRole('link', { name: 'تسجيل مبلغ مستلم' }))
     expect(screen.getByLabelText('المبلغ')).toHaveValue('120')
     await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
-    expect(repos.payments.all()).toMatchObject([
-      { payerKey: 'a1', amount: 120, currency: 'ريال', date: '2026-11-27', resetsCycle: true },
-    ])
+    expect(repos.payments.all()).toMatchObject([{ payerKey: 'a1', amount: 120, currency: 'ريال', date: '2026-11-27', settled: { s1: expect.any(String) } }])
     expect(screen.getByRole('status')).toHaveTextContent('تم تسجيل المبلغ')
     expect(screen.getByRole('region', { name: 'الفرقان' })).toHaveTextContent('المتبقي ليك: ٠ ريال')
+  })
+
+  it('sends what is unpaid in the WhatsApp statement', () => {
+    renderApp('/academies', seed, { now: NOW })
+    const wa = within(screen.getByRole('region', { name: 'الفرقان' })).getByRole('link', { name: 'إرسال الكشف واتساب' })
+    expect(decodeURIComponent(wa.getAttribute('href')!)).toContain('• يوسف: ٣ حصص = ١٢٠ ريال')
   })
 
   it('offers sharing the statement and downloading it', () => {
@@ -165,15 +185,14 @@ describe('Dues screen', () => {
       expect(names().at(-1)).toBe('الإجمالي')
     })
 
-    it('groups payers by what to do: ask now, still owes, clear', async () => {
+    it('splits payers into who owes and who is clear', async () => {
       const paid: Payment = { id: 'p1', payerKey: 'student:s2', amount: 600, currency: 'جنيه', date: '2026-11-20', resetsCycle: true }
-      renderApp('/academies', { ...seed, academies: [{ ...furqan, cycleLessons: 3 }], payments: [paid] }, { now: NOW })
+      renderApp('/academies', { ...seed, payments: [paid] }, { now: NOW })
       await look('متابعة')
-      const ready = screen.getByRole('region', { name: 'اكتملت الدفعة: اطلب منهم' })
-      expect(ready).toHaveTextContent('الفرقان')
-      expect(ready).toHaveTextContent('٣ من ٣ ✓')
-      expect(within(ready).getByRole('link', { name: 'تسجيل مبلغ من الفرقان' })).toHaveAttribute('href', '/payments/new?payer=a1')
-      expect(screen.getByRole('region', { name: 'عليهم فلوس' })).toHaveTextContent('مفيش حد هنا')
+      const owes = screen.getByRole('region', { name: 'ليك عندهم فلوس' })
+      expect(owes).toHaveTextContent('الفرقان')
+      expect(owes).toHaveTextContent('٣ حصص لسه ماتدفعتش')
+      expect(within(owes).getByRole('link', { name: 'تسجيل مبلغ من الفرقان' })).toHaveAttribute('href', '/payments/new?payer=a1')
       expect(screen.getByRole('region', { name: 'خالصين' })).toHaveTextContent('سارة')
     })
   })

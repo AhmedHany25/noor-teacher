@@ -26,9 +26,9 @@ export function BatchStarts() {
 
   return (
     <details className="more batch-starts">
-      <summary>بداية الدفعة لكل جهة</summary>
+      <summary>من إمتى الحصص لسه ماتدفعتش</summary>
       <div className="more-body">
-        <p className="field-hint">تلقائيًا بتبدأ من اليوم اللي بعد آخر مبلغ استلمته. غيّرها لو محتاج.</p>
+        <p className="field-hint">بتتحدد لوحدها من المبالغ اللي سجلتها. حدد يوم هنا بس لو عاوز تعتبر كل اللي قبله مدفوع.</p>
         <ul className="rows" aria-label="بداية الدفعة لكل جهة">
           {payers.map((p) => {
             const start = batchStart(p.key, academies, students, payments)
@@ -37,7 +37,7 @@ export function BatchStarts() {
                 <label className="batch-label" htmlFor={`start-${p.key}`}>
                   <span className="row-title">{p.name}</span>
                   <span className="row-meta">
-                    {start ? `من ${longDate(start)}` : 'من البداية (مفيش مبالغ مستلمة)'}
+                    {start ? `من ${longDate(start)}` : 'من البداية'}
                     {p.manual ? '، حددتها بنفسك' : ''}
                   </span>
                 </label>

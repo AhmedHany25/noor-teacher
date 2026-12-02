@@ -7,8 +7,8 @@ import { useAcademies, useGroups, usePayments, useSessions, useAllStudents } fro
 import { rateText, sortAcademies } from '../../domain/academy'
 import {
   DEFAULT_BASE_CURRENCY,
-  balances,
   monthDues,
+  payerKey,
   payerBatch,
   type PayerDues,
 } from '../../domain/dues'
@@ -37,13 +37,14 @@ export function AcademiesScreen() {
 
   const input = { students, academies, groups, sessions, baseCurrency: DEFAULT_BASE_CURRENCY }
   const dues = monthDues({ ...input, month })
-  const bal = balances(input, payments)
+  const batches = new Map<string, ReturnType<typeof payerBatch>>()
+  for (const k of new Set([...academies.map((a) => a.id), ...students.map(payerKey)])) batches.set(k, payerBatch(k, input, payments))
 
   // On the current month, also show payers who still owe from earlier months.
   const leftovers: PayerDues[] =
     month === thisMonth
-      ? [...bal.entries()]
-          .filter(([k, v]) => v.outstanding > 0 && !dues.some((d) => d.key === k))
+      ? [...batches.entries()]
+          .filter(([k, b]) => (b.lessons > 0 || b.total > 0) && !dues.some((d) => d.key === k))
           .map(([k]) => payerShell(k, academies, students))
           .filter((p): p is PayerDues => !!p)
       : []
@@ -52,15 +53,14 @@ export function AcademiesScreen() {
   const rows: PayerRow[] = cards.map((p) => ({
     p,
     month,
-    balance: bal.get(p.key) ?? { earned: 0, received: 0, outstanding: 0 },
     students,
-    batch: payerBatch(p.key, input, payments),
+    batch: batches.get(p.key) ?? payerBatch(p.key, input, payments),
     payments: payments.filter((x) => x.payerKey === p.key && x.date.startsWith(month)),
   }))
 
   const totals = new Map<string, number>()
   for (const d of dues) totals.set(d.currency, (totals.get(d.currency) ?? 0) + d.total)
-  const owed = perCurrency(cards.map((p) => ({ amount: Math.max(0, bal.get(p.key)?.outstanding ?? 0), currency: p.currency })).filter((x) => x.amount > 0))
+  const owed = perCurrency(rows.map((r) => ({ amount: r.batch.total, currency: r.p.currency })).filter((x) => x.amount > 0))
   const receivedThisMonth = perCurrency(payments.filter((p) => p.date.startsWith(month)))
 
   return (

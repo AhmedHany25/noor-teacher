@@ -10,8 +10,13 @@ export type Payment = {
   amount: number
   currency: string
   date: string // "YYYY-MM-DD"
-  /** Closes the current batch (the counters start again). False = a partial payment. */
-  resetsCycle: boolean
+  /**
+   * For each student the payment covers: the last lesson paid for (a lesson key). Lessons after it stay unpaid.
+   * Missing on payments recorded before per-student settling.
+   */
+  settled?: Record<string, string>
+  /** Old payments only: true = covered every lesson up to its day, false = money on account. */
+  resetsCycle?: boolean
   note?: string
 }
 
@@ -155,67 +160,148 @@ function nextDay(date: string): string {
   return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
 }
 
-/**
- * Start of the payer's current (unpaid) batch: the day after the last payment that closed a batch,
- * or the date set by hand if that is later; undefined when nothing was settled yet.
+/*
+ * What is still unpaid is counted in lessons, never in dates the teacher has to remember: a payment says,
+ * for each student it covers, which was the last lesson paid for. Every billable lesson after it is unpaid.
  */
-export function batchStart(key: string, academies: Academy[], students: Student[], payments: Payment[]): string | undefined {
-  const manual = academies.find((a) => a.id === key)?.trackFrom ?? students.find((s) => payerKey(s) === key && !s.academyId)?.trackFrom
-  const last = payments
-    .filter((p) => p.payerKey === key && p.resetsCycle !== false)
-    .map((p) => p.date)
-    .sort()
-    .at(-1)
-  const afterPay = last ? nextDay(last) : undefined
-  if (manual && afterPay) return manual > afterPay ? manual : afterPay
-  return manual ?? afterPay
+
+/** A billable lesson in paying order. Its key sorts in time: "date|time|id". */
+export type UnpaidLesson = Billable & { key: string }
+
+const keyOf = (date: string, time: string, id: string) => `${date}|${time}|${id}`
+
+function billableKeyed(student: Student, sessions: Session[], groups: Group[]): UnpaidLesson[] {
+  const out: UnpaidLesson[] = []
+  const o = student.openingLessons
+  if (o && o.count > 0) out.push({ date: o.date, lessons: o.count, minutes: o.minutes, key: keyOf(o.date, '00:00', 'opening') })
+  for (const s of sessions) {
+    if (!s.attendance[student.id]?.billable) continue
+    if (s.kind !== 'regular' && !(s.kind === 'trial' && groups.find((g) => g.id === s.groupId)?.trial?.paid)) continue
+    const minutes = s.actualDurationMin ?? groups.find((g) => g.id === s.groupId)?.durationMin ?? 0
+    out.push({ date: s.date, lessons: 1, minutes, key: keyOf(s.date, s.time ?? '', s.id) })
+  }
+  return out.sort((a, b) => a.key.localeCompare(b.key))
 }
 
-/** How many lessons make one batch for this student: their own setting, else the academy's. */
-export function cycleTarget(s: Student, academies: Academy[]): number | undefined {
-  const n = s.cycleLessons ?? (s.academyId ? academies.find((a) => a.id === s.academyId)?.cycleLessons : undefined)
-  return n && n > 0 ? n : undefined
+/** Does this payment settle lessons (rather than only add money on account)? */
+const settles = (p: Payment) => (p.settled ? Object.keys(p.settled).length > 0 : p.resetsCycle !== false)
+
+/**
+ * The last lesson of the student that is paid for (as a lesson key), or undefined when nothing is.
+ * A payment from before per-student settling covers every lesson up to its day; a start date set by hand
+ * counts everything before it as paid.
+ */
+export function paidThrough(s: Student, academies: Academy[], payments: Payment[]): string | undefined {
+  const key = payerKey(s)
+  const marks: string[] = []
+  const manual = s.academyId ? academies.find((a) => a.id === s.academyId)?.trackFrom : s.trackFrom
+  if (manual) marks.push(`${manual}|`)
+  for (const p of payments) {
+    if (p.payerKey !== key) continue
+    if (p.settled) {
+      if (p.settled[s.id]) marks.push(p.settled[s.id])
+    } else if (p.resetsCycle !== false) marks.push(`${p.date}|~`)
+  }
+  return marks.sort().at(-1)
 }
 
-export type BatchLine = { studentId: string; name: string; lessons: number; amount: number; target?: number }
-export type PayerBatch = { start?: string; lessons: number; total: number; lines: BatchLine[] }
+/** The student's billable lessons not paid for yet, oldest first. */
+export function unpaidLessons(s: Student, input: DuesInput, payments: Payment[]): UnpaidLesson[] {
+  const through = paidThrough(s, input.academies, payments)
+  return billableKeyed(s, input.sessions, input.groups).filter((l) => !through || l.key > through)
+}
 
-/** The payer's current unpaid batch: lessons and money per student since the batch started. */
+/** What these lessons of the student are worth. */
+export function lessonsAmount(s: Student, academies: Academy[], items: Billable[]): number {
+  const { mode, rate } = payRule(s, academies)
+  let amount = 0
+  for (const m of byMonth(items).values()) amount += amountFor(mode, rate, m.lessons, m.minutes)
+  return round2(amount)
+}
+
+export type BatchLine = { studentId: string; name: string; lessons: number; amount: number; /** Date of the oldest unpaid lesson. */ since: string }
+export type PayerBatch = { start?: string; lessons: number; total: number; lines: BatchLine[]; /** Money received on account, not tied to lessons. */ credit: number }
+
+/** What the payer still owes: each student's unpaid lessons, less money paid on account since. */
 export function payerBatch(key: string, input: DuesInput, payments: Payment[]): PayerBatch {
-  const start = batchStart(key, input.academies, input.students, payments)
   const lines: BatchLine[] = []
   const sorted = input.students.filter((s) => payerKey(s) === key).sort((a, b) => a.name.localeCompare(b.name, 'ar'))
   for (const s of sorted) {
-    const items = billable(s, input.sessions, input.groups, start)
+    const items = unpaidLessons(s, input, payments)
     if (!items.length) continue
-    const { mode, rate } = payRule(s, input.academies)
-    let amount = 0
-    let lessons = 0
-    for (const m of byMonth(items).values()) {
-      amount += amountFor(mode, rate, m.lessons, m.minutes)
-      lessons += m.lessons
-    }
-    lines.push({ studentId: s.id, name: s.name, lessons, amount: round2(amount), target: cycleTarget(s, input.academies) })
+    lines.push({ studentId: s.id, name: s.name, lessons: items.reduce((n, l) => n + l.lessons, 0), amount: lessonsAmount(s, input.academies, items), since: items[0].date })
   }
+  const own = payments.filter((p) => p.payerKey === key)
+  const lastSettling = own.filter(settles).map((p) => p.date).sort().at(-1) ?? ''
+  const credit = round2(own.filter((p) => !settles(p) && p.date >= lastSettling).reduce((n, p) => n + p.amount, 0))
+  const owed = lines.reduce((n, l) => n + l.amount, 0)
   return {
-    start,
+    start: lines.map((l) => l.since).sort()[0],
     lessons: lines.reduce((n, l) => n + l.lessons, 0),
-    total: round2(lines.reduce((n, l) => n + l.amount, 0)),
+    total: round2(Math.max(0, owed - credit)),
     lines,
+    credit,
   }
 }
 
-/** For a group: the earliest batch start among its students' payers (undefined if any payer has none). */
-export function groupBatchStart(
-  group: Group,
-  students: Student[],
-  academies: Academy[],
-  payments: Payment[],
-): string | undefined {
+/** Where a student's unpaid lessons begin, as a date (undefined = from the very start). */
+function unpaidFrom(s: Student, academies: Academy[], payments: Payment[]): string | undefined {
+  const through = paidThrough(s, academies, payments)
+  if (!through) return undefined
+  const [date, rest] = through.split('|')
+  // A start date set by hand begins on that day; a paid lesson or payment day ends it.
+  return rest === '' ? date : nextDay(date)
+}
+
+/** Where the payer's unpaid lessons begin: the earliest of its students (undefined when one has no start). */
+export function batchStart(key: string, academies: Academy[], students: Student[], payments: Payment[]): string | undefined {
+  const own = students.filter((s) => payerKey(s) === key)
+  if (!own.length) {
+    const manual = academies.find((a) => a.id === key)?.trackFrom
+    const last = payments.filter((p) => p.payerKey === key && settles(p)).map((p) => p.date).sort().at(-1)
+    return [manual, last && nextDay(last)].filter(Boolean).sort().at(-1)
+  }
+  const starts = own.map((s) => unpaidFrom(s, academies, payments))
+  if (starts.some((x) => !x)) return undefined
+  return (starts as string[]).sort()[0]
+}
+
+/** For a group: the earliest unpaid start among its students (undefined if any has none). */
+export function groupBatchStart(group: Group, students: Student[], academies: Academy[], payments: Payment[]): string | undefined {
   const starts = group.studentIds.map((id) => {
     const s = students.find((x) => x.id === id)
-    return s ? batchStart(payerKey(s), academies, students, payments) : undefined
+    return s ? unpaidFrom(s, academies, payments) : undefined
   })
   if (starts.length === 0 || starts.some((s) => !s)) return undefined
   return (starts as string[]).sort()[0]
+}
+
+/**
+ * The settlement a payment makes: for each student, how many of their unpaid lessons stay unpaid
+ * (0 = all paid; undefined = not in this payment). Returns the last paid lesson of each, and the amount.
+ */
+export function settle(input: DuesInput, payments: Payment[], students: Student[], left: Record<string, number | undefined>): { settled: Record<string, string>; amount: number } {
+  const settled: Record<string, string> = {}
+  let amount = 0
+  for (const s of students) {
+    const keep = left[s.id]
+    if (keep === undefined) continue
+    const items = unpaidLessons(s, input, payments)
+    const paid = paidPart(items, keep)
+    if (!paid.length) continue
+    settled[s.id] = paid.at(-1)!.key
+    amount += lessonsAmount(s, input.academies, paid)
+  }
+  return { settled, amount: round2(amount) }
+}
+
+/** The oldest lessons, leaving the last `keep` lessons unpaid (lessons taken before the app count as many). */
+export function paidPart(items: UnpaidLesson[], keep: number): UnpaidLesson[] {
+  let leftToKeep = Math.max(0, keep)
+  const out = [...items]
+  while (leftToKeep > 0 && out.length) {
+    const last = out.pop()!
+    leftToKeep -= last.lessons
+  }
+  return out
 }

@@ -26,7 +26,6 @@ type Draft = {
   academyId: string
   payMode: string
   rate: string
-  cycleLessons: string
   opening: string
   level: string
   age: string
@@ -42,7 +41,6 @@ function toDraft(s?: Student): Draft {
     academyId: s?.academyId ?? '',
     payMode: s?.payMode ?? '',
     rate: s?.rate === undefined ? '' : String(s.rate),
-    cycleLessons: s?.cycleLessons ? String(s.cycleLessons) : '',
     opening: s?.openingLessons ? String(s.openingLessons.count) : '',
     level: s?.level ?? '',
     age: s?.age === undefined ? '' : String(s.age),
@@ -64,7 +62,6 @@ function toInput(d: Draft): StudentInput {
     academyId: d.academyId || null,
     payMode: (d.payMode || undefined) as PayMode | undefined,
     rate: parseNumber(d.rate),
-    cycleLessons: count(d.cycleLessons),
     level: opt(d.level),
     age: parseNumber(d.age),
     notes: opt(d.notes),
@@ -107,7 +104,7 @@ function StudentForm({ student }: { student?: Student }) {
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const payers = academies.filter((a) => !a.archived || a.id === student?.academyId)
   // Optional details start folded unless the student already has some; errors inside force them open.
-  const [moreOpen, setMoreOpen] = useState(() => !!(draft.level || draft.age || draft.payMode || draft.rate || draft.cycleLessons || draft.opening || draft.notes))
+  const [moreOpen, setMoreOpen] = useState(() => !!(draft.level || draft.age || draft.payMode || draft.rate || draft.opening || draft.notes))
   const showMore = moreOpen || !!(errors.age || errors.rate)
 
   function save(e: FormEvent) {
@@ -238,11 +235,8 @@ function StudentForm({ student }: { student?: Student }) {
             <input id="rate" inputMode="decimal" value={draft.rate} onChange={(e) => set('rate', e.target.value)} />
           </Field>
         </div>
-        <Field id="cycleLessons" label="بتحاسب كل كام حصة؟" hint="للطالب الخصوصي، أو لو مختلف عن الأكاديمية. فاضي = مثل جهة الدفع.">
-          <input id="cycleLessons" type="number" inputMode="numeric" min={0} value={draft.cycleLessons} onChange={(e) => set('cycleLessons', e.target.value)} />
-        </Field>
         {student && (
-          <Field id="opening" label="حصص قبل التطبيق في الدفعة الحالية" hint="بتتحسب في المستحقات لحد أول مبلغ تستلمه بعدها.">
+          <Field id="opening" label="حصص قبل التطبيق في الدفعة الحالية" hint="بتتحسب مع حصص الطالب اللي لسه ماتدفعتش.">
             <input id="opening" type="number" inputMode="numeric" min={0} value={draft.opening} onChange={(e) => set('opening', e.target.value)} />
           </Field>
         )}
