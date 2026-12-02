@@ -47,12 +47,17 @@ export type Profile = {
   calendar?: CalendarSettings
   /** How the calendar sync is doing; written by the sender. */
   calendarStatus?: CalendarStatus
+  /** The teacher's own WhatsApp reminder to families; null = the default. */
+  reminderTemplate?: string | null
   /** The ready-made games content was loaded once (so deleted items do not come back). */
   gameSeeded?: boolean
 }
 
 /** When a student reminder was sent, users/{uid}/studentReminders/{key}. */
 export type ReminderMark = { id: string; sentAt: number }
+
+/** Delivered notifications are kept this many days, then removed. */
+export const NOTIFY_KEEP_DAYS = 3
 
 /** A reminder the sender delivered, users/{uid}/notifyLog/{key}. */
 export type NotificationEntry = { id: string; date: string; at: number; title?: string; body?: string; url?: string; delivered?: number }

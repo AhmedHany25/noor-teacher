@@ -1,4 +1,5 @@
 import { weeklyCommitments, type Commitment, type CommitmentKind, type Span } from './commitment'
+import { toArabicDigits } from '../lib/format'
 import { WEEKDAY_NAMES, WEEK_ORDER, time12, type Group, type Weekday } from './schedule'
 
 export type Interval = { from: number; to: number } // minutes since midnight
@@ -129,10 +130,26 @@ export function intervalText(i: Interval): string {
   return `${time12(hhmm(i.from))} – ${time12(hhmm(i.to === 1440 ? 0 : i.to))}`
 }
 
-/** A message for an academy: the free times of each day (commitments are never named). */
+const hoursWord = (min: number) => {
+  const h = Math.round((min / 60) * 10) / 10
+  return h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : `${toArabicDigits(h)} ${h > 2 && h <= 10 && Number.isInteger(h) ? 'ساعات' : 'ساعة'}`
+}
+
+/** A message for an academy, laid out for WhatsApp: each day's free times (commitments are never named). */
 export function freeTimeText(plan: DayPlan[]): string {
-  const lines = plan.map((d) => `${WEEKDAY_NAMES[d.weekday]}: ${d.off ? 'إجازة' : d.free.length ? d.free.map(intervalText).join('، ') : 'مشغول'}`)
-  return ['مواعيدي الفاضية (بتوقيت مصر):', ...lines].join('\n')
+  const total = plan.reduce((n, d) => n + d.free.reduce((m, f) => m + (f.to - f.from), 0), 0)
+  const days = plan.map((d) => {
+    if (d.off) return `*${WEEKDAY_NAMES[d.weekday]}*: إجازة`
+    if (!d.free.length) return `*${WEEKDAY_NAMES[d.weekday]}*: مفيش وقت فاضي`
+    return [`*${WEEKDAY_NAMES[d.weekday]}*`, ...d.free.map((f) => `▫️ من ${time12(hhmm(f.from))} لـ ${time12(hhmm(f.to === 1440 ? 0 : f.to))}`)].join('\n')
+  })
+  return [
+    '🗓️ *مواعيدي الفاضية*',
+    '_بتوقيت مصر_',
+    '',
+    days.join('\n\n'),
+    ...(total ? ['', `المجموع: ${hoursWord(total)} في الأسبوع`] : []),
+  ].join('\n')
 }
 
 export const minutesOfTime = minutesOf

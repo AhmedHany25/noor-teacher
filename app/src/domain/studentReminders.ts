@@ -62,13 +62,26 @@ export function studentRemindersFor(input: {
   return out.sort((a, b) => a.dueTime.localeCompare(b.dueTime))
 }
 
+/** The reminder to families unless the teacher wrote their own. */
+export const DEFAULT_REMINDER_TEMPLATE = ['السلام عليكم ورحمة الله وبركاته', 'تذكير بحصة {الاسم} {اليوم} الساعة {الوقت} بإذن الله.', 'في انتظاركم 🌿'].join('\n')
+
+export const REMINDER_FIELDS = [
+  { key: '{الاسم}', label: 'اسم الطالب', hint: 'اسم الطالب' },
+  { key: '{اليوم}', label: 'اليوم', hint: '«اليوم» أو «بكرة»' },
+  { key: '{الوقت}', label: 'الوقت', hint: 'ساعة الحصة بتوقيت بلد الطالب' },
+] as const
+
+export function fillReminderTemplate(template: string, v: { name: string; day: string; time: string }): string {
+  return template.replaceAll('{الاسم}', v.name).replaceAll('{اليوم}', v.day).replaceAll('{الوقت}', v.time)
+}
+
 /** The WhatsApp reminder to the family, with the student's local time when they live elsewhere. */
-export function studentReminderMessage(input: { name: string; date: string; time: string; today: string; teacherTz: string; studentTz?: string }): string {
-  const { name, date, time, today, teacherTz, studentTz } = input
-  const when = date === today ? 'اليوم' : 'بكرة'
+export function studentReminderMessage(input: { name: string; date: string; time: string; today: string; teacherTz: string; studentTz?: string; template?: string }): string {
+  const { name, date, time, today, teacherTz, studentTz, template } = input
+  const day = date === today ? 'اليوم' : 'بكرة'
   const local =
     studentTz && studentTz !== teacherTz
       ? `${time12(studentLocalTime(date, time, teacherTz, studentTz))} بتوقيت ${countryOf(studentTz)?.name ?? studentTz}`
       : time12(time)
-  return [`السلام عليكم ورحمة الله وبركاته`, `تذكير بحصة ${name} ${when} الساعة ${local} بإذن الله.`, `في انتظاركم 🌿`].join('\n')
+  return fillReminderTemplate(template || DEFAULT_REMINDER_TEMPLATE, { name, day, time: local })
 }

@@ -55,7 +55,7 @@ describe('weekly schedule with commitments', () => {
   it('marks a day off and never names commitments in the free-time message', () => {
     expect(plan.find((d) => d.weekday === 5)).toMatchObject({ off: true, free: [] })
     const text = freeTimeText(plan)
-    expect(text).toContain('الجمعة: إجازة')
+    expect(text).toContain('*الجمعة*: إجازة')
     expect(text).not.toContain('الشيخ')
   })
 

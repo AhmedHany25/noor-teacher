@@ -54,10 +54,10 @@ describe('weekPlan', () => {
 })
 
 describe('freeTimeText', () => {
-  it('writes a message for the academy, one line per day', () => {
+  it('lays the message out for WhatsApp: each day in bold with its free times under it, and the total', () => {
     const text = freeTimeText(weekPlan(groups, '2026-11-27', work))
-    expect(text.split('\n')[0]).toBe('مواعيدي الفاضية (بتوقيت مصر):')
-    expect(text).toContain('السبت: ٢:٠٠ م – ٣:٠٠ م، ٤:٣٠ م – ٨:٠٠ م، ٨:٣٠ م – ١١:٠٠ م')
-    expect(text.split('\n')).toHaveLength(8)
+    expect(text.startsWith('🗓️ *مواعيدي الفاضية*\n_بتوقيت مصر_\n\n')).toBe(true)
+    expect(text).toContain('*السبت*\n▫️ من ٢:٠٠ م لـ ٣:٠٠ م\n▫️ من ٤:٣٠ م لـ ٨:٠٠ م\n▫️ من ٨:٣٠ م لـ ١١:٠٠ م\n\n')
+    expect(text).toMatch(/\nالمجموع: .+ في الأسبوع$/)
   })
 })

@@ -44,6 +44,11 @@ describe('studentRemindersFor', () => {
     const early = studentRemindersFor({ today: FRI, groups: [g('g1', 's1', 5, '02:00')], students, academies: [furqan], privateHours: 0 })
     expect(early).toEqual([]) // due yesterday at 22:00
   })
+
+  it("uses the teacher's own words", () => {
+    const template = 'أهلا، حصة {الاسم} {اليوم} {الوقت}. {الاسم} مستنينه!'
+    expect(studentReminderMessage({ name: 'عمر', date: FRI, time: '17:00', today: FRI, teacherTz: 'Africa/Cairo', template })).toBe('أهلا، حصة عمر اليوم ٥:٠٠ م. عمر مستنينه!')
+  })
 })
 
 describe('studentReminderMessage', () => {

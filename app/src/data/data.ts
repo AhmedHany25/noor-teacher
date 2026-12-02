@@ -64,7 +64,7 @@ export const useReminderMarks = (): Live<ReminderMark> => useLive(useData().repo
 export const useGameContent = (): Live<GameContent> => useLive(useData().repos.gameContent)
 export const useCommitments = (): Live<Commitment> => useLive(useData().repos.commitments)
 
-/** Delivered reminders (last 30 days, newest first). */
+/** Delivered reminders (last few days, newest first). */
 export function useNotifications(): { items: NotificationEntry[]; loading: boolean } {
   const { repos } = useData()
   const [state, setState] = useState<{ items: NotificationEntry[]; loading: boolean }>({ items: [], loading: true })

@@ -3,6 +3,7 @@ import { useData, useDevices, useProfile } from '../../data/data'
 import { DEFAULT_NOTIFY, type NotifySettings } from '../../domain/reminders'
 import { time12 } from '../../domain/schedule'
 import { toArabicDigits } from '../../lib/format'
+import { ReminderTextField } from './ReminderTextField'
 
 /** Device access is injected so the screen can be tested without a real browser push stack. */
 export type PushApi = {
@@ -152,6 +153,7 @@ export function NotificationsSection({ push }: { push: PushApi }) {
           </select>
         </label>
         <p className="field-hint">طلاب الأكاديميات بيتحدد تذكيرهم من إعدادات كل أكاديمية.</p>
+        <ReminderTextField />
       </div>
       <p className="field-hint settings-hint">
         المواعيد بتوقيت مصر، والتذكير ممكن يتأخر دقايق قليلة.{' '}

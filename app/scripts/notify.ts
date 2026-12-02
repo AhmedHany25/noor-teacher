@@ -10,7 +10,7 @@ import { FieldValue, getFirestore, type DocumentReference } from 'firebase-admin
 import { getMessaging } from 'firebase-admin/messaging'
 import type { Academy } from '../src/domain/academy'
 import { CALENDAR_KINDS, plannedEvents, validCalendarId, type CalendarKind, type CalendarProblem, type CalendarStatus } from '../src/domain/calendarSync'
-import type { Profile } from '../src/data/repos'
+import { NOTIFY_KEEP_DAYS, type Profile } from '../src/data/repos'
 import { withJobDaysOff, type Commitment } from '../src/domain/commitment'
 import type { Session } from '../src/domain/attendance'
 import { DEFAULT_NOTIFY, dueReminders, type NotifySettings, type Reminder } from '../src/domain/reminders'
@@ -91,6 +91,13 @@ async function main() {
     })
 
     for (const r of due) sentCount += await deliver(user, tokens, r, today)
+    // Notifications older than a few days leave the bell for good.
+    const old = await user.collection('notifyLog').where('at', '<', now.getTime() - NOTIFY_KEEP_DAYS * 86_400_000).limit(200).get()
+    if (!old.empty && !DRY_RUN) {
+      const batch = db.batch()
+      for (const d of old.docs) batch.delete(d.ref)
+      await batch.commit()
+    }
     // After the notifications, and never able to stop them.
     await syncCalendars(user, profile.data() as Profile | undefined, { groups, students, commitments, settings, academies, marked })
   }

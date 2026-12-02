@@ -14,7 +14,7 @@ import {
   type DocumentData,
   type Firestore,
 } from 'firebase/firestore'
-import type { CollectionRepo, NotificationEntry, Profile, Repos } from './repos'
+import { NOTIFY_KEEP_DAYS, type CollectionRepo, type NotificationEntry, type Profile, type Repos } from './repos'
 
 /** Firestore rejects `undefined`: on create drop such keys, on update delete the stored field. */
 const forCreate = (input: object): DocumentData =>
@@ -73,7 +73,7 @@ export function firestoreRepos(db: Firestore, uid: string, onWriteError: (e: Err
     notifications: {
       subscribe: (cb, onError) =>
         onSnapshot(
-          query(collection(db, ...base, 'notifyLog'), where('at', '>=', Date.now() - 30 * 86_400_000), orderBy('at', 'desc')),
+          query(collection(db, ...base, 'notifyLog'), where('at', '>=', Date.now() - NOTIFY_KEEP_DAYS * 86_400_000), orderBy('at', 'desc')),
           (snap) => cb(snap.docs.map((d) => ({ ...(d.data() as Omit<NotificationEntry, 'id'>), id: d.id }))),
           onError,
         ),

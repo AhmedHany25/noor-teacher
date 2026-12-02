@@ -146,3 +146,25 @@
 .calendar-email, .calendar-id { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.3rem; }
 .calendar-email code { overflow-wrap: anywhere; }
 .calendar-id input { flex: 1 1 12rem; min-width: 0; }
+
+/* Long commitment names, places and many days wrap instead of running out of the card. */
+.commit-list > li { min-width: 0; }
+.commit-row { width: 100%; box-sizing: border-box; }
+.commit-main { flex: 1; overflow-wrap: anywhere; }
+.commit-main b { line-height: 1.45; }
+.commit-main span, .commit-main small { line-height: 1.6; }
+
+/* Settings: the reminder text to families. */
+.reminder-text-box { width: 100%; }
+.reminder-fields { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.reminder-preview { margin: 0; padding: 0.7rem 0.85rem; border-radius: 12px 12px 4px 12px; background: color-mix(in srgb, #25d366 14%, var(--surface)); white-space: pre-line; overflow-wrap: anywhere; }
+
+/* «جدولي» cards: a long commitment name wraps inside the day instead of widening it past the screen. */
+.sched-days { grid-template-columns: minmax(0, 1fr); }
+.sched-day { min-width: 0; }
+.sched-head { flex-wrap: wrap; }
+.sched-item .si-name { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+.si-free-btn { flex-wrap: wrap; min-width: 0; text-align: start; }
+@media (min-width: 1100px) {
+  .sched-days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}

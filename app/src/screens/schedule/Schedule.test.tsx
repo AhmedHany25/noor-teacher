@@ -64,7 +64,7 @@ describe('جدولي', () => {
     await userEvent.selectOptions(screen.getByLabelText('إجازة الجمعة'), 'إجازة من الحصص بس')
     expect(repos.profileNow().workDays).toEqual({ 5: null })
     const wa = decodeURIComponent(screen.getByRole('link', { name: 'إرسال بواتساب' }).getAttribute('href')!)
-    expect(wa).toContain('الجمعة: إجازة')
+    expect(wa).toContain('*الجمعة*: إجازة')
     expect(wa).not.toContain('الشيخ')
   })
 

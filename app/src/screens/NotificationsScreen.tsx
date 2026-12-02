@@ -2,18 +2,21 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '../components/PageHeader'
 import { useData, useNotifications, useProfile } from '../data/data'
-import type { NotificationEntry } from '../data/repos'
+import { NOTIFY_KEEP_DAYS, type NotificationEntry } from '../data/repos'
 import { useClock } from '../lib/clock'
-import { agoText } from '../lib/format'
+import { agoText, toArabicDigits } from '../lib/format'
 
-/** Route: /notifications — every reminder sent in the last 30 days. Opening it marks them read. */
+/** Route: /notifications — every reminder sent in the last few days (older ones are removed). Opening it marks them read. */
 export function NotificationsScreen() {
-  const { items, loading } = useNotifications()
+  const { now } = useClock()
+  // The list stays open for hours: drop what got too old meanwhile.
+  const items = useNotifications().items.filter((n) => n.at >= now.getTime() - NOTIFY_KEEP_DAYS * 86_400_000)
+  const { loading } = useNotifications()
   const { profile, loading: loadingProfile } = useProfile()
 
   return (
     <>
-      <PageHeader title="الإشعارات" subtitle="آخر ٣٠ يوم" />
+      <PageHeader title="الإشعارات" subtitle={`آخر ${toArabicDigits(NOTIFY_KEEP_DAYS)} أيام، والأقدم بيتمسح لوحده`} />
       {loading || loadingProfile ? null : items.length === 0 ? (
         <section className="empty card">
           <h2>مفيش إشعارات لسه</h2>
