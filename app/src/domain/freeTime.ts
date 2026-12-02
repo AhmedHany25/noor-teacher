@@ -152,4 +152,37 @@ export function freeTimeText(plan: DayPlan[]): string {
   ].join('\n')
 }
 
+/** «٥ العصر», «٧:٣٠ بالليل»: how people say a time, not how a clock shows it. */
+export function spokenTime(min: number): string {
+  // Midnight as an end time is the end of the night, not the morning.
+  const m = min === 1440 ? 1440 : min % 1440
+  const h = m === 1440 ? 24 : Math.floor(m / 60)
+  const part = h === 24 ? 'بالليل' : h < 12 ? 'الصبح' : h < 15 ? 'الضهر' : h < 18 ? 'العصر' : 'بالليل'
+  const h12 = h % 12 || 12
+  const mm = m % 60
+  return `${toArabicDigits(h12)}${mm ? `:${toArabicDigits(String(mm).padStart(2, '0'))}` : ''} ${part}`
+}
+
+/** «من ٥ لـ ٨ بالليل», or «من ٢ الضهر لـ ٥ العصر» when the part of day changes. */
+export function spokenSpan(i: Interval): string {
+  const from = spokenTime(i.from)
+  const to = spokenTime(i.to)
+  const [fromClock, ...fromPart] = from.split(' ')
+  const sameDay = fromPart.join(' ') === to.split(' ').slice(1).join(' ')
+  return `من ${sameDay ? fromClock : from} لـ ${to}`
+}
+
+/** A warm message for the teacher's own teacher: only the days with free time, said the way people talk. */
+export function freeTimeFriendlyText(plan: DayPlan[]): string {
+  const days = plan.filter((d) => !d.off && d.free.length)
+  const lines = days.map((d) => `• *${WEEKDAY_NAMES[d.weekday]}*: ${d.free.map(spokenSpan).join('، و')}`)
+  return [
+    'السلام عليكم ورحمة الله وبركاته 🌿',
+    days.length ? 'دي الأوقات اللي أقدر أسمّع فيها الأسبوع ده، اختار منها اللي يناسب حضرتك:' : 'الأسبوع ده مواعيدي مليانة، ممكن نتفق على وقت يناسب حضرتك؟',
+    ...(days.length ? ['', ...lines] : []),
+    '',
+    'وجزاكم الله خيرًا 🤍',
+  ].join('\n')
+}
+
 export const minutesOfTime = minutesOf

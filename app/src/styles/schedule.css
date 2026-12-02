@@ -168,3 +168,10 @@
 @media (min-width: 1100px) {
   .sched-days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
+
+/* «جدولي»: the free-time message, for an academy or for my own teacher. */
+.free-message { display: grid; gap: 0.6rem; }
+.free-message .segmented { display: flex; width: 100%; }
+.free-message .segment-btn { flex: 1; }
+.free-message .week-actions { padding-top: 0; }
+.free-preview { margin-top: 0.5rem; }

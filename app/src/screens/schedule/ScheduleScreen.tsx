@@ -4,7 +4,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { ViewSwitch } from '../../components/ViewSwitch'
 import { useCommitments, useData, useAllStudents, useGroups, useProfile, useSessions } from '../../data/data'
 import { COMMITMENT_KINDS, withJobDaysOff, type Commitment } from '../../domain/commitment'
-import { freeTimeText, hhmm, intervalText, weekSchedule, type DayPlan, type Interval, type WeekItem, type WorkDays } from '../../domain/freeTime'
+import { freeTimeFriendlyText, freeTimeText, hhmm, intervalText, weekSchedule, type DayPlan, type Interval, type WeekItem, type WorkDays } from '../../domain/freeTime'
 import { WEEKDAY_NAMES, WEEK_ORDER, groupTitle, time12, type Weekday } from '../../domain/schedule'
 import { useReleaseTimes } from '../../data/useReleaseTimes'
 import { releaseTimes, stoppedHolders } from '../../domain/studentExit'
@@ -15,6 +15,11 @@ import { DEFAULT_WORK, SCHEDULE_VIEWS, dayNote } from './scheduleSettings'
 import { DayView, GridView, ListView } from './ScheduleViews'
 
 const GAPS = [30, 45, 60]
+
+const MESSAGE_STYLES: { id: 'academy' | 'teacher'; label: string }[] = [
+  { id: 'academy', label: 'للأكاديمية' },
+  { id: 'teacher', label: 'لمعلمي' },
+]
 
 function hoursText(min: number): string {
   const h = Math.round((min / 60) * 10) / 10
@@ -45,7 +50,8 @@ export function ScheduleScreen() {
   const minGap = profile.minFreeGap ?? 30
   const jobDaysOff = profile.jobDaysOff ?? []
   const plan = weekSchedule({ groups, commitments: withJobDaysOff(commitments, jobDaysOff), today, work, workDays, minGap })
-  const text = freeTimeText(plan)
+  const [audience, setAudience] = useSavedView('noor-free-message', MESSAGE_STYLES)
+  const text = audience === 'teacher' ? freeTimeFriendlyText(plan) : freeTimeText(plan)
   const [openFree, setOpenFree] = useState<string>()
   const [view, setView] = useSavedView('noor-schedule-view', SCHEDULE_VIEWS)
 
@@ -156,15 +162,33 @@ export function ScheduleScreen() {
         </ul>
       )}
 
+      <section className="lesson-section card free-message" aria-label="رسالة مواعيدي الفاضية">
+        <div className="message-head">
+          <h2 className="lesson-section-title">ابعت مواعيدك الفاضية</h2>
+        </div>
+        <div className="segmented" role="group" aria-label="الرسالة لمين">
+          {MESSAGE_STYLES.map((m) => (
+            <button key={m.id} type="button" className={audience === m.id ? 'segment-btn is-on' : 'segment-btn'} aria-pressed={audience === m.id} onClick={() => setAudience(m.id)}>
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <details className="more">
+          <summary>شكل الرسالة</summary>
+          <p className="reminder-preview free-preview">{text.replace(/\*/g, '').replace(/(^|\n)_(.*)_(?=\n|$)/g, '$1$2')}</p>
+        </details>
       <div className="form-actions week-actions">
         <button type="button" className="btn btn-primary" onClick={() => void copy()}>
-          نسخ مواعيدي الفاضية
+          نسخ الرسالة
         </button>
         <a className="btn btn-quiet btn-wa" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
           إرسال بواتساب
         </a>
       </div>
-      <p className="field-hint">الرسالة فيها الأوقات الفاضية بس، من غير تفاصيل التزاماتك.</p>
+      <p className="field-hint">
+        {audience === 'teacher' ? 'رسالة بسيطة بالأيام اللي فيها وقت فاضي بس، بالكلام العادي.' : 'كل أيام الأسبوع بالساعة، ومجموع الساعات.'} مفيش فيها تفاصيل التزاماتك.
+      </p>
+      </section>
 
       <section className="lesson-section card" aria-label="التزاماتي">
         <div className="message-head">

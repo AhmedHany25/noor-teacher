@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { freeTimeText, intervalText, weekPlan } from './freeTime'
+import { freeTimeFriendlyText, freeTimeText, intervalText, spokenSpan, weekPlan } from './freeTime'
 import type { Group } from './schedule'
 
 const g = (id: string, slots: Group['slots'], durationMin = 60, over: Partial<Group> = {}): Group => ({
@@ -50,6 +50,25 @@ describe('weekPlan', () => {
   it('ignores gaps shorter than half an hour', () => {
     const tight = weekPlan([g('x', [{ weekday: 6, time: '14:20' }], 60)], '2026-11-27', work)
     expect(tight[0].free.map(intervalText)).toEqual(['٣:٢٠ م – ١١:٠٠ م'])
+  })
+})
+
+describe('the message to my teacher', () => {
+  it('says times the way people talk', () => {
+    expect(spokenSpan({ from: 18 * 60, to: 20 * 60 })).toBe('من ٦ لـ ٨ بالليل')
+    expect(spokenSpan({ from: 17 * 60, to: 20 * 60 })).toBe('من ٥ العصر لـ ٨ بالليل')
+    expect(spokenSpan({ from: 14 * 60, to: 17 * 60 + 30 })).toBe('من ٢ الضهر لـ ٥:٣٠ العصر')
+    expect(spokenSpan({ from: 9 * 60, to: 11 * 60 })).toBe('من ٩ لـ ١١ الصبح')
+    expect(spokenSpan({ from: 20 * 60, to: 1440 })).toBe('من ٨ لـ ١٢ بالليل')
+  })
+
+  it('greets, lists only the days with free time, and thanks', () => {
+    const text = freeTimeFriendlyText(weekPlan(groups, '2026-11-27', work))
+    const lines = text.split('\n')
+    expect(lines[0]).toBe('السلام عليكم ورحمة الله وبركاته 🌿')
+    expect(text).toContain('• *السبت*: من ٢ الضهر لـ ٣ العصر، ومن ٤:٣٠ العصر لـ ٨ بالليل، ومن ٨:٣٠ لـ ١١ بالليل')
+    expect(lines.at(-1)).toBe('وجزاكم الله خيرًا 🤍')
+    expect(text).not.toContain('مشغول')
   })
 })
 

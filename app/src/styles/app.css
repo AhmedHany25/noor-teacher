@@ -665,6 +665,27 @@ a.btn {
   outline: 3px solid var(--focus);
 }
 
+/* The same pill, as plain buttons (aria-pressed). */
+.segment-btn {
+  padding: 0.4rem 1.1rem;
+  border: 0;
+  border-radius: 0.55rem;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.segment-btn.is-on {
+  background: var(--emerald);
+  color: var(--paper);
+}
+
+.segment-btn:focus-visible {
+  outline: 3px solid var(--focus);
+}
+
 .form-actions {
   display: flex;
   gap: 0.75rem;

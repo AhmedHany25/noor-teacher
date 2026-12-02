@@ -66,6 +66,15 @@ describe('جدولي', () => {
     const wa = decodeURIComponent(screen.getByRole('link', { name: 'إرسال بواتساب' }).getAttribute('href')!)
     expect(wa).toContain('*الجمعة*: إجازة')
     expect(wa).not.toContain('الشيخ')
+
+    // The friendlier message for my own teacher: greeting, free days only, no day-off lines.
+    await userEvent.click(screen.getByRole('button', { name: 'لمعلمي' }))
+    const friendly = decodeURIComponent(screen.getByRole('link', { name: 'إرسال بواتساب' }).getAttribute('href')!)
+    expect(friendly).toContain('السلام عليكم')
+    expect(friendly).toContain('• *السبت*: من ٢ الضهر لـ ٣ العصر')
+    expect(friendly).not.toContain('الجمعة')
+    expect(localStorage.getItem('noor-free-message')).toBe('teacher')
+    localStorage.removeItem('noor-free-message')
   })
 
   it('a day off from work frees the work time and keeps the lessons; undoing it brings the work back', async () => {
