@@ -488,3 +488,26 @@
   cursor: pointer;
 }
 .band-back svg { width: 1.4rem; height: 1.4rem; }
+
+/* The student's lesson link beside the time; faded when the student has none yet (opens their form to add it). */
+.meet-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--emerald);
+  color: var(--paper);
+}
+
+.meet-btn svg { width: 1.25rem; height: 1.25rem; }
+
+.meet-btn.is-off {
+  background: none;
+  color: var(--ink-muted);
+  border: 1.5px dashed var(--line);
+  opacity: 0.55;
+}
+
+.meet-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

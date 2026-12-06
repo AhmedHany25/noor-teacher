@@ -25,6 +25,18 @@ const FRI = '2026-11-27'
 const NOW = new Date(2026, 10, 27, 12, 0) // Friday noon, after the 9 am lesson
 
 describe('Quick attendance on the attendance page', () => {
+  it("opens the student's lesson link, or offers to add one when there is none", () => {
+    renderApp(`/attendance?date=${FRI}`, { students: [{ ...yusuf, meetingLink: 'meet.google.com/abc' }], groups: [group()] }, { now: NOW })
+    const link = screen.getByRole('link', { name: 'رابط حلقة يوسف' })
+    expect(link).toHaveAttribute('href', 'https://meet.google.com/abc')
+    expect(link).toHaveAttribute('target', '_blank')
+  })
+
+  it('fades the link button for a student without a link', () => {
+    renderApp(`/attendance?date=${FRI}`, { students: [yusuf], groups: [group()] }, { now: NOW })
+    expect(screen.getByRole('link', { name: /مفيش رابط حلقة لـ يوسف/ })).toHaveAttribute('href', '/students/s1/edit')
+  })
+
   it('records attendance for a one-student lesson with one tap', async () => {
     const { repos } = renderApp(`/attendance?date=${FRI}`, { students: [yusuf], groups: [group()] }, { now: NOW })
     await userEvent.click(screen.getByRole('button', { name: 'يوسف: حضر' }))

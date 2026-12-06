@@ -10,6 +10,15 @@ const base: SVGProps<SVGSVGElement> = {
   'aria-hidden': true,
 }
 
+export function VideoIcon() {
+  return (
+    <svg {...base}>
+      <rect x="2.5" y="6" width="13" height="12" rx="3" />
+      <path d="m15.5 10.5 6-3.5v10l-6-3.5" />
+    </svg>
+  )
+}
+
 export function SunIcon() {
   return (
     <svg {...base}>

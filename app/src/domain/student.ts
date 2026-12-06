@@ -9,6 +9,8 @@ export type Student = {
   id: string
   name: string
   guardianPhone?: string
+  /** The student's online lesson link (Zoom, Meet, …). */
+  meetingLink?: string
   timeZone?: string // empty = same as the teacher
   academyId: string | null // null = private student
   payMode?: PayMode // overrides the academy's mode
@@ -94,6 +96,29 @@ export function filterStudents(list: Student[], f: { status: StudentStatus; quer
     .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
 }
 
+/** A usable https link from what the teacher pasted («meet.google.com/abc» works too), or null. */
+export function meetingUrl(raw: string | undefined): string | null {
+  const s = raw?.trim()
+  if (!s) return null
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `https://${s}`)
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
+    if (!u.hostname.includes('.')) return null
+    return u.href
+  } catch {
+    return null
+  }
+}
+
+/** The link to open for a lesson: the first of its students that has one. */
+export function lessonLink(studentIds: string[], students: Student[]): string | null {
+  for (const id of studentIds) {
+    const url = meetingUrl(students.find((s) => s.id === id)?.meetingLink)
+    if (url) return url
+  }
+  return null
+}
+
 export type StudentErrors = Partial<Record<keyof StudentInput, string>>
 
 export function validateStudent(input: StudentInput): StudentErrors {
@@ -101,6 +126,7 @@ export function validateStudent(input: StudentInput): StudentErrors {
   if (!input.name.trim()) e.name = 'اكتب اسم الطالب.'
   if (input.guardianPhone?.trim() && !whatsappNumber(input.guardianPhone, input.timeZone, 'Africa/Cairo'))
     e.guardianPhone = 'الرقم قصير. اكتبه كاملًا، مثل 01012345678.'
+  if (input.meetingLink?.trim() && !meetingUrl(input.meetingLink)) e.meetingLink = 'الرابط ده مش مظبوط. انسخه كامل من زوم أو ميت.'
   if (input.rate !== undefined && !(Number.isFinite(input.rate) && input.rate >= 0)) e.rate = 'السعر لازم يكون رقمًا موجبًا.'
   if (input.age !== undefined && !(Number.isInteger(input.age) && input.age >= 3 && input.age <= 99))
     e.age = 'العمر بين ٣ و٩٩ سنة.'

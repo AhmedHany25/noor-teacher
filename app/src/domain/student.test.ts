@@ -1,12 +1,31 @@
 import { describe, expect, it } from 'vitest'
 import {
   filterStudents,
+  lessonLink,
+  meetingUrl,
   normalizeArabic,
   validateStudent,
   whatsappNumber,
   type Student,
   type StudentInput,
 } from './student'
+
+describe('lesson links', () => {
+  it('accepts pasted links with or without https, and rejects junk', () => {
+    expect(meetingUrl('meet.google.com/abc-defg-hij')).toBe('https://meet.google.com/abc-defg-hij')
+    expect(meetingUrl(' https://us02web.zoom.us/j/123?pwd=x ')).toBe('https://us02web.zoom.us/j/123?pwd=x')
+    expect(meetingUrl('zoom')).toBeNull()
+    expect(meetingUrl('javascript:alert(1)')).toBeNull()
+    expect(meetingUrl('')).toBeNull()
+  })
+
+  it("opens the first of the lesson's students that has a link", () => {
+    const a = { id: 'a', name: 'أ', academyId: null, status: 'active', createdAt: 1 } as Student
+    const b = { ...a, id: 'b', meetingLink: 'meet.google.com/x' }
+    expect(lessonLink(['a', 'b'], [a, b])).toBe('https://meet.google.com/x')
+    expect(lessonLink(['a'], [a, b])).toBeNull()
+  })
+})
 
 describe('whatsappNumber', () => {
   it('turns an Egyptian local number into international form using the default country', () => {

@@ -66,11 +66,12 @@ describe('Student form', () => {
     await userEvent.click(screen.getByRole('link', { name: 'إضافة طالب' }))
     await userEvent.type(screen.getByLabelText('الاسم'), 'يوسف محمود')
     await userEvent.type(screen.getByLabelText('واتساب ولي الأمر'), '01012345678')
+    await userEvent.type(screen.getByLabelText('رابط الحلقة'), 'meet.google.com/abc')
     await userEvent.selectOptions(screen.getByLabelText('جهة الدفع'), 'a1')
     await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
 
     expect(repos.students.all()).toMatchObject([
-      { name: 'يوسف محمود', guardianPhone: '01012345678', academyId: 'a1', status: 'active' },
+      { name: 'يوسف محمود', guardianPhone: '01012345678', meetingLink: 'meet.google.com/abc', academyId: 'a1', status: 'active' },
     ])
     expect(screen.getByRole('heading', { level: 1, name: 'الطلاب' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('تم حفظ الطالب')

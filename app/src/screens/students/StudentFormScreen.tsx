@@ -22,6 +22,7 @@ import {
 type Draft = {
   name: string
   guardianPhone: string
+  meetingLink: string
   timeZone: string
   academyId: string
   payMode: string
@@ -37,6 +38,7 @@ function toDraft(s?: Student): Draft {
   return {
     name: s?.name ?? '',
     guardianPhone: s?.guardianPhone ?? '',
+    meetingLink: s?.meetingLink ?? '',
     timeZone: s?.timeZone ?? '',
     academyId: s?.academyId ?? '',
     payMode: s?.payMode ?? '',
@@ -58,6 +60,7 @@ function toInput(d: Draft): StudentInput {
   return {
     name: d.name.trim(),
     guardianPhone: opt(d.guardianPhone),
+    meetingLink: opt(d.meetingLink),
     timeZone: opt(d.timeZone),
     academyId: d.academyId || null,
     payMode: (d.payMode || undefined) as PayMode | undefined,
@@ -140,6 +143,7 @@ function StudentForm({ student }: { student?: Student }) {
       deletedAt: Date.now(),
       status: 'left',
       guardianPhone: undefined,
+      meetingLink: undefined,
       notes: undefined,
       age: undefined,
       level: undefined,
@@ -165,6 +169,19 @@ function StudentForm({ student }: { student?: Student }) {
           value={draft.guardianPhone}
           onChange={(e) => set('guardianPhone', e.target.value)}
           placeholder="01012345678"
+        />
+      </Field>
+
+      <Field id="meetingLink" label="رابط الحلقة" error={errors.meetingLink} hint="رابط زوم أو ميت. هيظهر زرار يفتحه على طول جنب الحصة.">
+        <input
+          id="meetingLink"
+          type="url"
+          dir="ltr"
+          inputMode="url"
+          value={draft.meetingLink}
+          onChange={(e) => set('meetingLink', e.target.value)}
+          placeholder="https://meet.google.com/abc-defg-hij"
+          autoComplete="off"
         />
       </Field>
 

@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { useData } from '../data/data'
+import { useAllStudents, useData } from '../data/data'
 import {
   STATUS_TEXT,
   lessonStatus,
@@ -9,8 +9,10 @@ import {
   type Session,
 } from '../domain/attendance'
 import { time12, type Group, type Occurrence } from '../domain/schedule'
+import { lessonLink } from '../domain/student'
 import { toArabicDigits } from '../lib/format'
 import { Avatar } from './Avatar'
+import { VideoIcon } from './icons'
 
 const KIND_LABELS = { regular: '', makeup: 'تعويض', trial: 'تجريبية' } as const
 const STATUSES: AttendanceStatus[] = ['p', 'a', 'e']
@@ -51,6 +53,8 @@ export function LessonRow({
   showDetails = false,
 }: Props) {
   const { repos } = useData()
+  const { items: students } = useAllStudents()
+  const meet = lessonLink(group.studentIds, students)
   const status = lessonStatus(session)
   const lessonHref = `/lessons/${o.groupId}/${o.date}`
   const href = linkTo ?? lessonHref
@@ -83,6 +87,15 @@ export function LessonRow({
           </span>
         </Link>
         <span className="lesson-time">{time12(o.time)}</span>
+        {o.cancelledBy ? null : meet ? (
+          <a className="meet-btn" href={meet} target="_blank" rel="noreferrer" aria-label={`رابط حلقة ${title}`}>
+            <VideoIcon />
+          </a>
+        ) : (
+          <Link className="meet-btn is-off" to={`/students/${group.studentIds[0]}/edit`} aria-label={`مفيش رابط حلقة لـ ${title}، ضيفه من بيانات الطالب`}>
+            <VideoIcon />
+          </Link>
+        )}
       </div>
 
       {(isNext || KIND_LABELS[o.kind] || o.cancelledBy || o.movedFrom || (compact && status)) && (
