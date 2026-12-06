@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { PageHeader } from '../../components/PageHeader'
 import { useAcademies, useStudents } from '../../data/data'
@@ -11,6 +11,8 @@ import { useEntryState } from '../../lib/navigation'
 const STATUSES: StudentStatus[] = ['active', 'paused', 'left']
 
 export function StudentsScreen() {
+  // Opened from the search icon in the top bar: the cursor goes straight to the search box.
+  const find = useSearchParams()[0].has('find')
   const { items: students, loading } = useStudents()
   const { items: academies } = useAcademies()
   const [status, setStatus] = useEntryState<StudentStatus>('status', 'active')
@@ -80,6 +82,7 @@ export function StudentsScreen() {
             className="search"
             placeholder="ابحث بالاسم"
             aria-label="ابحث بالاسم"
+            autoFocus={find}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '../../test/renderApp'
@@ -69,6 +69,16 @@ describe('Backup', () => {
 })
 
 describe('Appearance', () => {
+  it('shows the top bar with the name, search and quick add in the new design', async () => {
+    localStorage.clear()
+    renderApp('/')
+    expect(screen.getByRole('link', { name: /أحمد، الإعدادات/ })).toHaveAttribute('href', '/settings')
+    expect(screen.getByRole('link', { name: 'ابحث عن طالب' })).toHaveAttribute('href', '/students?find')
+    await userEvent.click(screen.getByLabelText('إضافة'))
+    expect(screen.getByRole('menuitem', { name: 'طالب جديد' })).toHaveAttribute('href', '/students/new')
+    expect(screen.getAllByRole('link', { name: /^الإشعارات/ })).toHaveLength(1)
+  })
+
   it('starts on the new design over the dusk sky, and remembers another background', async () => {
     localStorage.clear()
     renderApp('/settings')
@@ -78,6 +88,11 @@ describe('Appearance', () => {
     expect(document.documentElement.dataset.sky).toBe('night')
     expect(localStorage.getItem('noor-sky')).toBe('night')
     expect(screen.getByText('صورة من عندك')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('وضوح الكروت'), { target: { value: '90' } })
+    expect(localStorage.getItem('noor-glass')).toBe('90')
+    expect(document.documentElement.style.getPropertyValue('--glass-alpha')).toBe('0.9')
+    await userEvent.click(screen.getByLabelText('خط أتقل وأوضح'))
+    expect(document.documentElement.hasAttribute('data-bold')).toBe(true)
     localStorage.clear()
   })
 

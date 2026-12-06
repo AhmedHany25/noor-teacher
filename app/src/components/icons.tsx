@@ -10,6 +10,23 @@ const base: SVGProps<SVGSVGElement> = {
   'aria-hidden': true,
 }
 
+export function PlusIcon() {
+  return (
+    <svg {...base}>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  )
+}
+
+export function SearchIcon() {
+  return (
+    <svg {...base}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m20 20-4-4" />
+    </svg>
+  )
+}
+
 export function VideoIcon() {
   return (
     <svg {...base}>

@@ -7,7 +7,24 @@ import { exportBackup, parseBackup, type BackupData, type ImportSummary } from '
 import { useClock } from '../../lib/clock'
 import { toArabicDigits } from '../../lib/format'
 import { deviceLabel, pushSupported } from '../../lib/pushSupport'
-import { getDesign, getSky, getSkyPhoto, photoToDataUrl, setDesign, setSky, setSkyPhoto, SKIES, type Design, type Sky } from '../../lib/look'
+import {
+  GLASS_MAX,
+  GLASS_MIN,
+  getBold,
+  getDesign,
+  getGlass,
+  getSky,
+  getSkyPhoto,
+  photoToDataUrl,
+  setBold,
+  setDesign,
+  setGlass,
+  setSky,
+  setSkyPhoto,
+  SKIES,
+  type Design,
+  type Sky,
+} from '../../lib/look'
 import { applyTheme, getTheme, setTheme, type Theme } from '../../lib/theme'
 import { CalendarSection } from './CalendarSection'
 import { NotificationsSection, type PushApi } from './NotificationsSection'
@@ -179,6 +196,8 @@ function AppearanceSection() {
   const [design, setDesignChoice] = useState<Design>(getDesign)
   const [sky, setSkyChoice] = useState<Sky>(getSky)
   const [photoError, setPhotoError] = useState('')
+  const [glass, setGlassChoice] = useState(getGlass)
+  const [bold, setBoldChoice] = useState(getBold)
   const hasPhoto = !!getSkyPhoto()
 
   function choose(t: Theme) {
@@ -249,6 +268,43 @@ function AppearanceSection() {
           </div>
           {photoError && <p className="field-error">{photoError}</p>}
         </fieldset>
+      ) : null}
+
+      {design === 'glass' ? (
+        <>
+          <div className="field glass-range">
+            <label htmlFor="glass">وضوح الكروت</label>
+            <div className="glass-range-row">
+              <span aria-hidden="true">شفاف</span>
+              <input
+                id="glass"
+                type="range"
+                min={GLASS_MIN}
+                max={GLASS_MAX}
+                step={1}
+                value={glass}
+                aria-valuetext={`${toArabicDigits(glass)}٪`}
+                onChange={(e) => {
+                  const n = Number(e.target.value)
+                  setGlassChoice(n)
+                  setGlass(n)
+                }}
+              />
+              <span aria-hidden="true">أوضح</span>
+            </div>
+          </div>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={bold}
+              onChange={(e) => {
+                setBoldChoice(e.target.checked)
+                setBold(e.target.checked)
+              }}
+            />
+            خط أتقل وأوضح
+          </label>
+        </>
       ) : (
         <fieldset className="field">
           <legend className="field-label">الألوان</legend>

@@ -2,12 +2,20 @@
  * How the app looks on this device: the new glass design over a sky (default) or the classic one.
  * Per device, like the light/dark theme; index.html reads the same keys before the first paint.
  */
+import { useEffect, useState } from 'react'
+
 export type Design = 'glass' | 'classic'
 export type Sky = 'dusk' | 'night' | 'garden' | 'photo'
 
 export const DESIGN_KEY = 'noor-design'
 export const SKY_KEY = 'noor-sky'
 export const SKY_PHOTO_KEY = 'noor-sky-photo'
+export const GLASS_KEY = 'noor-glass'
+export const BOLD_KEY = 'noor-bold'
+/** How solid the cards are, in percent: low shows more of the sky, high reads easier. */
+export const GLASS_MIN = 35
+export const GLASS_MAX = 95
+export const GLASS_DEFAULT = 72
 /** Fired on window when the look changes, so the backdrop can redraw. */
 export const LOOK_EVENT = 'noor-look'
 
@@ -46,11 +54,30 @@ export function getSky(): Sky {
 
 export const getSkyPhoto = (): string | null => read(SKY_PHOTO_KEY)
 
+export function getGlass(): number {
+  const n = Number(read(GLASS_KEY))
+  return Number.isFinite(n) && n >= GLASS_MIN && n <= GLASS_MAX ? n : GLASS_DEFAULT
+}
+
+export const getBold = (): boolean => read(BOLD_KEY) === '1'
+
+export function setGlass(n: number) {
+  write(GLASS_KEY, n === GLASS_DEFAULT ? null : String(Math.round(n)))
+  applyLook()
+}
+
+export function setBold(on: boolean) {
+  write(BOLD_KEY, on ? '1' : null)
+  applyLook()
+}
+
 export function applyLook() {
   const root = document.documentElement
   const design = getDesign()
   root.setAttribute('data-design', design)
   root.setAttribute('data-sky', getSky())
+  root.style.setProperty('--glass-alpha', String(getGlass() / 100))
+  root.toggleAttribute('data-bold', getBold())
   if (design === 'glass') {
     const top = SKIES.find((k) => k.id === getSky())?.top ?? '#141a33'
     document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => (m.content = top))
@@ -95,4 +122,15 @@ export async function photoToDataUrl(file: File, max = 1400): Promise<string> {
   } finally {
     URL.revokeObjectURL(url)
   }
+}
+
+/** The current design, following changes made in Settings. */
+export function useDesign(): Design {
+  const [design, set] = useState(getDesign)
+  useEffect(() => {
+    const update = () => set(getDesign())
+    window.addEventListener(LOOK_EVENT, update)
+    return () => window.removeEventListener(LOOK_EVENT, update)
+  }, [])
+  return design
 }

@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { useRef, type ReactNode } from 'react'
+import { useAuth } from '../auth/auth'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useNotifications, useProfile } from '../data/data'
 import { toArabicDigits } from '../lib/format'
+import { useDesign } from '../lib/look'
 import { useScrollMemory } from '../lib/navigation'
 import {
   AcademyIcon,
@@ -12,6 +14,8 @@ import {
   GamesIcon,
   WeekIcon,
   MoreIcon,
+  PlusIcon,
+  SearchIcon,
   ReportIcon,
   SettingsIcon,
   StudentsIcon,
@@ -47,8 +51,63 @@ export function Bell() {
   )
 }
 
+const greeting = (h: number) => (h < 12 ? 'صباح الخير' : 'مساء الخير')
+
+const QUICK_ADD = [
+  { to: '/students/new', label: 'طالب جديد' },
+  { to: '/groups/new', label: 'حلقة جديدة' },
+  { to: '/payments/new', label: 'مبلغ استلمته' },
+  { to: '/commitments/new', label: 'التزام جديد' },
+]
+
+/** The glass design's top bar: the teacher's photo and name, then search, quick add and the bell. */
+function TopBar() {
+  const auth = useAuth()
+  const user = auth.status === 'signedIn' ? auth.user : null
+  const menu = useRef<HTMLDetailsElement>(null)
+  const { pathname } = useLocation()
+  const name = user?.name?.trim() || 'المعلم'
+  const close = () => menu.current?.removeAttribute('open')
+  return (
+    <div className="topbar" key={pathname}>
+      <Link to="/settings" className="topbar-me" aria-label={`${name}، الإعدادات`}>
+        {user?.photoUrl ? (
+          <img className="topbar-photo" src={user.photoUrl} alt="" referrerPolicy="no-referrer" />
+        ) : (
+          <span className="topbar-photo topbar-initial" aria-hidden="true">
+            {name.charAt(0)}
+          </span>
+        )}
+        <span className="topbar-hello">
+          <small>{greeting(new Date().getHours())}</small>
+          <b>{name}</b>
+        </span>
+      </Link>
+      <div className="topbar-icons">
+        <Link to="/students?find" className="topbar-btn" aria-label="ابحث عن طالب">
+          <SearchIcon />
+        </Link>
+        <details className="topbar-add" ref={menu}>
+          <summary className="topbar-btn topbar-plus" aria-label="إضافة">
+            <PlusIcon />
+          </summary>
+          <div className="topbar-menu" role="menu">
+            {QUICK_ADD.map((q) => (
+              <Link key={q.to} to={q.to} role="menuitem" onClick={close}>
+                {q.label}
+              </Link>
+            ))}
+          </div>
+        </details>
+        <Bell />
+      </div>
+    </div>
+  )
+}
+
 export function AppShell() {
   useScrollMemory()
+  const design = useDesign()
   return (
     <div className="shell">
       <nav className="nav" aria-label="التنقل الرئيسي">
@@ -69,7 +128,7 @@ export function AppShell() {
         ))}
       </nav>
       <main className="shell-main">
-        <Bell />
+        {design === 'glass' ? <TopBar /> : <Bell />}
         <Outlet />
       </main>
     </div>
