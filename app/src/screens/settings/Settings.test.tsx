@@ -69,10 +69,25 @@ describe('Backup', () => {
 })
 
 describe('Appearance', () => {
-  it('switches between auto, light and dark and remembers the choice', async () => {
+  it('starts on the new design over the dusk sky, and remembers another background', async () => {
+    localStorage.clear()
+    renderApp('/settings')
+    expect(screen.getByRole('radio', { name: 'الجديد' })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'سما المغرب' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'ليل' }))
+    expect(document.documentElement.dataset.sky).toBe('night')
+    expect(localStorage.getItem('noor-sky')).toBe('night')
+    expect(screen.getByText('صورة من عندك')).toBeInTheDocument()
+    localStorage.clear()
+  })
+
+  it('switches between auto, light and dark in the classic design and remembers the choice', async () => {
     localStorage.clear()
     document.documentElement.removeAttribute('data-theme')
     renderApp('/settings')
+    await userEvent.click(screen.getByRole('radio', { name: 'الكلاسيكي' }))
+    expect(document.documentElement.dataset.design).toBe('classic')
+    expect(localStorage.getItem('noor-design')).toBe('classic')
     expect(screen.getByRole('radio', { name: 'تلقائي' })).toBeChecked()
 
     await userEvent.click(screen.getByRole('radio', { name: 'ليلي' }))
@@ -85,5 +100,6 @@ describe('Appearance', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'تلقائي' }))
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
     expect(localStorage.getItem('noor-theme')).toBeNull()
+    localStorage.clear()
   })
 })

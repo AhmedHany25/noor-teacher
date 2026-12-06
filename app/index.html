@@ -13,11 +13,22 @@
     <script>
       // Apply the saved theme before the first paint (same key as src/lib/theme.ts).
       try {
+        var d = localStorage.getItem('noor-design') === 'classic' ? 'classic' : 'glass'
+        document.documentElement.setAttribute('data-design', d)
+        var sky = localStorage.getItem('noor-sky')
+        if (sky === 'photo' && !localStorage.getItem('noor-sky-photo')) sky = null
+        document.documentElement.setAttribute('data-sky', sky || 'dusk')
         var t = localStorage.getItem('noor-theme')
         if (t === 'light' || t === 'dark') {
           document.documentElement.setAttribute('data-theme', t)
           document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
             m.content = t === 'dark' ? '#0D1A17' : '#0A6B54'
+          })
+        }
+        if (d === 'glass') {
+          var tops = { night: '#141a33', garden: '#0c2b27', photo: '#141a33' }
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+            m.content = tops[sky] || '#1b1f45'
           })
         }
       } catch (e) {}

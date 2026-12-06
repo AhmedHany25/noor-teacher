@@ -1,0 +1,98 @@
+/**
+ * How the app looks on this device: the new glass design over a sky (default) or the classic one.
+ * Per device, like the light/dark theme; index.html reads the same keys before the first paint.
+ */
+export type Design = 'glass' | 'classic'
+export type Sky = 'dusk' | 'night' | 'garden' | 'photo'
+
+export const DESIGN_KEY = 'noor-design'
+export const SKY_KEY = 'noor-sky'
+export const SKY_PHOTO_KEY = 'noor-sky-photo'
+/** Fired on window when the look changes, so the backdrop can redraw. */
+export const LOOK_EVENT = 'noor-look'
+
+export const SKIES: { id: Sky; label: string; top: string }[] = [
+  { id: 'dusk', label: 'سما المغرب', top: '#1b1f45' },
+  { id: 'night', label: 'ليل', top: '#141a33' },
+  { id: 'garden', label: 'أخضر', top: '#0c2b27' },
+  { id: 'photo', label: 'صورة من عندك', top: '#141a33' },
+]
+
+function read(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function write(key: string, value: string | null): boolean {
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const getDesign = (): Design => (read(DESIGN_KEY) === 'classic' ? 'classic' : 'glass')
+
+export function getSky(): Sky {
+  const s = read(SKY_KEY)
+  if (s === 'photo') return read(SKY_PHOTO_KEY) ? 'photo' : 'dusk'
+  return SKIES.some((k) => k.id === s) ? (s as Sky) : 'dusk'
+}
+
+export const getSkyPhoto = (): string | null => read(SKY_PHOTO_KEY)
+
+export function applyLook() {
+  const root = document.documentElement
+  const design = getDesign()
+  root.setAttribute('data-design', design)
+  root.setAttribute('data-sky', getSky())
+  if (design === 'glass') {
+    const top = SKIES.find((k) => k.id === getSky())?.top ?? '#141a33'
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => (m.content = top))
+  }
+  window.dispatchEvent(new Event(LOOK_EVENT))
+}
+
+export function setDesign(d: Design) {
+  write(DESIGN_KEY, d === 'glass' ? null : d)
+  applyLook()
+}
+
+export function setSky(s: Sky) {
+  write(SKY_KEY, s === 'dusk' ? null : s)
+  applyLook()
+}
+
+/** Keeps the teacher's own picture on this device. False when it does not fit in storage. */
+export function setSkyPhoto(dataUrl: string): boolean {
+  if (!write(SKY_PHOTO_KEY, dataUrl)) return false
+  write(SKY_KEY, 'photo')
+  applyLook()
+  return true
+}
+
+/** Shrinks a picked image to a light JPEG (longest side 1400px) so it fits in local storage. */
+export async function photoToDataUrl(file: File, max = 1400): Promise<string> {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image()
+      i.onload = () => resolve(i)
+      i.onerror = () => reject(new Error('الصورة دي مش هتنفع. جرّب صورة تانية.'))
+      i.src = url
+    })
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(img.naturalWidth * scale)
+    canvas.height = Math.round(img.naturalHeight * scale)
+    canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/jpeg', 0.78)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}

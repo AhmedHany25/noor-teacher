@@ -1,54 +1,110 @@
-import { Link } from 'react-router'
-import { BookIcon, CashIcon, CircleIcon, GamesIcon, ReportIcon, TrialIcon, WeekIcon } from '../components/icons'
-import { PageHeader } from '../components/PageHeader'
-import { StudentRemindersCard } from '../components/StudentRemindersCard'
-import { useCommitments, useData, useProfile, useGroups, useSessions, useAllStudents } from '../data/data'
-import { COMMITMENT_KINDS, commitmentsOn, withJobDaysOff, type CommitmentOccurrence } from '../domain/commitment'
-import { useMissedLessons } from '../data/useMissed'
-import { STATUS_TEXT, lessonStatus, quickRecord, sessionId, type AttendanceStatus, type Session } from '../domain/attendance'
-import { countryOf } from '../domain/countries'
-import { groupTitle, occurrencesOn, studentLocalTime, time12, type Occurrence } from '../domain/schedule'
-import { dateOf, useClock } from '../lib/clock'
-import { formatDayName, formatGregorian, formatHijri, toArabicDigits, untilText } from '../lib/format'
+import { Link } from "react-router";
+import {
+  BookIcon,
+  CashIcon,
+  CircleIcon,
+  GamesIcon,
+  ReportIcon,
+  TrialIcon,
+  VideoIcon,
+  WeekIcon,
+} from "../components/icons";
+import { PageHeader } from "../components/PageHeader";
+import { StudentRemindersCard } from "../components/StudentRemindersCard";
+import {
+  useCommitments,
+  useData,
+  useProfile,
+  useGroups,
+  useSessions,
+  useAllStudents,
+} from "../data/data";
+import {
+  COMMITMENT_KINDS,
+  commitmentsOn,
+  withJobDaysOff,
+  type CommitmentOccurrence,
+} from "../domain/commitment";
+import { useMissedLessons } from "../data/useMissed";
+import {
+  STATUS_TEXT,
+  lessonStatus,
+  quickRecord,
+  sessionId,
+  type AttendanceStatus,
+  type Session,
+} from "../domain/attendance";
+import { countryOf } from "../domain/countries";
+import { lessonLink } from "../domain/student";
+import {
+  groupTitle,
+  occurrencesOn,
+  studentLocalTime,
+  time12,
+  type Occurrence,
+} from "../domain/schedule";
+import { dateOf, useClock } from "../lib/clock";
+import {
+  formatDayName,
+  formatGregorian,
+  formatHijri,
+  toArabicDigits,
+  untilText,
+} from "../lib/format";
 
 const minutesOf = (t: string) => {
-  const [h, m] = t.split(':').map(Number)
-  return h * 60 + m
-}
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+};
 
 /** Route: / — today only: the next lesson, today's numbers and today's lessons in time order. */
 export function TodayScreen() {
-  const { timeZone, today, nowTime } = useClock()
-  const { repos, notify } = useData()
-  const { items: groups, loading } = useGroups()
-  const { items: students, loading: loadingStudents } = useAllStudents()
-  const { items: sessions } = useSessions()
-  const missedAll = useMissedLessons().missed
-  const lessons = occurrencesOn(groups, today)
-  const { items: commitments } = useCommitments()
-  const { profile } = useProfile()
-  const todayCommitments = commitmentsOn(withJobDaysOff(commitments, profile.jobDaysOff), today)
-  const allEntries: ({ type: 'lesson'; time: string; o: Occurrence } | { type: 'commitment'; time: string; c: CommitmentOccurrence })[] = [
-    ...lessons.map((o) => ({ type: 'lesson' as const, time: o.time, o })),
-    ...todayCommitments.map((c) => ({ type: 'commitment' as const, time: c.from, c })),
-  ].sort((a, b) => a.time.localeCompare(b.time))
-  const active = lessons.filter((o) => !o.cancelledBy)
+  const { timeZone, today, nowTime } = useClock();
+  const { repos, notify } = useData();
+  const { items: groups, loading } = useGroups();
+  const { items: students, loading: loadingStudents } = useAllStudents();
+  const { items: sessions } = useSessions();
+  const missedAll = useMissedLessons().missed;
+  const lessons = occurrencesOn(groups, today);
+  const { items: commitments } = useCommitments();
+  const { profile } = useProfile();
+  const todayCommitments = commitmentsOn(
+    withJobDaysOff(commitments, profile.jobDaysOff),
+    today,
+  );
+  const allEntries: (
+    | { type: "lesson"; time: string; o: Occurrence }
+    | { type: "commitment"; time: string; c: CommitmentOccurrence }
+  )[] = [
+    ...lessons.map((o) => ({ type: "lesson" as const, time: o.time, o })),
+    ...todayCommitments.map((c) => ({
+      type: "commitment" as const,
+      time: c.from,
+      c,
+    })),
+  ].sort((a, b) => a.time.localeCompare(b.time));
+  const active = lessons.filter((o) => !o.cancelledBy);
   // Recorded for every student: a shared lesson with someone still missing stays on the list.
   const isDone = (o: Occurrence) => {
-    const s = sessions.find((x) => x.id === sessionId(o.groupId, o.date))
-    const ids = groups.find((g) => g.id === o.groupId)?.studentIds ?? []
-    return !o.cancelledBy && !!s && ids.every((id) => s.attendance[id])
-  }
-  const next = active.find((o) => o.time >= nowTime && !isDone(o))
-  const done = active.filter(isDone)
-  const recorded = done.length
+    const s = sessions.find((x) => x.id === sessionId(o.groupId, o.date));
+    const ids = groups.find((g) => g.id === o.groupId)?.studentIds ?? [];
+    return !o.cancelledBy && !!s && ids.every((id) => s.attendance[id]);
+  };
+  const next = active.find((o) => o.time >= nowTime && !isDone(o));
+  const done = active.filter(isDone);
+  const recorded = done.length;
   // Earlier days only: today's lessons are already on screen.
-  const missed = missedAll.filter((o) => o.date !== today).length
-  const groupOf = (o: Occurrence) => groups.find((g) => g.id === o.groupId)!
-  const day = dateOf(today)
+  const missed = missedAll.filter((o) => o.date !== today).length;
+  const groupOf = (o: Occurrence) => groups.find((g) => g.id === o.groupId)!;
+  const day = dateOf(today);
   // In the last days of the month, remind about monthly reports not sent yet.
-  const activeStudents = students.filter((x) => x.status === 'active').length
-  const reportsDue = Number(today.slice(8)) >= 25 ? students.filter((x) => x.status === 'active' && !x.reportsSent?.[today.slice(0, 7)]).length : 0
+  const activeStudents = students.filter((x) => x.status === "active").length;
+  const reportsDue =
+    Number(today.slice(8)) >= 25
+      ? students.filter(
+          (x) => x.status === "active" && !x.reportsSent?.[today.slice(0, 7)],
+        ).length
+      : 0;
 
   const header = (
     <PageHeader
@@ -61,18 +117,31 @@ export function TodayScreen() {
         </>
       }
     />
-  )
+  );
 
   // A recorded lesson leaves the list (it moves to «اتسجلت» below), so it is not tapped again by mistake.
-  const entries = allEntries.filter((e) => e.type === 'commitment' || !isDone(e.o))
+  const entries = allEntries.filter(
+    (e) => e.type === "commitment" || !isDone(e.o),
+  );
 
   function record(o: Occurrence, status: AttendanceStatus) {
-    const id = sessionId(o.groupId, o.date)
-    repos.sessions.put(id, quickRecord(o, groupOf(o), status, sessions.find((s) => s.id === id), Date.now()))
-    notify(`${groupTitle(groupOf(o), students)}: ${STATUS_TEXT[status]}، اتحفظت`)
+    const id = sessionId(o.groupId, o.date);
+    repos.sessions.put(
+      id,
+      quickRecord(
+        o,
+        groupOf(o),
+        status,
+        sessions.find((s) => s.id === id),
+        Date.now(),
+      ),
+    );
+    notify(
+      `${groupTitle(groupOf(o), students)}: ${STATUS_TEXT[status]}، اتحفظت`,
+    );
   }
 
-  if (loading || loadingStudents) return header
+  if (loading || loadingStudents) return header;
 
   if (students.every((s) => s.deletedAt)) {
     return (
@@ -80,13 +149,16 @@ export function TodayScreen() {
         {header}
         <section className="empty card">
           <h2>ابدأ بإضافة طلابك</h2>
-          <p>بعدها اعمل لكل طالب حلقة بأيامها ومواعيدها، وحصص كل يوم هتظهر هنا لوحدها.</p>
+          <p>
+            بعدها اعمل لكل طالب حلقة بأيامها ومواعيدها، وحصص كل يوم هتظهر هنا
+            لوحدها.
+          </p>
           <Link to="/students/new" className="btn btn-primary empty-cta">
             أضف طلابك
           </Link>
         </section>
       </>
-    )
+    );
   }
 
   if (groups.every((g) => g.archived)) {
@@ -99,15 +171,19 @@ export function TodayScreen() {
           <Link to="/groups/new" className="btn btn-primary empty-cta">
             أضف حلقة
           </Link>
-          <Link to="/trial/new" className="btn btn-quiet empty-cta" aria-label="حصة تجريبية جديدة">
+          <Link
+            to="/trial/new"
+            className="btn btn-quiet empty-cta"
+            aria-label="حصة تجريبية جديدة"
+          >
             أو حصة تجريبية
           </Link>
         </section>
       </>
-    )
+    );
   }
 
-  const reportsTo = reportsDue > 0 ? '/reports/parents' : '/reports'
+  const reportsTo = reportsDue > 0 ? "/reports/parents" : "/reports";
 
   return (
     <>
@@ -115,38 +191,76 @@ export function TodayScreen() {
 
       <nav className="shortcuts" aria-label="اختصارات">
         <Link to="/groups" className="shortcut">
-          <span className="shortcut-icon"><CircleIcon /></span>
+          <span className="shortcut-icon">
+            <CircleIcon />
+          </span>
           الحلقات
         </Link>
-        <Link to={next ? `/games?student=${groupOf(next).studentIds[0]}` : '/games'} className="shortcut" aria-label={next ? 'الألعاب لطالب الحصة الجاية' : 'الألعاب'}>
-          <span className="shortcut-icon"><GamesIcon /></span>
+        <Link
+          to={next ? `/games?student=${groupOf(next).studentIds[0]}` : "/games"}
+          className="shortcut"
+          aria-label={next ? "الألعاب لطالب الحصة الجاية" : "الألعاب"}
+        >
+          <span className="shortcut-icon">
+            <GamesIcon />
+          </span>
           الألعاب
         </Link>
-        <Link to="/trial/new" className="shortcut" aria-label="حصة تجريبية جديدة">
-          <span className="shortcut-icon"><TrialIcon /></span>
+        <Link
+          to="/trial/new"
+          className="shortcut"
+          aria-label="حصة تجريبية جديدة"
+        >
+          <span className="shortcut-icon">
+            <TrialIcon />
+          </span>
           تجريبية
         </Link>
         <Link to="/schedule" className="shortcut">
-          <span className="shortcut-icon"><WeekIcon /></span>
+          <span className="shortcut-icon">
+            <WeekIcon />
+          </span>
           جدولي
         </Link>
         <Link
           to={reportsTo}
           className="shortcut"
-          aria-label={reportsDue > 0 ? `التقارير، فاضل ${toArabicDigits(reportsDue)} تقرير شهري من ${toArabicDigits(activeStudents)}` : 'التقارير'}
+          aria-label={
+            reportsDue > 0
+              ? `التقارير، فاضل ${toArabicDigits(reportsDue)} تقرير شهري من ${toArabicDigits(activeStudents)}`
+              : "التقارير"
+          }
         >
           <span className="shortcut-icon">
             <ReportIcon />
-            {reportsDue > 0 && <span className="shortcut-badge">{toArabicDigits(reportsDue)}</span>}
+            {reportsDue > 0 && (
+              <span className="shortcut-badge">
+                {toArabicDigits(reportsDue)}
+              </span>
+            )}
           </span>
           التقارير
         </Link>
-        <Link to="/payments/new" className="shortcut" aria-label="تسجيل مبلغ مستلم">
-          <span className="shortcut-icon"><CashIcon /></span>
+        <Link
+          to="/payments/new"
+          className="shortcut"
+          aria-label="تسجيل مبلغ مستلم"
+        >
+          <span className="shortcut-icon">
+            <CashIcon />
+          </span>
           مبلغ
         </Link>
-        <Link to={next ? `/mushaf?student=${groupOf(next).studentIds[0]}` : '/mushaf'} className="shortcut" aria-label={next ? 'المصحف لطالب الحصة الجاية' : 'المصحف'}>
-          <span className="shortcut-icon"><BookIcon /></span>
+        <Link
+          to={
+            next ? `/mushaf?student=${groupOf(next).studentIds[0]}` : "/mushaf"
+          }
+          className="shortcut"
+          aria-label={next ? "المصحف لطالب الحصة الجاية" : "المصحف"}
+        >
+          <span className="shortcut-icon">
+            <BookIcon />
+          </span>
           المصحف
         </Link>
       </nav>
@@ -154,8 +268,16 @@ export function TodayScreen() {
       {active.length > 0 || missed > 0 ? (
         <section className="day-card" aria-label="الحصة الجاية">
           {next ? (
-            <Link to={`/lessons/${next.groupId}/${next.date}`} className="day-next" aria-label={`الحصة الجاية: ${groupTitle(groupOf(next), students)}`}>
-              <b>{minutesOf(next.time) <= minutesOf(nowTime) ? 'الحصة الجاية دلوقتي' : `الحصة الجاية بعد ${untilText(minutesOf(next.time) - minutesOf(nowTime))}`}</b>
+            <Link
+              to={`/lessons/${next.groupId}/${next.date}`}
+              className="day-next"
+              aria-label={`الحصة الجاية: ${groupTitle(groupOf(next), students)}`}
+            >
+              <b>
+                {minutesOf(next.time) <= minutesOf(nowTime)
+                  ? "الحصة الجاية دلوقتي"
+                  : `الحصة الجاية بعد ${untilText(minutesOf(next.time) - minutesOf(nowTime))}`}
+              </b>
               <span>
                 {groupTitle(groupOf(next), students)}، {time12(next.time)}
               </span>
@@ -163,22 +285,36 @@ export function TodayScreen() {
           ) : active.length > 0 ? (
             <p className="day-next">
               <b>خلصت حصص النهارده</b>
-              <span>{recorded === active.length ? 'كلها متسجلة' : `فاضل تسجيل ${toArabicDigits(active.length - recorded)}`}</span>
+              <span>
+                {recorded === active.length
+                  ? "كلها متسجلة"
+                  : `فاضل تسجيل ${toArabicDigits(active.length - recorded)}`}
+              </span>
             </p>
           ) : null}
           {active.length > 0 && (
             <div className="day-progress">
               <div className="day-bar" aria-hidden="true">
-                <span style={{ width: `${Math.round((recorded / active.length) * 100)}%` }} />
+                <span
+                  style={{
+                    width: `${Math.round((recorded / active.length) * 100)}%`,
+                  }}
+                />
               </div>
               <span className="field-hint">
-                {toArabicDigits(recorded)} من {toArabicDigits(active.length)} اتسجلت
+                {toArabicDigits(recorded)} من {toArabicDigits(active.length)}{" "}
+                اتسجلت
               </span>
             </div>
           )}
           {missed > 0 && (
-            <Link to="/attendance?status=none&preset=month" className="tag tag-warn day-missed" aria-label={`${toArabicDigits(missed)} حصص فاتت من غير تسجيل`}>
-              {toArabicDigits(missed)} {missed === 1 ? 'حصة فاتت' : 'حصص فاتت'}، سجّلها
+            <Link
+              to="/attendance?status=none&preset=month"
+              className="tag tag-warn day-missed"
+              aria-label={`${toArabicDigits(missed)} حصص فاتت من غير تسجيل`}
+            >
+              {toArabicDigits(missed)} {missed === 1 ? "حصة فاتت" : "حصص فاتت"}،
+              سجّلها
             </Link>
           )}
         </section>
@@ -195,58 +331,103 @@ export function TodayScreen() {
         </section>
       ) : (
         <>
-        <ol className="timeline" aria-label="حصص اليوم">
-          {entries.map((e, i) => {
-            const showNow = e.time > nowTime && i > 0 && entries[i - 1].time <= nowTime
-            if (e.type === 'commitment') return <CommitmentRow key={`c-${e.c.id}-${e.c.from}`} c={e.c} past={e.c.to <= nowTime} now={e.c.from <= nowTime && nowTime < e.c.to} showNow={showNow} />
-            const o = e.o
-            const group = groupOf(o)
-            return (
-              <TimelineRow
-                key={`${o.groupId}-${o.time}`}
-                o={o}
-                title={groupTitle(group, students)}
-                session={sessions.find((s) => s.id === sessionId(o.groupId, o.date))}
-                isNext={o === next}
-                past={o.time <= nowTime}
-                showNow={showNow}
-                href={`/attendance?date=${today}&focus=${o.groupId}`}
-                localTimes={localTimes(o, group.studentIds, students, timeZone)}
-                onRecord={group.studentIds.length === 1 ? (st) => record(o, st) : undefined}
-              />
-            )
-          })}
-        </ol>
-        {done.length > 0 && (
-          <details className="more done-today">
-            <summary>اتسجلت النهارده ({toArabicDigits(done.length)})</summary>
-            <ul className="done-list" aria-label="حصص اتسجلت">
-              {done.map((o) => {
-                const status = lessonStatus(sessions.find((s) => s.id === sessionId(o.groupId, o.date)))
+          <ol className="timeline" aria-label="حصص اليوم">
+            {entries.map((e, i) => {
+              const showNow =
+                e.time > nowTime && i > 0 && entries[i - 1].time <= nowTime;
+              if (e.type === "commitment")
                 return (
-                  <li key={`${o.groupId}-${o.time}`}>
-                    <span className="tl-time">{time12(o.time)}</span>
-                    <b>{groupTitle(groupOf(o), students)}</b>
-                    {status && status !== 'mixed' ? <span className={`tag att-tag-${status}`}>{STATUS_TEXT[status]}</span> : <span className="tag">اتسجل الحضور</span>}
-                    <Link to={`/lessons/${o.groupId}/${o.date}`} className="link-btn" aria-label={`تعديل حصة ${groupTitle(groupOf(o), students)}`}>
-                      تعديل
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
-          </details>
-        )}
+                  <CommitmentRow
+                    key={`c-${e.c.id}-${e.c.from}`}
+                    c={e.c}
+                    past={e.c.to <= nowTime}
+                    now={e.c.from <= nowTime && nowTime < e.c.to}
+                    showNow={showNow}
+                  />
+                );
+              const o = e.o;
+              const group = groupOf(o);
+              return (
+                <TimelineRow
+                  key={`${o.groupId}-${o.time}`}
+                  o={o}
+                  title={groupTitle(group, students)}
+                  session={sessions.find(
+                    (s) => s.id === sessionId(o.groupId, o.date),
+                  )}
+                  isNext={o === next}
+                  past={o.time <= nowTime}
+                  showNow={showNow}
+                  href={`/attendance?date=${today}&focus=${o.groupId}`}
+                  localTimes={localTimes(
+                    o,
+                    group.studentIds,
+                    students,
+                    timeZone,
+                  )}
+                  meet={lessonLink(group.studentIds, students)}
+                  addLinkHref={`/students/${group.studentIds[0]}/edit`}
+                  onRecord={
+                    group.studentIds.length === 1
+                      ? (st) => record(o, st)
+                      : undefined
+                  }
+                />
+              );
+            })}
+          </ol>
+          {done.length > 0 && (
+            <details className="more done-today">
+              <summary>اتسجلت النهارده ({toArabicDigits(done.length)})</summary>
+              <ul className="done-list" aria-label="حصص اتسجلت">
+                {done.map((o) => {
+                  const status = lessonStatus(
+                    sessions.find((s) => s.id === sessionId(o.groupId, o.date)),
+                  );
+                  return (
+                    <li key={`${o.groupId}-${o.time}`}>
+                      <span className="tl-time">{time12(o.time)}</span>
+                      <b>{groupTitle(groupOf(o), students)}</b>
+                      {status && status !== "mixed" ? (
+                        <span className={`tag att-tag-${status}`}>
+                          {STATUS_TEXT[status]}
+                        </span>
+                      ) : (
+                        <span className="tag">اتسجل الحضور</span>
+                      )}
+                      <Link
+                        to={`/lessons/${o.groupId}/${o.date}`}
+                        className="link-btn"
+                        aria-label={`تعديل حصة ${groupTitle(groupOf(o), students)}`}
+                      >
+                        تعديل
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          )}
         </>
       )}
     </>
-  )
+  );
 }
 
 /** A commitment on today's timeline, in its kind's colour. */
-function CommitmentRow({ c, past, now, showNow }: { c: CommitmentOccurrence; past: boolean; now: boolean; showNow: boolean }) {
+function CommitmentRow({
+  c,
+  past,
+  now,
+  showNow,
+}: {
+  c: CommitmentOccurrence;
+  past: boolean;
+  now: boolean;
+  showNow: boolean;
+}) {
   return (
-    <li className={`tl-row tl-commit ck-${c.kind}${past ? ' is-past' : ''}`}>
+    <li className={`tl-row tl-commit ck-${c.kind}${past ? " is-past" : ""}`}>
       {showNow && (
         <span className="tl-now" aria-hidden="true">
           <span>دلوقتي</span>
@@ -261,16 +442,22 @@ function CommitmentRow({ c, past, now, showNow }: { c: CommitmentOccurrence; pas
           </span>
           <span className="tl-meta">
             لحد {time12(c.to)}
-            {c.place ? ` · ${c.place}` : ''}
+            {c.place ? ` · ${c.place}` : ""}
           </span>
         </span>
-        <span className="tl-tags">{now ? <span className="tag tag-next">دلوقتي</span> : <span className="tag">{COMMITMENT_KINDS[c.kind].label}</span>}</span>
+        <span className="tl-tags">
+          {now ? (
+            <span className="tag tag-next">دلوقتي</span>
+          ) : (
+            <span className="tag">{COMMITMENT_KINDS[c.kind].label}</span>
+          )}
+        </span>
       </Link>
     </li>
-  )
+  );
 }
 
-const KIND_TEXT = { regular: '', makeup: 'تعويض', trial: 'تجريبية' } as const
+const KIND_TEXT = { regular: "", makeup: "تعويض", trial: "تجريبية" } as const;
 
 /** One lesson on today's timeline: time, a dot coloured by its state, and a small card. */
 function TimelineRow({
@@ -282,21 +469,34 @@ function TimelineRow({
   showNow,
   href,
   localTimes,
+  meet,
+  addLinkHref,
   onRecord,
 }: {
-  o: Occurrence
-  title: string
-  session?: Session
-  isNext: boolean
-  past: boolean
-  showNow: boolean
-  href: string
-  localTimes: string[]
+  o: Occurrence;
+  title: string;
+  session?: Session;
+  isNext: boolean;
+  past: boolean;
+  showNow: boolean;
+  href: string;
+  localTimes: string[];
+  /** The student's lesson link; null shows a faded button that opens their form to add one. */
+  meet?: string | null;
+  addLinkHref?: string;
   /** One tap saves the attendance (lessons of one student). */
-  onRecord?: (status: AttendanceStatus) => void
+  onRecord?: (status: AttendanceStatus) => void;
 }) {
-  const status = lessonStatus(session)
-  const state = o.cancelledBy ? 'cancelled' : status ? status : isNext ? 'next' : past ? 'due' : 'later'
+  const status = lessonStatus(session);
+  const state = o.cancelledBy
+    ? "cancelled"
+    : status
+      ? status
+      : isNext
+        ? "next"
+        : past
+          ? "due"
+          : "later";
   return (
     <li className={`tl-row tl-${state}`} id={`lesson-${o.groupId}`}>
       {showNow && (
@@ -306,41 +506,74 @@ function TimelineRow({
       )}
       <span className="tl-time">{time12(o.time)}</span>
       <span className="tl-dot" aria-hidden="true" />
-      <Link to={href} className="tl-card">
-        <span className="tl-main">
-          <span className="tl-title">{title}</span>
-          <span className="tl-meta">
-            {toArabicDigits(o.durationMin)} دقيقة
-            {localTimes.map((t) => ` · ${t}`).join('')}
+      <div className="tl-card">
+        <Link to={href} className="tl-open">
+          <span className="tl-main">
+            <span className="tl-title">{title}</span>
+            <span className="tl-meta">
+              {toArabicDigits(o.durationMin)} دقيقة
+              {localTimes.map((t) => ` · ${t}`).join("")}
+            </span>
           </span>
-        </span>
-        <span className="tl-tags">
-          {KIND_TEXT[o.kind] && <span className="tag">{KIND_TEXT[o.kind]}</span>}
-          {o.movedFrom && <span className="tag">منقولة</span>}
-          {o.cancelledBy ? (
-            <span className="tag tag-muted">ملغاة</span>
-          ) : status && status !== 'mixed' ? (
-            <span className={`tag att-tag-${status}`}>{STATUS_TEXT[status]}</span>
-          ) : status === 'mixed' ? (
-            <span className="tag">اتسجل الحضور</span>
-          ) : isNext ? (
-            <span className="tag tag-next">الحصة الجاية</span>
-          ) : past ? (
-            <span className="tag tag-warn">سجّل</span>
-          ) : null}
-        </span>
-      </Link>
+          <span className="tl-tags">
+            {KIND_TEXT[o.kind] && (
+              <span className="tag">{KIND_TEXT[o.kind]}</span>
+            )}
+            {o.movedFrom && <span className="tag">منقولة</span>}
+            {o.cancelledBy ? (
+              <span className="tag tag-muted">ملغاة</span>
+            ) : status && status !== "mixed" ? (
+              <span className={`tag att-tag-${status}`}>
+                {STATUS_TEXT[status]}
+              </span>
+            ) : status === "mixed" ? (
+              <span className="tag">اتسجل الحضور</span>
+            ) : isNext ? (
+              <span className="tag tag-next">الحصة الجاية</span>
+            ) : past ? (
+              <span className="tag tag-warn">سجّل</span>
+            ) : null}
+          </span>
+        </Link>
+        {!o.cancelledBy &&
+          meet !== undefined &&
+          (meet ? (
+            <a
+              className="meet-btn"
+              href={meet}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`رابط حلقة ${title}`}
+            >
+              <VideoIcon />
+            </a>
+          ) : (
+            <Link
+              className="meet-btn is-off"
+              to={addLinkHref ?? "/students"}
+              aria-label={`مفيش رابط حلقة لـ ${title}، ضيفه من بيانات الطالب`}
+            >
+              <VideoIcon />
+            </Link>
+          ))}
+      </div>
       {!o.cancelledBy && !status && onRecord && (
         <span className="tl-actions" role="group" aria-label={`حضور ${title}`}>
-          {(['p', 'a', 'e'] as const).map((s) => (
-            <button key={s} type="button" className={`att-btn att-${s}`} aria-label={`${title}: ${STATUS_TEXT[s]}`} onClick={() => onRecord(s)}>
+          {(["p", "a", "e"] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              className={`att-btn att-${s}`}
+              aria-label={`${title}: ${STATUS_TEXT[s]}`}
+              onClick={() => onRecord(s)}
+            >
               {STATUS_TEXT[s]}
             </button>
           ))}
         </span>
       )}
     </li>
-  )
+  );
 }
 
 function localTimes(
@@ -353,6 +586,9 @@ function localTimes(
     studentIds
       .map((id) => students.find((s) => s.id === id)?.timeZone)
       .filter((tz): tz is string => !!tz && tz !== teacherTz),
-  )
-  return [...zones].map((tz) => `${time12(studentLocalTime(o.date, o.time, teacherTz, tz))} في ${countryOf(tz)?.name ?? tz}`)
+  );
+  return [...zones].map(
+    (tz) =>
+      `${time12(studentLocalTime(o.date, o.time, teacherTz, tz))} في ${countryOf(tz)?.name ?? tz}`,
+  );
 }

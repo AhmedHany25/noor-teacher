@@ -7,7 +7,8 @@ import { exportBackup, parseBackup, type BackupData, type ImportSummary } from '
 import { useClock } from '../../lib/clock'
 import { toArabicDigits } from '../../lib/format'
 import { deviceLabel, pushSupported } from '../../lib/pushSupport'
-import { getTheme, setTheme, type Theme } from '../../lib/theme'
+import { getDesign, getSky, getSkyPhoto, photoToDataUrl, setDesign, setSky, setSkyPhoto, SKIES, type Design, type Sky } from '../../lib/look'
+import { applyTheme, getTheme, setTheme, type Theme } from '../../lib/theme'
 import { CalendarSection } from './CalendarSection'
 import { NotificationsSection, type PushApi } from './NotificationsSection'
 
@@ -161,6 +162,11 @@ function BackupSection() {
   )
 }
 
+const DESIGNS: { value: Design; label: string }[] = [
+  { value: 'glass', label: 'الجديد' },
+  { value: 'classic', label: 'الكلاسيكي' },
+]
+
 const THEMES: { value: Theme; label: string }[] = [
   { value: 'auto', label: 'تلقائي' },
   { value: 'light', label: 'فاتح' },
@@ -168,28 +174,100 @@ const THEMES: { value: Theme; label: string }[] = [
 ]
 
 function AppearanceSection() {
+  const { notify } = useData()
   const [theme, setChoice] = useState<Theme>(getTheme)
+  const [design, setDesignChoice] = useState<Design>(getDesign)
+  const [sky, setSkyChoice] = useState<Sky>(getSky)
+  const [photoError, setPhotoError] = useState('')
+  const hasPhoto = !!getSkyPhoto()
 
   function choose(t: Theme) {
     setChoice(t)
     setTheme(t)
   }
 
+  function chooseDesign(d: Design) {
+    setDesignChoice(d)
+    setDesign(d)
+    if (d === 'classic') applyTheme(getTheme())
+  }
+
+  function chooseSky(k: Sky) {
+    setSkyChoice(k)
+    setSky(k)
+  }
+
+  async function pickPhoto(file: File | undefined) {
+    setPhotoError('')
+    if (!file) return
+    try {
+      const url = await photoToDataUrl(file)
+      if (!setSkyPhoto(url)) return setPhotoError('الصورة كبيرة على مساحة الجهاز. جرّب صورة أصغر.')
+      setSkyChoice('photo')
+      notify('اتحطت صورتك خلفية')
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : 'الصورة دي مش هتنفع. جرّب صورة تانية.')
+    }
+  }
+
   return (
     <section className="settings-block">
       <h2 className="section-title">المظهر</h2>
       <fieldset className="field">
-        <legend className="sr-only">الثيم</legend>
+        <legend className="field-label">التصميم</legend>
         <div className="segmented">
-          {THEMES.map((t) => (
-            <label key={t.value} className="segment">
-              <input type="radio" name="theme" checked={theme === t.value} onChange={() => choose(t.value)} />
-              <span>{t.label}</span>
+          {DESIGNS.map((d) => (
+            <label key={d.value} className="segment">
+              <input type="radio" name="design" checked={design === d.value} onChange={() => chooseDesign(d.value)} />
+              <span>{d.label}</span>
             </label>
           ))}
         </div>
       </fieldset>
-      <p className="field-hint settings-hint">«تلقائي» بيمشي مع إعداد الموبايل أو الكمبيوتر. الاختيار محفوظ على الجهاز ده.</p>
+
+      {design === 'glass' ? (
+        <fieldset className="field">
+          <legend className="field-label">الخلفية</legend>
+          <div className="sky-picks">
+            {SKIES.filter((k) => k.id !== 'photo').map((k) => (
+              <button key={k.id} type="button" className={`sky-pick sky-${k.id}`} aria-pressed={sky === k.id} onClick={() => chooseSky(k.id)}>
+                <span className="sky-swatch" aria-hidden="true" />
+                {k.label}
+              </button>
+            ))}
+            {hasPhoto && (
+              <button type="button" className="sky-pick sky-photo" aria-pressed={sky === 'photo'} onClick={() => chooseSky('photo')}>
+                <span className="sky-swatch" aria-hidden="true" style={{ backgroundImage: `url(${getSkyPhoto()})` }} />
+                صورتي
+              </button>
+            )}
+            <label className="sky-pick sky-upload">
+              <span className="sky-swatch" aria-hidden="true">+</span>
+              {hasPhoto ? 'غيّر الصورة' : 'صورة من عندك'}
+              <input type="file" accept="image/*" className="sr-only" onChange={(e) => void pickPhoto(e.target.files?.[0])} />
+            </label>
+          </div>
+          {photoError && <p className="field-error">{photoError}</p>}
+        </fieldset>
+      ) : (
+        <fieldset className="field">
+          <legend className="field-label">الألوان</legend>
+          <div className="segmented">
+            {THEMES.map((t) => (
+              <label key={t.value} className="segment">
+                <input type="radio" name="theme" checked={theme === t.value} onChange={() => choose(t.value)} />
+                <span>{t.label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <p className="field-hint settings-hint">
+        {design === 'glass'
+          ? 'الصورة بتفضل على الجهاز ده بس ومش بتترفع في أي مكان.'
+          : '«تلقائي» بيمشي مع إعداد الموبايل أو الكمبيوتر.'}{' '}
+        الاختيار محفوظ على الجهاز ده.
+      </p>
     </section>
   )
 }

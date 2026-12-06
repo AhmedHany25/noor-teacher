@@ -51,7 +51,7 @@ describe('Today', () => {
     const items = within(screen.getByRole('list', { name: 'حصص اليوم' })).getAllByRole('listitem')
     expect(items).toHaveLength(1)
     expect(items[0]).toHaveTextContent('يوسف')
-    expect(within(items[0]).getByRole('link', { name: /يوسف/ })).toHaveAttribute('href', '/attendance?date=2026-11-27&focus=fri')
+    expect(within(items[0]).getByRole('link', { name: /^يوسف/ })).toHaveAttribute('href', '/attendance?date=2026-11-27&focus=fri')
   })
 
   it('saves attendance with one tap and takes the lesson off the list', async () => {
