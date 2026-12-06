@@ -78,6 +78,13 @@ describe('Today', () => {
 })
 
 describe('Today shortcuts and timeline', () => {
+  it('the new design shows the pages hidden under «المزيد» as a slim row of icons', () => {
+    renderApp('/', seed, { now: NOW })
+    const strip = screen.getByRole('navigation', { name: 'صفحات تانية' })
+    expect(within(strip).getByRole('link', { name: 'جدولي' })).toHaveAttribute('href', '/schedule')
+    expect(within(strip).getAllByRole('link')).toHaveLength(5)
+  })
+
   it('the classic design keeps the shortcut tiles to the pages missing from the bottom bar', () => {
     localStorage.setItem('noor-design', 'classic')
     renderApp('/', seed, { now: NOW })

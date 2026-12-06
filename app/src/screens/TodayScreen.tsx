@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { BookIcon, CashIcon, CircleIcon, GamesIcon, ReportIcon, TrialIcon, VideoIcon, WeekIcon } from '../components/icons'
+import { BookIcon, CashIcon, CircleIcon, GamesIcon, ReportIcon, SettingsIcon, TrialIcon, VideoIcon, WeekIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 import { useDesign } from '../lib/look'
 import { StudentRemindersCard } from '../components/StudentRemindersCard'
@@ -19,6 +19,15 @@ const minutesOf = (t: string) => {
 }
 
 /** Route: / — today only: the next lesson, today's numbers and today's lessons in time order. */
+/** Pages that don't fit the phone's bottom bar: one slim row of icons instead of opening «المزيد». */
+const QUICK_PAGES = [
+  { to: '/groups', label: 'الحلقات', icon: <CircleIcon /> },
+  { to: '/schedule', label: 'جدولي', icon: <WeekIcon /> },
+  { to: '/games', label: 'الألعاب', icon: <GamesIcon /> },
+  { to: '/reports', label: 'التقارير', icon: <ReportIcon /> },
+  { to: '/settings', label: 'الإعدادات', icon: <SettingsIcon /> },
+]
+
 export function TodayScreen() {
   const { timeZone, today, nowTime } = useClock()
   const design = useDesign()
@@ -130,43 +139,53 @@ export function TodayScreen() {
       {header}
 
       {design === 'glass' ? (
-        <section className="day-stats" aria-label="ملخص اليوم">
-          {next ? (
-            <Link to={`/lessons/${next.groupId}/${next.date}`} className="day-stat is-next" aria-label={`الحصة الجاية: ${groupTitle(groupOf(next), students)}`}>
-              <b>{time12(next.time)}</b>
-              <small>{minutesOf(next.time) <= minutesOf(nowTime) ? 'الحصة الجاية دلوقتي' : `الجاية بعد ${untilText(minutesOf(next.time) - minutesOf(nowTime))}`}</small>
-            </Link>
-          ) : (
+        <>
+          <section className="day-stats" aria-label="ملخص اليوم">
+            {next ? (
+              <Link to={`/lessons/${next.groupId}/${next.date}`} className="day-stat is-next" aria-label={`الحصة الجاية: ${groupTitle(groupOf(next), students)}`}>
+                <b>{time12(next.time)}</b>
+                <small>{minutesOf(next.time) <= minutesOf(nowTime) ? 'الحصة الجاية دلوقتي' : `الجاية بعد ${untilText(minutesOf(next.time) - minutesOf(nowTime))}`}</small>
+              </Link>
+            ) : (
+              <p className="day-stat">
+                <b>{active.length ? '✓' : '—'}</b>
+                <small>{active.length ? 'خلصت حصص النهارده' : 'مفيش حصص النهارده'}</small>
+              </p>
+            )}
             <p className="day-stat">
-              <b>{active.length ? '✓' : '—'}</b>
-              <small>{active.length ? 'خلصت حصص النهارده' : 'مفيش حصص النهارده'}</small>
+              <b>
+                {toArabicDigits(recorded)} من {toArabicDigits(active.length)}
+              </b>
+              <small>اتسجلت</small>
             </p>
-          )}
-          <p className="day-stat">
-            <b>
-              {toArabicDigits(recorded)} من {toArabicDigits(active.length)}
-            </b>
-            <small>اتسجلت</small>
-          </p>
-          {missed > 0 && (
-            <Link to="/attendance?status=none&preset=month" className="day-stat is-warn" aria-label={`${toArabicDigits(missed)} حصص فاتت من غير تسجيل`}>
-              <b>{toArabicDigits(missed)}</b>
-              <small>فاتت من غير تسجيل</small>
-            </Link>
-          )}
-          {reportsDue > 0 && (
-            <Link to="/reports/parents" className="day-stat is-warn" aria-label={`التقارير، فاضل ${toArabicDigits(reportsDue)} تقرير شهري من ${toArabicDigits(activeStudents)}`}>
-              <b>{toArabicDigits(reportsDue)}</b>
-              <small>تقرير شهري لسه</small>
-            </Link>
-          )}
-          {missed === 0 && reportsDue === 0 && (
-            <Link to="/students" className="day-stat">
-              <b>{toArabicDigits(activeStudents)}</b>
-              <small>طالب نشط</small>
-            </Link>
-          )}
-        </section>
+            {missed > 0 && (
+              <Link to="/attendance?status=none&preset=month" className="day-stat is-warn" aria-label={`${toArabicDigits(missed)} حصص فاتت من غير تسجيل`}>
+                <b>{toArabicDigits(missed)}</b>
+                <small>فاتت من غير تسجيل</small>
+              </Link>
+            )}
+            {reportsDue > 0 && (
+              <Link to="/reports/parents" className="day-stat is-warn" aria-label={`التقارير، فاضل ${toArabicDigits(reportsDue)} تقرير شهري من ${toArabicDigits(activeStudents)}`}>
+                <b>{toArabicDigits(reportsDue)}</b>
+                <small>تقرير شهري لسه</small>
+              </Link>
+            )}
+            {missed === 0 && reportsDue === 0 && (
+              <Link to="/students" className="day-stat">
+                <b>{toArabicDigits(activeStudents)}</b>
+                <small>طالب نشط</small>
+              </Link>
+            )}
+          </section>
+          <nav className="quick-strip" aria-label="صفحات تانية">
+            {QUICK_PAGES.map((q) => (
+              <Link key={q.to} to={q.to} className="quick-item">
+                <span className="quick-icon">{q.icon}</span>
+                {q.label}
+              </Link>
+            ))}
+          </nav>
+        </>
       ) : (
         <>
           <nav className="shortcuts" aria-label="اختصارات">
