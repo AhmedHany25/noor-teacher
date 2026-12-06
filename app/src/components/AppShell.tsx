@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from 'react'
 import { useAuth } from '../auth/auth'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useNotifications, useProfile } from '../data/data'
+import { useClock } from '../lib/clock'
 import { toArabicDigits } from '../lib/format'
 import { useDesign } from '../lib/look'
 import { useScrollMemory } from '../lib/navigation'
@@ -51,7 +52,8 @@ export function Bell() {
   )
 }
 
-const greeting = (h: number) => (h < 12 ? 'صباح الخير' : 'مساء الخير')
+/** «صباح الخير» before noon (the teacher's own time), «مساء الخير» after. */
+const greeting = (nowTime: string) => (nowTime < '12:00' ? 'صباح الخير' : 'مساء الخير')
 
 const QUICK_ADD = [
   { to: '/students/new', label: 'طالب جديد' },
@@ -66,6 +68,7 @@ function TopBar() {
   const user = auth.status === 'signedIn' ? auth.user : null
   const menu = useRef<HTMLDetailsElement>(null)
   const { pathname } = useLocation()
+  const { nowTime } = useClock()
   const name = user?.name?.trim() || 'المعلم'
   const close = () => menu.current?.removeAttribute('open')
   return (
@@ -79,7 +82,7 @@ function TopBar() {
           </span>
         )}
         <span className="topbar-hello">
-          <small>{greeting(new Date().getHours())}</small>
+          <small>{greeting(nowTime)}</small>
           <b>{name}</b>
         </span>
       </Link>
