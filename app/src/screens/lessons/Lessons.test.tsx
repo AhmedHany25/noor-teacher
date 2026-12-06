@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { Session } from '../../domain/attendance'
@@ -30,6 +30,12 @@ describe('Quick attendance on the attendance page', () => {
     const link = screen.getByRole('link', { name: 'رابط حلقة يوسف' })
     expect(link).toHaveAttribute('href', 'https://meet.google.com/abc')
     expect(link).toHaveAttribute('target', '_blank')
+  })
+
+  it('opening the lesson link marks a one-student lesson present', () => {
+    const { repos } = renderApp(`/attendance?date=${FRI}`, { students: [{ ...yusuf, meetingLink: 'meet.google.com/abc' }], groups: [group()] }, { now: NOW })
+    fireEvent.click(screen.getByRole('link', { name: 'رابط حلقة يوسف' }))
+    expect(repos.sessions.all()[0]?.attendance.s1).toMatchObject({ status: 'p' })
   })
 
   it('fades the link button for a student without a link', () => {

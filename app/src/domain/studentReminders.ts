@@ -1,7 +1,7 @@
 import type { Academy } from './academy'
 import { countryOf } from './countries'
 import { addDays, occurrencesOn, studentLocalTime, time12, type Group } from './schedule'
-import type { Student } from './student'
+import { meetingUrl, type Student } from './student'
 
 /** A reminder the teacher should send a student's family before a lesson. */
 export type StudentReminder = {
@@ -63,25 +63,33 @@ export function studentRemindersFor(input: {
 }
 
 /** The reminder to families unless the teacher wrote their own. */
-export const DEFAULT_REMINDER_TEMPLATE = ['السلام عليكم ورحمة الله وبركاته', 'تذكير بحصة {الاسم} {اليوم} الساعة {الوقت} بإذن الله.', 'في انتظاركم 🌿'].join('\n')
+export const DEFAULT_REMINDER_TEMPLATE = ['السلام عليكم ورحمة الله وبركاته', 'تذكير بحصة {الاسم} {اليوم} الساعة {الوقت} بإذن الله.', 'رابط الحلقة: {الرابط}', 'في انتظاركم 🌿'].join('\n')
 
 export const REMINDER_FIELDS = [
   { key: '{الاسم}', label: 'اسم الطالب', hint: 'اسم الطالب' },
   { key: '{اليوم}', label: 'اليوم', hint: '«اليوم» أو «بكرة»' },
   { key: '{الوقت}', label: 'الوقت', hint: 'ساعة الحصة بتوقيت بلد الطالب' },
+  { key: '{الرابط}', label: 'رابط الحلقة', hint: 'رابط الطالب؛ لو ملوش رابط السطر ده بيتشال' },
 ] as const
 
-export function fillReminderTemplate(template: string, v: { name: string; day: string; time: string }): string {
-  return template.replaceAll('{الاسم}', v.name).replaceAll('{اليوم}', v.day).replaceAll('{الوقت}', v.time)
+/** Fills the fields; a line with {الرابط} is dropped when the student has no link. */
+export function fillReminderTemplate(template: string, v: { name: string; day: string; time: string; link?: string | null }): string {
+  const lines = v.link ? template.split('\n') : template.split('\n').filter((l) => !l.includes('{الرابط}'))
+  return lines
+    .join('\n')
+    .replaceAll('{الاسم}', v.name)
+    .replaceAll('{اليوم}', v.day)
+    .replaceAll('{الوقت}', v.time)
+    .replaceAll('{الرابط}', v.link ?? '')
 }
 
 /** The WhatsApp reminder to the family, with the student's local time when they live elsewhere. */
-export function studentReminderMessage(input: { name: string; date: string; time: string; today: string; teacherTz: string; studentTz?: string; template?: string }): string {
-  const { name, date, time, today, teacherTz, studentTz, template } = input
+export function studentReminderMessage(input: { name: string; date: string; time: string; today: string; teacherTz: string; studentTz?: string; template?: string; link?: string }): string {
+  const { name, date, time, today, teacherTz, studentTz, template, link } = input
   const day = date === today ? 'اليوم' : 'بكرة'
   const local =
     studentTz && studentTz !== teacherTz
       ? `${time12(studentLocalTime(date, time, teacherTz, studentTz))} بتوقيت ${countryOf(studentTz)?.name ?? studentTz}`
       : time12(time)
-  return fillReminderTemplate(template || DEFAULT_REMINDER_TEMPLATE, { name, day, time: local })
+  return fillReminderTemplate(template || DEFAULT_REMINDER_TEMPLATE, { name, day, time: local, link: meetingUrl(link) })
 }

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { Group } from '../domain/schedule'
@@ -40,7 +40,7 @@ describe('Month-end reminder', () => {
 
   it('stays quiet earlier in the month', () => {
     renderApp('/', seed, { now: new Date(2026, 10, 10, 12, 0) })
-    expect(within(screen.getByRole('navigation', { name: 'اختصارات' })).getByRole('link', { name: 'التقارير' })).toHaveAttribute('href', '/reports')
+    expect(screen.queryByRole('link', { name: /التقارير، فاضل/ })).not.toBeInTheDocument()
   })
 })
 
@@ -63,6 +63,12 @@ describe('Today', () => {
     expect(screen.getByRole('list', { name: 'حصص اتسجلت', hidden: true })).toHaveTextContent('يوسف')
   })
 
+  it('opening the lesson link from Today marks the student present', () => {
+    const { repos } = renderApp('/', { ...seed, students: seed.students.map((x) => (x.id === 's1' ? { ...x, meetingLink: 'zoom.us/j/1' } : x)) }, { now: NOW })
+    fireEvent.click(screen.getByRole('link', { name: 'رابط حلقة يوسف' }))
+    expect(repos.sessions.all()).toMatchObject([{ id: 'fri_2026-11-27', attendance: { s1: { status: 'p' } } }])
+  })
+
   it('keeps a shared lesson on the list until every student is recorded', () => {
     const shared = group({ id: 'fri', studentIds: ['s1', 's2'], slots: [{ weekday: 5, time: '17:00' }] })
     const half = { id: 'fri_2026-11-27', groupId: 'fri', date: '2026-11-27', time: '17:00', kind: 'regular' as const, attendance: { s1: { status: 'p' as const, billable: true } }, updatedAt: 1 }
@@ -72,8 +78,10 @@ describe('Today', () => {
 })
 
 describe('Today shortcuts and timeline', () => {
-  it('offers shortcuts to the pages missing from the bottom bar', () => {
+  it('the classic design keeps the shortcut tiles to the pages missing from the bottom bar', () => {
+    localStorage.setItem('noor-design', 'classic')
     renderApp('/', seed, { now: NOW })
+    localStorage.removeItem('noor-design')
     const nav = screen.getByRole('navigation', { name: 'اختصارات' })
     expect(within(nav).getByRole('link', { name: /الحلقات/ })).toHaveAttribute('href', '/groups')
     expect(within(nav).getByRole('link', { name: /جدولي/ })).toHaveAttribute('href', '/schedule')
@@ -86,7 +94,9 @@ describe('Today shortcuts and timeline', () => {
       group({ id: 'pm', studentIds: ['s2'], slots: [{ weekday: 5, time: '17:00' }] }),
     ]
     renderApp('/', { students: [yusuf, omar], groups }, { now: NOW })
-    expect(screen.getByRole('region', { name: 'الحصة الجاية' })).toHaveTextContent('٠ من ٢ اتسجلت')
+    const stats = screen.getByRole('region', { name: 'ملخص اليوم' })
+    expect(stats).toHaveTextContent('٠ من ٢اتسجلت')
+    expect(within(stats).getByRole('link', { name: 'الحصة الجاية: عمر' })).toHaveTextContent('٥:٠٠ م')
     const items = within(screen.getByRole('list', { name: 'حصص اليوم' })).getAllByRole('listitem')
     expect(items[0]).toHaveTextContent('سجّل')
     expect(items[1]).toHaveTextContent('دلوقتي')

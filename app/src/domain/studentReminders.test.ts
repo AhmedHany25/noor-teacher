@@ -52,6 +52,14 @@ describe('studentRemindersFor', () => {
 })
 
 describe('studentReminderMessage', () => {
+  it("adds the student's lesson link, and drops the link line when there is none", () => {
+    const base = { name: 'يوسف', date: FRI, time: '17:00', today: FRI, teacherTz: 'Africa/Cairo' }
+    expect(studentReminderMessage({ ...base, link: 'meet.google.com/abc' })).toContain('رابط الحلقة: https://meet.google.com/abc')
+    const without = studentReminderMessage(base)
+    expect(without).not.toContain('رابط')
+    expect(without.split('\n')).toHaveLength(3)
+  })
+
   it("writes the family a reminder with the student's local time", () => {
     expect(studentReminderMessage({ name: 'يوسف', date: FRI, time: '17:00', today: FRI, teacherTz: 'Africa/Cairo', studentTz: 'Asia/Riyadh' })).toBe(
       ['السلام عليكم ورحمة الله وبركاته', 'تذكير بحصة يوسف اليوم الساعة ٦:٠٠ م بتوقيت السعودية بإذن الله.', 'في انتظاركم 🌿'].join('\n'),

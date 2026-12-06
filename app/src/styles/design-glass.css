@@ -237,3 +237,17 @@ html[data-design="glass"] .band { margin-top: 0; padding-top: 0.25rem; }
 .glass-range { align-self: stretch; max-width: 32rem; }
 .glass-range-row { display: flex; align-items: center; gap: 0.6rem; font-size: 0.82rem; color: var(--ink-muted); font-weight: 700; }
 .glass-range-row input { flex: 1; accent-color: var(--emerald); }
+
+/* ----- Today: a row of small numbers in place of the shortcut tiles ----- */
+.day-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 0.5rem; margin: 0 0 1rem; }
+.day-stat {
+  display: grid; align-content: center; gap: 0.1rem; min-width: 0; margin: 0; padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); text-decoration: none;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.day-stat b { font-size: 1.3rem; font-weight: 800; line-height: 1.3; white-space: nowrap; }
+.day-stat small { color: var(--ink-muted); font-size: 0.75rem; font-weight: 600; line-height: 1.35; }
+.day-stat.is-next { background: rgba(54, 201, 173, 0.22); border-color: rgba(54, 201, 173, 0.5); }
+.day-stat.is-warn { border-color: rgba(243, 196, 107, 0.6); }
+.day-stat.is-warn b { color: var(--gold); }
+a.day-stat:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

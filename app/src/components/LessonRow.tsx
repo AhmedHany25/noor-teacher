@@ -88,7 +88,15 @@ export function LessonRow({
         </Link>
         <span className="lesson-time">{time12(o.time)}</span>
         {o.cancelledBy ? null : meet ? (
-          <a className="meet-btn" href={meet} target="_blank" rel="noreferrer" aria-label={`رابط حلقة ${title}`}>
+          <a
+            className="meet-btn"
+            href={meet}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`رابط حلقة ${title}`}
+            // Opening the lesson starts it: a one-student lesson is marked present (one tap to change).
+            onClick={() => canRecord && !status && group.studentIds.length === 1 && record('p')}
+          >
             <VideoIcon />
           </a>
         ) : (

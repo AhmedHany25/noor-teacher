@@ -58,6 +58,7 @@ const greeting = (nowTime: string) => (nowTime < '12:00' ? 'صباح الخير'
 const QUICK_ADD = [
   { to: '/students/new', label: 'طالب جديد' },
   { to: '/groups/new', label: 'حلقة جديدة' },
+  { to: '/trial/new', label: 'حصة تجريبية' },
   { to: '/payments/new', label: 'مبلغ استلمته' },
   { to: '/commitments/new', label: 'التزام جديد' },
 ]

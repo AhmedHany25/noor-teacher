@@ -42,7 +42,7 @@ export function StudentRemindersCard() {
           const sent = marks.some((m) => m.id === r.key)
           const due = r.dueTime <= nowTime
           const phone = s.guardianPhone ? whatsappNumber(s.guardianPhone, s.timeZone, DEFAULT_TIME_ZONE) : null
-          const text = studentReminderMessage({ name: s.name, date: r.date, time: r.time, today, teacherTz: timeZone, studentTz: s.timeZone, template: profile.reminderTemplate ?? undefined })
+          const text = studentReminderMessage({ name: s.name, date: r.date, time: r.time, today, teacherTz: timeZone, studentTz: s.timeZone, link: s.meetingLink, template: profile.reminderTemplate ?? undefined })
           return (
             <li key={r.key} className={sent ? 'reminder is-sent' : due ? 'reminder is-due' : 'reminder'}>
               <Avatar name={s.name} size="sm" />
