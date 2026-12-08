@@ -8,6 +8,14 @@ const ayat = (n: number) => `${ar(n)} ${n === 1 ? 'آية' : n === 2 ? 'آيتي
 
 const places = (n: number) => (n === 1 ? `موضع واحد` : n === 2 ? `موضعين` : `${ar(n)} ${n <= 10 ? 'مواضع' : 'موضعًا'}`)
 
+/** How today's mistakes compare with the last lesson's: fewer is praised, more asks for focus. */
+export function compareText(previous: number | undefined, now: number): string | undefined {
+  if (previous === undefined) return undefined
+  if (now < previous) return `الحصة اللي فاتت ${places(previous)}، النهارده ${places(now)}: تحسّن واضح 👏`
+  if (now === previous) return `نفس عدد الحصة اللي فاتت (${places(now)})، نكمّل تركيز 💪`
+  return `الحصة اللي فاتت ${places(previous)}، النهارده ${places(now)}: محتاجين تركيز أكتر 💪`
+}
+
 /** The places to work on: the total first, then each surah with its places, then whole surahs to review. */
 export function focusLines(mistakes: Mistake[], reviewSurahs: number[], wordOf?: (s: number, a: number, w: number) => string | undefined): string[] {
   if (!mistakes.length && !reviewSurahs.length) return []
@@ -41,8 +49,10 @@ export function parentMessage(input: {
   note?: LessonNote
   /** The text of a marked word (from the mushaf), when the Quran text is loaded. */
   wordOf?: (s: number, a: number, w: number) => string | undefined
+  /** Mistakes in the student's previous lesson, to show the change. */
+  previous?: number
 }): string {
-  const { name, dateText, status, note, wordOf } = input
+  const { name, dateText, status, note, wordOf, previous } = input
   const head = ['السلام عليكم ورحمة الله وبركاته', `تقرير حصة ${name}، ${dateText}`, '']
 
   if (status === 'a') {
@@ -61,6 +71,8 @@ export function parentMessage(input: {
   if (note?.homework) after.push(`🏠 الواجب للحصة الجاية: ${note.homework}`)
   if (note?.note) after.push(`💬 ملاحظة: ${note.note}`)
   const focus = focusLines(note?.mistakes ?? [], note?.reviewSurahs ?? [], wordOf)
+  const change = note?.mistakes?.length ? compareText(previous, note.mistakes.length) : undefined
+  if (change) focus.push('', `📊 ${change}`)
   if (focus.length) lines.push('', ...focus, ...(after.length ? [''] : []))
   lines.push(...after)
 

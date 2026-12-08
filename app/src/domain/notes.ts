@@ -146,3 +146,11 @@ export function mistakeLog(sessions: Session[], studentId: string, opts: { surah
   }
   return out.sort((a, b) => b.date.localeCompare(a.date))
 }
+
+/** Mistakes in the student's last lesson before `date` that they attended, or undefined when there is none. */
+export function previousMistakeCount(sessions: Session[], studentId: string, date: string): number | undefined {
+  const last = sessions
+    .filter((x) => x.date < date && x.attendance[studentId]?.status === 'p')
+    .sort((a, b) => b.date.localeCompare(a.date))[0]
+  return last ? (last.notes?.[studentId]?.mistakes?.length ?? 0) : undefined
+}

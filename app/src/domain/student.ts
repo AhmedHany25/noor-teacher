@@ -32,6 +32,9 @@ export type Student = {
   reportsSent?: Record<string, number>
   /** Old word mistakes the teacher marked as fixed: "s:a:w" → day cleared. A new mistake there after that day shows again. */
   clearedWords?: Record<string, string>
+  /** The design of the mistakes picture sent to the student, and its colours (default by age). */
+  cardStyle?: 'notebook' | 'stars' | 'mushaf'
+  cardTone?: 'playful' | 'calm'
 }
 
 /** The editable part of a student (what the form produces). */

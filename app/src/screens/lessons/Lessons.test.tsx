@@ -96,6 +96,7 @@ describe('Lesson page', () => {
     }
     renderApp(`/lessons/g1/${FRI}`, { students: [yusuf], groups: [group()], sessions: [marked] }, { now: NOW })
     expect(screen.getByRole('button', { name: /صورة الأخطاء للطالب/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /صورة للأهل/ })).toBeInTheDocument()
     expect((screen.getByLabelText('نص الرسالة') as HTMLTextAreaElement).value).toContain('🔁 سورة الناس كاملة تحتاج مراجعة')
     expect((screen.getByLabelText('نص الرسالة') as HTMLTextAreaElement).value).toContain('١. آية ٩ ← ملاحظة: بالضم')
     expect(screen.getByRole('list', { name: 'أخطاء الحصة' })).toHaveTextContent('ملاحظة: بالضم')

@@ -1,91 +1,27 @@
 /**
- * The lesson's mistakes drawn as a page from a child's notebook, to send to the student as a picture:
- * lined paper, a sticker with the number of places, each surah with its words highlighted and circled,
- * the right reading in green, and a stamp for a whole surah to review.
+ * The notebook design: a page from a child's notebook with lined paper, a sticker with the number of
+ * places, each surah on a strip of tape, the words highlighted and circled, and notes in green.
  */
-import '@fontsource/amiri-quran/arabic-400.css'
-import { sortMistakes, type Mistake, type MistakeType } from '../domain/notes'
-import { surahName } from '../domain/quran'
-import { toArabicDigits } from './format'
+import { sortMistakes } from '../../domain/notes'
+import { surahName } from '../../domain/quran'
+import { toArabicDigits } from '../format'
+import { PALETTES, W, UI, QURAN, places, plain, ring, star, wrap, type CardInput } from './common'
 
-export type CardInput = {
-  name: string
-  dateText: string
-  mistakes: Mistake[]
-  reviewSurahs: number[]
-  wordOf?: (s: number, a: number, w: number) => string | undefined
-}
-
-const W = 1080
 const PAD = 70
 const RIGHT = W - 130 // text starts left of the red margin line (Arabic notebook: margin on the right)
 const LINE = 66
-const INK = '#23305a'
-const TYPE_COLOR: Record<MistakeType, string> = { hifz: '#e0524d', tajweed: '#f0a030', pronunciation: '#8a68d6' }
-const TAPES = ['rgba(255, 196, 92, 0.55)', 'rgba(120, 200, 180, 0.55)', 'rgba(240, 140, 170, 0.5)', 'rgba(130, 170, 240, 0.5)']
-const UI = "'Cairo', 'Segoe UI', sans-serif"
-const QURAN = "'Amiri Quran', 'Amiri', serif"
-
-const placesText = (n: number) => (n === 1 ? 'موضع واحد' : n === 2 ? 'موضعين' : `${toArabicDigits(n)} ${n <= 10 ? 'مواضع' : 'موضعًا'}`)
-
-function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
-  const out: string[] = []
-  let line = ''
-  for (const word of text.split(/\s+/)) {
-    const next = line ? `${line} ${word}` : word
-    if (line && ctx.measureText(next).width > width) {
-      out.push(line)
-      line = word
-    } else line = next
-  }
-  if (line) out.push(line)
-  return out
-}
-
-/** A loose hand-drawn ring around a word. */
-function ring(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, color: string) {
-  ctx.save()
-  ctx.strokeStyle = color
-  ctx.lineWidth = 4
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  for (let i = 0; i <= 64; i++) {
-    const t = (i / 60) * Math.PI * 2 - 0.4
-    const wobble = 1 + Math.sin(t * 3) * 0.03
-    const x = cx + Math.cos(t) * rx * wobble
-    const y = cy + Math.sin(t) * ry * wobble
-    if (i === 0) ctx.moveTo(x, y)
-    else ctx.lineTo(x, y)
-  }
-  ctx.stroke()
-  ctx.restore()
-}
-
-function star(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string) {
-  ctx.save()
-  ctx.fillStyle = color
-  ctx.beginPath()
-  for (let i = 0; i < 10; i++) {
-    const rr = i % 2 ? r * 0.45 : r
-    const t = (i / 10) * Math.PI * 2 - Math.PI / 2
-    ctx.lineTo(cx + Math.cos(t) * rr, cy + Math.sin(t) * rr)
-  }
-  ctx.closePath()
-  ctx.fill()
-  ctx.restore()
-}
 
 /** Lays out (and, when `paint`, draws) the page; returns its height. */
-function layout(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean, height: number): number {
-  const { name, dateText, reviewSurahs, wordOf } = input
+export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean, height: number): number {
+  const { name, dateText, reviewSurahs, wordOf, tone, compare } = input
+  const P = PALETTES[tone]
+  const INK = P.ink
+  const t = (x: string) => plain(x, tone)
   const mistakes = sortMistakes(input.mistakes)
-  ctx.direction = 'rtl'
-  ctx.textAlign = 'right'
-  ctx.textBaseline = 'alphabetic'
 
   if (paint) {
     // Paper, lines, margin and binder holes.
-    ctx.fillStyle = '#fffaf0'
+    ctx.fillStyle = P.paper
     ctx.fillRect(0, 0, W, height)
     ctx.strokeStyle = 'rgba(90, 140, 220, 0.28)'
     ctx.lineWidth = 2
@@ -116,7 +52,7 @@ function layout(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean,
     ctx.font = `800 60px ${UI}`
     ctx.fillText(`مفكرة ${name}`, RIGHT, y)
     ctx.font = `600 32px ${UI}`
-    ctx.fillStyle = '#6b6f86'
+    ctx.fillStyle = P.muted
     ctx.fillText(dateText, RIGHT, y + 56)
   }
 
@@ -125,7 +61,7 @@ function layout(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean,
     ctx.save()
     ctx.translate(PAD + 105, 125)
     ctx.rotate(-0.12)
-    ctx.fillStyle = '#ffd34d'
+    ctx.fillStyle = P.sticker
     ctx.beginPath()
     ctx.arc(0, 0, 100, 0, Math.PI * 2)
     ctx.fill()
@@ -147,9 +83,19 @@ function layout(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean,
     if (paint) {
       ctx.fillStyle = INK
       ctx.font = `700 36px ${UI}`
-      ctx.fillText(`ركّز على ${placesText(mistakes.length)} ✏️`, RIGHT, y - 16)
+      ctx.fillText(t(`ركّز على ${places(mistakes.length)} ✏️`), RIGHT, y - 16)
     }
     y += LINE
+    if (compare) {
+      ctx.font = `700 30px ${UI}`
+      for (const line of wrap(ctx, t(compare), RIGHT - PAD)) {
+        if (paint) {
+          ctx.fillStyle = P.good
+          ctx.fillText(line, RIGHT, y - 20)
+        }
+        y += LINE * 0.8
+      }
+    }
   }
 
   let surah = 0
@@ -166,7 +112,7 @@ function layout(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean,
         ctx.save()
         ctx.translate(RIGHT - w / 2 - 6, y - 30)
         ctx.rotate(tape % 2 ? 0.02 : -0.02)
-        ctx.fillStyle = TAPES[tape % TAPES.length]
+        ctx.fillStyle = P.tapes[tape % P.tapes.length]
         ctx.fillRect(-w / 2 - 20, -30, w + 40, 58)
         ctx.restore()
         ctx.fillStyle = INK
@@ -177,7 +123,7 @@ function layout(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean,
     }
 
     n++
-    const color = TYPE_COLOR[m.type]
+    const color = P.mark
     const word = m.w !== undefined ? wordOf?.(m.s, m.a, m.w) : undefined
     const rowY = y + 30
     if (paint) {
@@ -191,7 +137,7 @@ function layout(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean,
       ctx.font = `800 28px ${UI}`
       ctx.fillText(toArabicDigits(n), RIGHT - 26, rowY - 6)
       ctx.textAlign = 'right'
-      ctx.fillStyle = '#6b6f86'
+      ctx.fillStyle = P.muted
       ctx.font = `700 30px ${UI}`
       const ayah = `آية ${toArabicDigits(m.a)}`
       ctx.fillText(ayah, RIGHT - 70, rowY)
@@ -199,7 +145,7 @@ function layout(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean,
         const x = RIGHT - 70 - ctx.measureText(ayah).width - 40
         ctx.font = `64px ${QURAN}`
         const ww = ctx.measureText(word).width
-        ctx.fillStyle = 'rgba(255, 230, 80, 0.6)'
+        ctx.fillStyle = P.highlight
         ctx.fillRect(x - ww - 12, rowY - 44, ww + 24, 44)
         ctx.fillStyle = INK
         ctx.fillText(word, x, rowY + 4)
@@ -210,9 +156,9 @@ function layout(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean,
     const fix = m.note?.trim()
     if (fix) {
       ctx.font = `700 30px ${UI}`
-      for (const line of wrap(ctx, `📝 ملاحظة: ${fix}`, RIGHT - PAD - 70)) {
+      for (const line of wrap(ctx, t(`📝 ملاحظة: ${fix}`), RIGHT - PAD - 70)) {
         if (paint) {
-          ctx.fillStyle = '#1f9a6a'
+          ctx.fillStyle = P.good
           ctx.fillText(line, RIGHT - 70, y - 14)
         }
         y += LINE * 0.8
@@ -225,18 +171,18 @@ function layout(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean,
     y += 30
     if (paint) {
       ctx.font = `800 38px ${UI}`
-      const label = `🔁 سورة ${surahName(s)} كلها تحتاج مراجعة`
+      const label = t(`🔁 سورة ${surahName(s)} كلها تحتاج مراجعة`)
       const w = ctx.measureText(label).width
       ctx.save()
       ctx.translate(W / 2, y + 10)
       ctx.rotate(-0.04)
-      ctx.strokeStyle = '#d0473f'
+      ctx.strokeStyle = P.mark
       ctx.lineWidth = 5
       ctx.setLineDash([])
       ctx.beginPath()
       ctx.roundRect(-w / 2 - 34, -50, w + 68, 92, 18)
       ctx.stroke()
-      ctx.fillStyle = '#d0473f'
+      ctx.fillStyle = P.mark
       ctx.textAlign = 'center'
       ctx.fillText(label, 0, 12)
       ctx.restore()
@@ -251,28 +197,14 @@ function layout(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean,
     ctx.fillStyle = INK
     ctx.textAlign = 'center'
     ctx.font = `800 40px ${UI}`
-    ctx.fillText(`بارك الله فيك يا ${name} 🌟`, W / 2, y)
+    ctx.fillText(t(`بارك الله فيك يا ${name} 🌟`), W / 2, y)
     ctx.font = `600 30px ${UI}`
-    ctx.fillStyle = '#6b6f86'
+    ctx.fillStyle = P.muted
     ctx.fillText('راجع المواضع دي، وفي الحصة الجاية هتبقى أحسن بإذن الله', W / 2, y + 52)
     ctx.textAlign = 'right'
-    star(ctx, PAD + 30, y - 10, 30, '#ffd34d')
-    star(ctx, W - 140, y - 20, 22, '#ff9fb8')
-    star(ctx, PAD + 20, y + 75, 18, '#8fd3c1')
+    if (P.stickers) star(ctx, PAD + 30, y - 10, 30, '#ffd34d')
+    if (P.stickers) star(ctx, W - 140, y - 20, 22, '#ff9fb8')
+    if (P.stickers) star(ctx, PAD + 20, y + 75, 18, '#8fd3c1')
   }
   return y + 120
-}
-
-/** Draws the card and returns it as a PNG, or null where the browser cannot draw. */
-export async function mistakeCard(input: CardInput): Promise<Blob | null> {
-  await Promise.all([`800 40px ${UI}`, `600 30px ${UI}`, `64px ${QURAN}`].map((f) => document.fonts?.load(f).catch(() => undefined)))
-  const canvas = document.createElement('canvas')
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
-  canvas.width = W
-  canvas.height = 10
-  const height = Math.max(900, layout(ctx, input, false, 0))
-  canvas.height = height
-  layout(ctx, input, true, height)
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'))
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Session } from './attendance'
-import { parentMessage } from './message'
-import { mistakeLog, repeatedMistakes } from './notes'
+import { compareText, parentMessage } from './message'
+import { mistakeLog, previousMistakeCount, repeatedMistakes } from './notes'
 
 describe('parentMessage', () => {
   it('names the marked word when it is known', () => {
@@ -143,11 +143,46 @@ describe('mistakeLog', () => {
   })
 
   it('lists earlier lessons newest first, optionally for one surah, without the current lesson', () => {
-    const sessions = [ses('2026-11-01', [{ s: 78, a: 5 }, { s: 1, a: 2 }]), ses('2026-11-08', [{ s: 1, a: 3 }], [78]), ses('2026-11-15', [{ s: 78, a: 1 }])]
+    const sessions = [
+      ses('2026-11-01', [
+        { s: 78, a: 5 },
+        { s: 1, a: 2 },
+      ]),
+      ses('2026-11-08', [{ s: 1, a: 3 }], [78]),
+      ses('2026-11-15', [{ s: 78, a: 1 }]),
+    ]
     expect(mistakeLog(sessions, 's1', { surah: 78, skipSessionId: '2026-11-15' })).toEqual([
       { sessionId: '2026-11-08', date: '2026-11-08', mistakes: [], reviewSurahs: [78] },
       { sessionId: '2026-11-01', date: '2026-11-01', mistakes: [{ s: 78, a: 5, type: 'hifz' }], reviewSurahs: [] },
     ])
     expect(mistakeLog(sessions, 's1').map((e) => e.date)).toEqual(['2026-11-15', '2026-11-08', '2026-11-01'])
+  })
+})
+
+describe('comparing with the last lesson', () => {
+  it('praises fewer mistakes and asks for focus on more', () => {
+    expect(compareText(6, 3)).toBe('الحصة اللي فاتت ٦ مواضع، النهارده ٣ مواضع: تحسّن واضح 👏')
+    expect(compareText(2, 2)).toBe('نفس عدد الحصة اللي فاتت (موضعين)، نكمّل تركيز 💪')
+    expect(compareText(1, 4)).toContain('محتاجين تركيز أكتر')
+    expect(compareText(undefined, 4)).toBeUndefined()
+    const text = parentMessage({ name: 'يوسف', dateText: 'اليوم', status: 'p', note: { mistakes: [{ s: 1, a: 2, type: 'hifz' }] }, previous: 3 })
+    expect(text).toContain('📊 الحصة اللي فاتت ٣ مواضع، النهارده موضع واحد: تحسّن واضح 👏')
+  })
+
+  it('counts the mistakes of the last attended lesson', () => {
+    const ses = (date: string, status: 'p' | 'a', n: number): Session => ({
+      id: date,
+      groupId: 'g',
+      date,
+      time: '09:00',
+      kind: 'regular',
+      attendance: { s1: { status, billable: true } },
+      notes: n ? { s1: { mistakes: Array.from({ length: n }, (_, i) => ({ s: 1, a: i + 1, type: 'hifz' as const })) } } : undefined,
+      updatedAt: 1,
+    })
+    const list = [ses('2026-11-01', 'p', 5), ses('2026-11-08', 'p', 0), ses('2026-11-15', 'a', 0)]
+    expect(previousMistakeCount(list, 's1', '2026-11-20')).toBe(0)
+    expect(previousMistakeCount(list, 's1', '2026-11-05')).toBe(5)
+    expect(previousMistakeCount(list, 's1', '2026-11-01')).toBeUndefined()
   })
 })
