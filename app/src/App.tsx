@@ -25,6 +25,7 @@ import { NotificationsScreen } from './screens/NotificationsScreen'
 import { PlannedScreen } from './screens/PlannedScreen'
 import { PlayScreen } from './screens/play/PlayScreen'
 import { SettingsScreen } from './screens/settings/SettingsScreen'
+import { CardDesignScreen } from './screens/settings/CardDesignScreen'
 import { SignInScreen } from './screens/SignInScreen'
 import { AcademyStatements } from './screens/reports/AcademyStatements'
 import { AttendanceReport } from './screens/reports/AttendanceReport'
@@ -97,6 +98,8 @@ function SignedInApp({ uid, makeRepos }: { uid: string; makeRepos: (uid: string)
           <Route path="academies/:id" element={<AcademyFormScreen />} />
           <Route path="payments/new" element={<PaymentFormScreen />} />
           <Route path="settings" element={<SettingsScreen />} />
+          <Route path="designs/new" element={<CardDesignScreen />} />
+          <Route path="designs/:id" element={<CardDesignScreen />} />
           <Route path="more" element={<MoreScreen />} />
           <Route path="mushaf" element={<MushafScreen />} />
           <Route path="schedule" element={<ScheduleScreen />} />

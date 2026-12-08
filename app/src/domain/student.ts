@@ -33,7 +33,8 @@ export type Student = {
   /** Old word mistakes the teacher marked as fixed: "s:a:w" → day cleared. A new mistake there after that day shows again. */
   clearedWords?: Record<string, string>
   /** The design of the mistakes picture sent to the student, and its colours (default by age). */
-  cardStyle?: 'notebook' | 'stars' | 'mushaf'
+  /** A built-in design (notebook, stars, mushaf) or the id of one of the teacher's own designs. */
+  cardStyle?: string
   cardTone?: 'playful' | 'calm'
 }
 

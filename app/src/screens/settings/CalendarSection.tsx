@@ -78,12 +78,18 @@ export function CalendarSection() {
                 : «حصص نور القرآن» و«التزامات نور القرآن».
               </li>
               <li>
-                في إعدادات كل تقويم، من «المشاركة مع أشخاص معيّنين»، ضيف العنوان ده واختار <b>«إجراء تغييرات على الأحداث»</b>:
-                {address}
+                في إعدادات كل تقويم، من «المشاركة مع أشخاص معيّنين»، ضيف العنوان ده واختار <b>«إجراء تغييرات على الأحداث»</b>:{address}
               </li>
               <li>
                 من نفس الصفحة انسخ «معرّف التقويم» (بيخلص بـ <code dir="ltr">@group.calendar.google.com</code>) وحطه هنا:
-                <IdField key={`l-${cal.lessons ?? ''}`} id="cal-lessons" label="معرّف تقويم الحصص" value={cal.lessons ?? ''} others={[cal.commitments, cal.alerts]} onSave={(v) => repos.profile.patch({ calendar: { ...cal, lessons: v } })} />
+                <IdField
+                  key={`l-${cal.lessons ?? ''}`}
+                  id="cal-lessons"
+                  label="معرّف تقويم الحصص"
+                  value={cal.lessons ?? ''}
+                  others={[cal.commitments, cal.alerts]}
+                  onSave={(v) => repos.profile.patch({ calendar: { ...cal, lessons: v } })}
+                />
                 <IdField
                   key={`c-${cal.commitments ?? ''}`}
                   id="cal-commitments"
@@ -105,20 +111,27 @@ export function CalendarSection() {
                 <a href={NEW_CALENDAR_URL} target="_blank" rel="noreferrer">
                   تقويم جديد
                 </a>{' '}
-                باسم «تنبيهات نور القرآن»، وشاركه مع نفس العنوان واختار <b>«إجراء تغييرات على الأحداث»</b>:
-                {address}
+                باسم «تنبيهات نور القرآن»، وشاركه مع نفس العنوان واختار <b>«إجراء تغييرات على الأحداث»</b>:{address}
               </li>
               <li>
                 من «إشعارات الأحداث» ضيف إشعار <b>«٠ دقيقة»</b> عشان ينبّهك في ميعاده بالظبط، وامسح أي إشعار تاني.
               </li>
               <li>
                 انسخ معرّف التقويم وحطه هنا:
-                <IdField key={`a-${cal.alerts ?? ''}`} id="cal-alerts" label="معرّف تقويم التنبيهات" value={cal.alerts ?? ''} others={[cal.lessons, cal.commitments]} onSave={(v) => repos.profile.patch({ calendar: { ...cal, alerts: v } })} />
+                <IdField
+                  key={`a-${cal.alerts ?? ''}`}
+                  id="cal-alerts"
+                  label="معرّف تقويم التنبيهات"
+                  value={cal.alerts ?? ''}
+                  others={[cal.lessons, cal.commitments]}
+                  onSave={(v) => repos.profile.patch({ calendar: { ...cal, alerts: v } })}
+                />
               </li>
               <li>على الموبايل، اتأكد إن التقويم ده متعلّم عليه في القايمة.</li>
             </ol>
             <p className="field-hint">
-              المواعيد من إعدادات الإشعارات فوق.{!notifySettings.morningOn && ' ملخص الصبح مقفول دلوقتي، فعّله عشان يتكتب.'} لو بعت تذكير لولي أمر والنت مقفول، التقويم ممكن يفكّرك بيه تاني.
+              المواعيد من إعدادات الإشعارات فوق.{!notifySettings.morningOn && ' ملخص الصبح مقفول دلوقتي، فعّله عشان يتكتب.'} لو بعت تذكير لولي أمر والنت مقفول، التقويم ممكن يفكّرك
+              بيه تاني.
             </p>
           </details>
         </>

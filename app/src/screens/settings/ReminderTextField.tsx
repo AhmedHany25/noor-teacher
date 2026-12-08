@@ -29,12 +29,7 @@ export function ReminderTextField() {
       <div className="more-body">
         <label className="field">
           <span>النص</span>
-          <textarea
-            rows={5}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
-          />
+          <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} onSelect={(e) => setCursor(e.currentTarget.selectionStart)} />
         </label>
         <div className="reminder-fields" role="group" aria-label="ضيف للنص">
           {REMINDER_FIELDS.map((f) => (

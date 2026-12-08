@@ -1,7 +1,9 @@
 import { PageHeader } from '../../components/PageHeader'
 import { useState, type ChangeEvent } from 'react'
 import { useAuth } from '../../auth/auth'
-import { useAllStudents, useAcademies, useData, useGroups, usePayments, useSessions, useStudents } from '../../data/data'
+import { useAllStudents, useAcademies, useCardDesigns, useData, useGroups, usePayments, useSessions, useStudents } from '../../data/data'
+import { Link } from 'react-router'
+import { BASE_TEXT } from '../../domain/cardDesign'
 import { DEFAULT_BASE_CURRENCY } from '../../domain/dues'
 import { exportBackup, parseBackup, type BackupData, type ImportSummary } from '../../domain/importData'
 import { useClock } from '../../lib/clock'
@@ -61,10 +63,38 @@ export function SettingsScreen() {
       <NotificationsSection push={pushApi} />
       <CalendarSection />
       <AppearanceSection />
+      <CardDesignsSection />
       <ImportSection />
       <BackupSection />
       <p className="app-version">النسخة: {versionText()}</p>
     </>
+  )
+}
+
+/** The teacher's own designs for the mistakes picture sent to students. */
+function CardDesignsSection() {
+  const { items } = useCardDesigns()
+  return (
+    <section className="settings-block" aria-label="تصميمات صورة الأخطاء">
+      <h2 className="section-title">تصميمات صورة الأخطاء</h2>
+      <p className="field-hint">اعمل تصميم بكلامك ولونك، أو حط خلفية من عندك (من Canva مثلًا) والأخطاء تتكتب عليها. هيظهر مع الأشكال الجاهزة لما تعمل صورة لطالب.</p>
+      {items.length > 0 && (
+        <ul className="design-list">
+          {items.map((d) => (
+            <li key={d.id}>
+              <Link to={`/designs/${d.id}`}>
+                {d.photo ? <img src={d.photo} alt="" /> : <span className="design-dot" style={{ background: d.color ?? 'var(--emerald)' }} />}
+                <b>{d.name}</b>
+                <small>{BASE_TEXT[d.base]}</small>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link to="/designs/new" className="btn btn-quiet">
+        + تصميم جديد
+      </Link>
+    </section>
   )
 }
 
@@ -99,8 +129,7 @@ function ImportSection() {
     <section className="settings-block">
       <h2 className="section-title">نقل بياناتك من الموقع القديم</h2>
       <p className="field-hint settings-hint">
-        في الموقع القديم افتح الإعدادات ونزّل النسخة الاحتياطية، وبعدها اختار الملف هنا. الموقع القديم مش هيتأثر، وتقدر تكرر
-        الاستيراد من غير ما البيانات تتكرر.
+        في الموقع القديم افتح الإعدادات ونزّل النسخة الاحتياطية، وبعدها اختار الملف هنا. الموقع القديم مش هيتأثر، وتقدر تكرر الاستيراد من غير ما البيانات تتكرر.
       </p>
       <label className="btn btn-quiet file-btn">
         اختيار ملف
@@ -126,10 +155,7 @@ function ImportSection() {
             {pending.summary.payments > 0 && <li>{n(pending.summary.payments)} مبلغ مستلم</li>}
           </ul>
           {students.length > 0 && (
-            <p className="import-warning">
-              عندك {n(students.length)} طالب في التطبيق بالفعل. اللي أضفتهم هنا بنفسك هيفضلوا، فلو نفس الطلاب موجودين في الملف ممكن
-              يتكرروا.
-            </p>
+            <p className="import-warning">عندك {n(students.length)} طالب في التطبيق بالفعل. اللي أضفتهم هنا بنفسك هيفضلوا، فلو نفس الطلاب موجودين في الملف ممكن يتكرروا.</p>
           )}
           <div className="form-actions">
             <button type="button" className="btn btn-primary" onClick={confirm}>
@@ -173,9 +199,7 @@ function BackupSection() {
   return (
     <section className="settings-block">
       <h2 className="section-title">نسخة احتياطية</h2>
-      <p className="field-hint settings-hint">
-        بياناتك متزامنة على حسابك تلقائيًا. النسخة دي أمان زيادة: ملف فيه كل حاجة، تقدر ترجّعه من «اختيار ملف» فوق في أي وقت.
-      </p>
+      <p className="field-hint settings-hint">بياناتك متزامنة على حسابك تلقائيًا. النسخة دي أمان زيادة: ملف فيه كل حاجة، تقدر ترجّعه من «اختيار ملف» فوق في أي وقت.</p>
       <button type="button" className="btn btn-quiet" onClick={download} disabled={!ready}>
         تنزيل نسخة احتياطية
       </button>
@@ -266,7 +290,9 @@ function AppearanceSection() {
               </button>
             )}
             <label className="sky-pick sky-upload">
-              <span className="sky-swatch" aria-hidden="true">+</span>
+              <span className="sky-swatch" aria-hidden="true">
+                +
+              </span>
               {hasPhoto ? 'غيّر الصورة' : 'صورة من عندك'}
               <input type="file" accept="image/*" className="sr-only" onChange={(e) => void pickPhoto(e.target.files?.[0])} />
             </label>
@@ -347,10 +373,7 @@ function AppearanceSection() {
         </fieldset>
       )}
       <p className="field-hint settings-hint">
-        {design === 'glass'
-          ? 'الصورة بتفضل على الجهاز ده بس ومش بتترفع في أي مكان.'
-          : '«تلقائي» بيمشي مع إعداد الموبايل أو الكمبيوتر.'}{' '}
-        الاختيار محفوظ على الجهاز ده.
+        {design === 'glass' ? 'الصورة بتفضل على الجهاز ده بس ومش بتترفع في أي مكان.' : '«تلقائي» بيمشي مع إعداد الموبايل أو الكمبيوتر.'} الاختيار محفوظ على الجهاز ده.
       </p>
     </section>
   )

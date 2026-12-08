@@ -5,7 +5,7 @@
 import { sortMistakes, type Mistake } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { PALETTES, QURAN, UI, W, centered, places, plain, wrap, type CardInput } from './common'
+import { paletteFor, QURAN, UI, W, centered, places, plain, wrap, type CardInput } from './common'
 
 const L = 110
 const R = W - 110
@@ -14,9 +14,9 @@ const LINE = 96
 
 export function mushafCard(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean, height: number): number {
   const { name, dateText, reviewSurahs, wordOf, ayahOf, tone, compare } = input
-  const P = PALETTES[tone]
+  const P = paletteFor(input)
   const t = (x: string) => plain(x, tone)
-  const green = tone === 'playful' ? '#1d7a5f' : '#2f5f55'
+  const green = input.color || (tone === 'playful' ? '#1d7a5f' : '#2f5f55')
 
   if (paint) {
     ctx.fillStyle = '#fdf6e3'
@@ -45,7 +45,7 @@ export function mushafCard(ctx: CanvasRenderingContext2D, input: CardInput, pain
 
   let y = 150
   if (paint) {
-    centered(ctx, `مراجعة ${name}`, y, `800 54px ${UI}`, green)
+    centered(ctx, input.title || `مراجعة ${name}`, y, `800 54px ${UI}`, green)
     centered(ctx, dateText, y + 48, `600 28px ${UI}`, P.muted)
   }
   y += 100
@@ -145,6 +145,10 @@ export function mushafCard(ctx: CanvasRenderingContext2D, input: CardInput, pain
     y += 60
   }
 
+  if (input.closing) {
+    y += 60
+    if (paint) centered(ctx, input.closing, y, `800 36px ${UI}`, P.ink)
+  }
   y += 80
   // «ورتل القرآن ترتيلا» (المزمل ٤), taken from the mushaf text itself so it is exact.
   const tartil = ayahOf?.(73, 4).slice(-3).join(' ')

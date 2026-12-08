@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useData, useSessions } from '../data/data'
+import { useCardDesigns, useData, useSessions } from '../data/data'
 import type { Session } from '../domain/attendance'
 import { DEFAULT_TIME_ZONE } from '../domain/countries'
 import { compareText, parentMessage } from '../domain/message'
@@ -7,7 +7,8 @@ import { previousMistakeCount } from '../domain/notes'
 import { ayahWords } from '../domain/mushaf'
 import { whatsappNumber, type Student } from '../domain/student'
 import { longDate, toArabicDigits } from '../lib/format'
-import { CARD_STYLES, parentPicture, studentCard, toneFor, TONES, type CardStyle, type Tone } from '../lib/cards'
+import { CARD_STYLES, studentCard, toneFor, TONES, type CardStyle, type Tone } from '../lib/cards'
+import { Link } from 'react-router'
 import { useQuran } from '../lib/quranText'
 
 const sentAt = new Intl.DateTimeFormat('ar-EG', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' })
@@ -23,9 +24,11 @@ export function ParentMessage({ session, student }: { session: Session; student:
   const previous = previousMistakeCount(sessions, student.id, session.date)
   const generated = parentMessage({ name: student.name, dateText: longDate(session.date), status, note, wordOf, previous })
   const hasMarks = status === 'p' && !!(note?.mistakes?.length || note?.reviewSurahs?.length)
-  const [card, setCard] = useState<{ url: string; file: File; forParents: boolean } | null>(null)
+  const [card, setCard] = useState<{ url: string; file: File } | null>(null)
   const [cardError, setCardError] = useState('')
-  const style: CardStyle = student.cardStyle ?? 'notebook'
+  const { items: designs } = useCardDesigns()
+  // A built-in design, or one of the teacher's own; a deleted own design falls back to the notebook.
+  const style: string = CARD_STYLES.some((x) => x.id === student.cardStyle) || designs.some((x) => x.id === student.cardStyle) ? student.cardStyle! : 'notebook'
   const tone = toneFor(student)
   // Follow the saved notes until the teacher edits the text by hand.
   const [custom, setCustom] = useState<string | null>(null)
@@ -34,7 +37,7 @@ export function ParentMessage({ session, student }: { session: Session; student:
   const href = `https://wa.me/${phone ?? ''}?text=${encodeURIComponent(text)}`
   const sent = session.sent?.[student.id]
 
-  async function makeCard(forParents: boolean, look: { style: CardStyle; tone: Tone } = { style, tone }) {
+  async function makeCard(look: { style: string; tone: Tone } = { style, tone }) {
     setCardError('')
     const mistakes = note?.mistakes ?? []
     const input = {
@@ -46,19 +49,19 @@ export function ParentMessage({ session, student }: { session: Session; student:
       wordOf,
       ayahOf: quran ? (s: number, a: number) => ayahWords(quran, s, a).map((w) => w.text + w.marks) : undefined,
       compare: mistakes.length ? compareText(previous, mistakes.length) : undefined,
-      note,
     }
-    const blob = forParents ? await parentPicture(input) : await studentCard(look.style, input)
+    const own = designs.find((x) => x.id === look.style)
+    const blob = await studentCard(own ?? (look.style as CardStyle), input)
     if (!blob) return setCardError('الجهاز ده مش قادر يرسم الصورة.')
     if (card) URL.revokeObjectURL(card.url)
-    const file = new File([blob], `${forParents ? 'تقرير' : 'مراجعة'}-${student.name}.png`, { type: 'image/png' })
-    setCard({ url: URL.createObjectURL(blob), file, forParents })
+    const file = new File([blob], `مراجعة-${student.name}.png`, { type: 'image/png' })
+    setCard({ url: URL.createObjectURL(blob), file })
   }
 
   /** Changes this student's picture design or colours, remembers it, and redraws. */
-  function setLook(look: { style: CardStyle; tone: Tone }) {
+  function setLook(look: { style: string; tone: Tone }) {
     repos.students.patch(student.id, { cardStyle: look.style, cardTone: look.tone })
-    void makeCard(false, look)
+    void makeCard(look)
   }
 
   async function shareCard() {
@@ -99,11 +102,8 @@ export function ParentMessage({ session, student }: { session: Session; student:
         </button>
         {hasMarks && (
           <>
-            <button type="button" className="btn btn-quiet" onClick={() => void makeCard(false)}>
+            <button type="button" className="btn btn-quiet" onClick={() => void makeCard()}>
               📒 صورة الأخطاء للطالب
-            </button>
-            <button type="button" className="btn btn-quiet" onClick={() => void makeCard(true)}>
-              📄 صورة للأهل
             </button>
           </>
         )}
@@ -111,14 +111,17 @@ export function ParentMessage({ session, student }: { session: Session; student:
       {cardError && <p className="field-error">{cardError}</p>}
       {card && (
         <div className="mistake-card">
-          {!card.forParents && (
+          {
             <div className="card-looks">
               <div className="card-look" role="group" aria-label="شكل الصورة">
-                {CARD_STYLES.map((x) => (
+                {[...CARD_STYLES, ...designs.map((x) => ({ id: x.id, label: x.name }))].map((x) => (
                   <button key={x.id} type="button" aria-pressed={style === x.id} onClick={() => setLook({ style: x.id, tone })}>
                     {x.label}
                   </button>
                 ))}
+                <Link to="/designs/new" className="card-look-new">
+                  + تصميم
+                </Link>
               </div>
               <div className="card-look" role="group" aria-label="ألوان الصورة">
                 {TONES.map((x) => (
@@ -128,8 +131,8 @@ export function ParentMessage({ session, student }: { session: Session; student:
                 ))}
               </div>
             </div>
-          )}
-          <img src={card.url} alt={card.forParents ? `تقرير حصة ${student.name}` : `مراجعة أخطاء ${student.name}`} />
+          }
+          <img src={card.url} alt={`مراجعة أخطاء ${student.name}`} />
           <div className="form-actions">
             {typeof navigator.canShare === 'function' && navigator.canShare({ files: [card.file] }) && (
               <button type="button" className="btn btn-primary" onClick={() => void shareCard()}>

@@ -1,9 +1,10 @@
-/** Lesson pictures to send on WhatsApp: three designs for the student, and a tidy report for the parents. */
+/** Lesson pictures of the mistakes to send the student on WhatsApp: built-in designs and the teacher's own. */
+import { fillName, type CardBase, type CardDesign } from '../../domain/cardDesign'
 import { mushafCard } from './mushaf'
 import { notebook } from './notebook'
-import { parentCard } from './parent'
+import { photoCard } from './photo'
 import { stars } from './stars'
-import { render, type CardInput, type Tone } from './common'
+import { render, type CardInput, type Layout, type Tone } from './common'
 
 export type { CardInput, Tone } from './common'
 
@@ -20,16 +21,35 @@ export const TONES: { id: Tone; label: string }[] = [
   { id: 'calm', label: 'ألوان هادية' },
 ]
 
+const LAYOUTS: Record<CardBase, Layout> = { notebook, stars, mushaf: mushafCard, photo: photoCard }
+
 /** Calm colours from 13 years old, playful for younger students or when the age is not known; the teacher can switch. */
 export function toneFor(student: { age?: number; cardTone?: Tone }): Tone {
   if (student.cardTone) return student.cardTone
   return student.age && student.age >= 13 ? 'calm' : 'playful'
 }
 
-export function studentCard(style: CardStyle, input: CardInput): Promise<Blob | null> {
-  return render(style === 'stars' ? stars : style === 'mushaf' ? mushafCard : notebook, input)
+function loadImage(src: string): Promise<HTMLImageElement | undefined> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = () => resolve(undefined)
+    img.src = src
+  })
 }
 
-export function parentPicture(input: CardInput): Promise<Blob | null> {
-  return render(parentCard, { ...input, tone: 'calm' }, 800)
+/** Draws the picture in a built-in design, or in one of the teacher's own designs. */
+export async function studentCard(design: CardStyle | CardDesign, input: CardInput): Promise<Blob | null> {
+  if (typeof design === 'string') return render(LAYOUTS[design], input)
+  const own: CardInput = {
+    ...input,
+    title: design.title?.trim() ? fillName(design.title.trim(), input.name) : undefined,
+    closing: design.closing?.trim() ? fillName(design.closing.trim(), input.name) : undefined,
+    color: design.color,
+    stickers: design.stickers,
+    place: design.place,
+    panel: design.panel,
+    image: design.photo ? await loadImage(design.photo) : undefined,
+  }
+  return render(LAYOUTS[design.base], own)
 }

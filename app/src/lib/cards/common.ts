@@ -1,6 +1,6 @@
 /** What every lesson picture shares: its input, the two colour moods, drawing helpers and rendering to PNG. */
 import '@fontsource/amiri-quran/arabic-400.css'
-import type { LessonNote, Mistake } from '../../domain/notes'
+import type { Mistake } from '../../domain/notes'
 import { toArabicDigits } from '../format'
 
 /** Playful: bright colours and stickers for young students. Calm: quieter colours for older ones. */
@@ -18,8 +18,15 @@ export type CardInput = {
   ayahOf?: (s: number, a: number) => string[]
   /** The change since the last lesson, e.g. «الحصة اللي فاتت ٦ مواضع، النهارده ٣…». */
   compare?: string
-  /** The whole lesson note, for the parents' picture. */
-  note?: LessonNote
+  /** From the teacher's own design: heading and closing line (names already filled in), main colour, stickers. */
+  title?: string
+  closing?: string
+  color?: string
+  stickers?: boolean
+  /** The photo design: the loaded background, where the writing sits, and a panel behind it. */
+  image?: HTMLImageElement
+  place?: 'top' | 'middle' | 'bottom'
+  panel?: boolean
 }
 
 export type Palette = {
@@ -60,6 +67,12 @@ export const PALETTES: Record<Tone, Palette> = {
     tapes: ['rgba(47, 111, 98, 0.16)', 'rgba(184, 149, 74, 0.22)'],
     stickers: false,
   },
+}
+
+/** The colours for this picture: the mood's, with the design's own colour and sticker choice on top. */
+export function paletteFor(input: CardInput): Palette {
+  const P = PALETTES[input.tone]
+  return { ...P, ...(input.color ? { mark: input.color, gold: input.color } : {}), stickers: input.stickers ?? P.stickers }
 }
 
 export const W = 1080

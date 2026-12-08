@@ -33,7 +33,12 @@ describe('Import from the old site', () => {
     expect(repos.students.all()).toHaveLength(0)
 
     await userEvent.click(within(summary).getByRole('button', { name: 'استيراد' }))
-    expect(repos.students.all().map((s) => s.name).sort()).toEqual(['سارة', 'يوسف'])
+    expect(
+      repos.students
+        .all()
+        .map((s) => s.name)
+        .sort(),
+    ).toEqual(['سارة', 'يوسف'])
     expect(repos.sessions.all()).toHaveLength(1)
     expect(await repos.loadLegacy()).toHaveProperty('plans')
     expect(screen.getByRole('status')).toHaveTextContent('تم استيراد البيانات')

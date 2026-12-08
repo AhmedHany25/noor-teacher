@@ -5,13 +5,13 @@
 import { sortMistakes } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { PALETTES, QURAN, UI, W, centered, places, plain, star, wrap, type CardInput } from './common'
+import { paletteFor, QURAN, UI, W, centered, places, plain, star, wrap, type CardInput } from './common'
 
 const PAD = 90
 
 export function stars(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean, height: number): number {
   const { name, dateText, reviewSurahs, wordOf, tone, compare } = input
-  const P = PALETTES[tone]
+  const P = paletteFor(input)
   const t = (x: string) => plain(x, tone)
   const mistakes = sortMistakes(input.mistakes)
 
@@ -72,7 +72,7 @@ export function stars(ctx: CanvasRenderingContext2D, input: CardInput, paint: bo
 
   let y = 380
   if (paint) {
-    centered(ctx, `أحسنت يا ${name}`, y, `800 68px ${UI}`, P.ink)
+    centered(ctx, input.title || `أحسنت يا ${name}`, y, `800 68px ${UI}`, P.ink)
     centered(ctx, dateText, y + 52, `600 30px ${UI}`, P.muted)
   }
   y += 110
@@ -146,7 +146,7 @@ export function stars(ctx: CanvasRenderingContext2D, input: CardInput, paint: bo
 
   y += 60
   if (paint) {
-    centered(ctx, 'بارك الله فيك وزادك حفظًا وإتقانًا', y, `800 38px ${UI}`, P.ink)
+    centered(ctx, input.closing || 'بارك الله فيك وزادك حفظًا وإتقانًا', y, `800 38px ${UI}`, P.ink)
     if (P.stickers) for (let i = 0; i < 5; i++) star(ctx, W / 2 - 160 + i * 80, y + 60, i === 2 ? 30 : 22, P.gold)
     else centered(ctx, '— ✦ —', y + 60, `700 30px ${UI}`, P.gold)
   }

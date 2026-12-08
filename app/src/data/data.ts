@@ -1,4 +1,5 @@
 import type { Commitment } from '../domain/commitment'
+import type { CardDesign } from '../domain/cardDesign'
 import type { GameContent } from '../domain/gameContent'
 import { createContext, useContext, useEffect, useState, useMemo } from 'react'
 import type { Academy } from '../domain/academy'
@@ -62,6 +63,7 @@ export const usePayments = (): Live<Payment> => useLive(useData().repos.payments
 export const useDevices = (): Live<Device> => useLive(useData().repos.devices)
 export const useReminderMarks = (): Live<ReminderMark> => useLive(useData().repos.reminderMarks)
 export const useGameContent = (): Live<GameContent> => useLive(useData().repos.gameContent)
+export const useCardDesigns = (): Live<CardDesign> => useLive(useData().repos.cardDesigns)
 export const useCommitments = (): Live<Commitment> => useLive(useData().repos.commitments)
 
 /** Delivered reminders (last few days, newest first). */

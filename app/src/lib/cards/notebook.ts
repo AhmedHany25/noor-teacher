@@ -5,7 +5,7 @@
 import { sortMistakes } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { PALETTES, W, UI, QURAN, places, plain, ring, star, wrap, type CardInput } from './common'
+import { paletteFor, W, UI, QURAN, places, plain, ring, star, wrap, type CardInput } from './common'
 
 const PAD = 70
 const RIGHT = W - 130 // text starts left of the red margin line (Arabic notebook: margin on the right)
@@ -14,7 +14,7 @@ const LINE = 66
 /** Lays out (and, when `paint`, draws) the page; returns its height. */
 export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean, height: number): number {
   const { name, dateText, reviewSurahs, wordOf, tone, compare } = input
-  const P = PALETTES[tone]
+  const P = paletteFor(input)
   const INK = P.ink
   const t = (x: string) => plain(x, tone)
   const mistakes = sortMistakes(input.mistakes)
@@ -50,7 +50,7 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
   if (paint) {
     ctx.fillStyle = INK
     ctx.font = `800 60px ${UI}`
-    ctx.fillText(`مفكرة ${name}`, RIGHT, y)
+    ctx.fillText(input.title || `مفكرة ${name}`, RIGHT, y)
     ctx.font = `600 32px ${UI}`
     ctx.fillStyle = P.muted
     ctx.fillText(dateText, RIGHT, y + 56)
@@ -197,7 +197,7 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
     ctx.fillStyle = INK
     ctx.textAlign = 'center'
     ctx.font = `800 40px ${UI}`
-    ctx.fillText(t(`بارك الله فيك يا ${name} 🌟`), W / 2, y)
+    ctx.fillText(input.closing || t(`بارك الله فيك يا ${name} 🌟`), W / 2, y)
     ctx.font = `600 30px ${UI}`
     ctx.fillStyle = P.muted
     ctx.fillText('راجع المواضع دي، وفي الحصة الجاية هتبقى أحسن بإذن الله', W / 2, y + 52)

@@ -1,6 +1,7 @@
 import type { Academy, AcademyInput } from '../domain/academy'
 import type { Session, SessionInput } from '../domain/attendance'
 import type { CalendarSettings, CalendarStatus } from '../domain/calendarSync'
+import type { CardDesign, CardDesignInput } from '../domain/cardDesign'
 import type { Commitment, CommitmentInput } from '../domain/commitment'
 import type { Payment, PaymentInput } from '../domain/dues'
 import type { WorkDays } from '../domain/freeTime'
@@ -79,6 +80,7 @@ export type Repos = {
   devices: CollectionRepo<Device, Omit<Device, 'id'>>
   reminderMarks: CollectionRepo<ReminderMark, Omit<ReminderMark, 'id'>>
   gameContent: CollectionRepo<GameContent, GameContentInput>
+  cardDesigns: CollectionRepo<CardDesign, CardDesignInput>
   commitments: CollectionRepo<Commitment, CommitmentInput>
   profile: ProfileRepo
   /** Delivered reminders of the last 30 days, newest first. */

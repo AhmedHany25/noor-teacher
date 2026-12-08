@@ -125,9 +125,7 @@ export function NotificationsSection({ push }: { push: PushApi }) {
           <input type="checkbox" checked={settings.eodOn} onChange={(e) => set({ eodOn: e.target.checked })} />
           <span>تنبيه آخر اليوم بالحصص اللي متسجلتش</span>
         </label>
-        {settings.eodOn && (
-          <input type="time" aria-label="وقت تنبيه آخر اليوم" value={settings.eodTime} onChange={(e) => e.target.value && set({ eodTime: e.target.value })} />
-        )}
+        {settings.eodOn && <input type="time" aria-label="وقت تنبيه آخر اليوم" value={settings.eodTime} onChange={(e) => e.target.value && set({ eodTime: e.target.value })} />}
 
         <label className="check">
           <input type="checkbox" checked={settings.morningOn} onChange={(e) => set({ morningOn: e.target.checked })} />
@@ -139,11 +137,7 @@ export function NotificationsSection({ push }: { push: PushApi }) {
 
         <label className="field">
           <span>تذكير أولياء أمور الطلاب الخصوصي قبل الحصة</span>
-          <select
-            aria-label="تذكير الطلاب الخصوصي"
-            value={settings.privateRemindHours ?? 0}
-            onChange={(e) => set({ privateRemindHours: Number(e.target.value) })}
-          >
+          <select aria-label="تذكير الطلاب الخصوصي" value={settings.privateRemindHours ?? 0} onChange={(e) => set({ privateRemindHours: Number(e.target.value) })}>
             <option value={0}>مش مطلوب</option>
             {[1, 2, 3, 4, 6, 12, 24].map((h) => (
               <option key={h} value={h}>
@@ -155,10 +149,7 @@ export function NotificationsSection({ push }: { push: PushApi }) {
         <p className="field-hint">طلاب الأكاديميات بيتحدد تذكيرهم من إعدادات كل أكاديمية.</p>
         <ReminderTextField />
       </div>
-      <p className="field-hint settings-hint">
-        المواعيد بتوقيت مصر، والتذكير ممكن يتأخر دقايق قليلة.{' '}
-        {settings.eodOn && `تنبيه آخر اليوم الساعة ${time12(settings.eodTime)}.`}
-      </p>
+      <p className="field-hint settings-hint">المواعيد بتوقيت مصر، والتذكير ممكن يتأخر دقايق قليلة. {settings.eodOn && `تنبيه آخر اليوم الساعة ${time12(settings.eodTime)}.`}</p>
     </section>
   )
 }
