@@ -9,6 +9,7 @@ import { basmala, hasBasmalaHeading, type QuranText } from '../../domain/mushaf'
 import { JUZ_STARTS, SURAH_PAGE, juzOf, letterBudget, pageStarts, surahUnits, type Unit } from '../../domain/mushafPages'
 import { MISTAKE_TEXT, mistakeCounts, toggleWordMistake, wordMistakeCounts, type Mistake, type MistakeType } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
+import { MistakeLog } from './MistakeLog'
 import { SURAHS } from '../../domain/surahs'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
@@ -92,16 +93,16 @@ export function MushafScreen() {
   const session: Session | undefined = target?.session
   const marking = !!target
 
-  const lessonMistakes: Mistake[] = useMemo(
-    () => (student ? (session?.notes?.[student.id]?.mistakes ?? []) : []),
-    [student, session],
-  )
-  const wordCounts = useMemo(
-    () => (student ? wordMistakeCounts(sessions, student.id, session?.id) : new Map<string, number>()),
-    [sessions, student, session],
-  )
+  const lessonMistakes: Mistake[] = useMemo(() => (student ? (session?.notes?.[student.id]?.mistakes ?? []) : []), [student, session])
+  const wordCounts = useMemo(() => (student ? wordMistakeCounts(sessions, student.id, session?.id) : new Map<string, number>()), [sessions, student, session])
   const ayahCounts = useMemo(
-    () => (student ? mistakeCounts(sessions.filter((x) => x.id !== session?.id), student.id) : new Map<string, number>()),
+    () =>
+      student
+        ? mistakeCounts(
+            sessions.filter((x) => x.id !== session?.id),
+            student.id,
+          )
+        : new Map<string, number>(),
     [sessions, student, session],
   )
 
@@ -114,15 +115,34 @@ export function MushafScreen() {
     setParams(next, { replace: true })
   }
 
-  function tapWord(a: number, w: number) {
+  const reviewSurahs = (student && session?.notes?.[student.id]?.reviewSurahs) || []
+
+  /** Saves this lesson's mistakes and whole-surah reviews for the student; empty lists are dropped. */
+  function saveMarks(mistakes: Mistake[], review: number[]) {
     if (!student || !target) return
-    const list = toggleWordMistake(lessonMistakes, { s, a, w, type: prefs.brush })
-    const { mistakes: _old, ...rest } = session?.notes?.[student.id] ?? {}
-    const write = noteWrite(target, student.id, list.length ? { ...rest, mistakes: list } : rest, groups, Date.now())
+    const { mistakes: _m, reviewSurahs: _r, ...rest } = session?.notes?.[student.id] ?? {}
+    const note = { ...rest, ...(mistakes.length ? { mistakes } : {}), ...(review.length ? { reviewSurahs: review } : {}) }
+    const write = noteWrite(target, student.id, note, groups, Date.now())
     if (!write) return
     if (write.kind === 'patch') repos.sessions.patch(write.id, write.fields)
     else repos.sessions.put(write.id, write.value)
     if (write.recordedPresent) notify(`اتسجل حضور ${student.name}`)
+  }
+
+  function tapWord(a: number, w: number) {
+    saveMarks(toggleWordMistake(lessonMistakes, { s, a, w, type: prefs.brush }), reviewSurahs)
+  }
+
+  function toggleReview() {
+    saveMarks(lessonMistakes, reviewSurahs.includes(s) ? reviewSurahs.filter((x) => x !== s) : [...reviewSurahs, s])
+  }
+
+  function fixMistake(m: Mistake, text: string) {
+    const same = (x: Mistake) => x.s === m.s && x.a === m.a && x.w === m.w
+    saveMarks(
+      lessonMistakes.map((x) => (same(x) ? (text ? { ...x, note: text } : (({ note: _n, ...y }) => y)(x)) : x)),
+      reviewSurahs,
+    )
   }
 
   const back = session ? `/lessons/${session.groupId}/${session.date}` : undefined
@@ -190,6 +210,9 @@ export function MushafScreen() {
               {MISTAKE_TEXT[k]}
             </button>
           ))}
+          <button type="button" className="brush brush-review" aria-pressed={reviewSurahs.includes(s)} onClick={toggleReview}>
+            🔁 سورة {surahName(s)} كلها تحتاج مراجعة
+          </button>
           <span className="brush-count">
             {target?.today ? 'غلطات حصة النهارده' : `غلطات حصة ${session ? longDate(session.date) : ''}`}: <b>{toArabicDigits(lessonMistakes.length)}</b>
           </span>
@@ -198,6 +221,20 @@ export function MushafScreen() {
         <p className="field-hint mushaf-note">مفيش حصص لـ{student.name} لسه، فالأخطاء مش هتتسجل. أخطاءه القديمة بس هي اللي بتظهر.</p>
       ) : (
         <p className="field-hint mushaf-note">اختار الطالب عشان تسجّل أخطاءه بدوسة على الكلمة.</p>
+      )}
+
+      {student && (
+        <MistakeLog
+          key={`${student.id}-${session?.id ?? ''}`}
+          quran={quran}
+          sessions={sessions}
+          studentId={student.id}
+          session={session}
+          surah={s}
+          lessonMistakes={lessonMistakes}
+          onGo={(ns, na) => setParam({ s: String(ns), a: String(na), to: undefined })}
+          onFix={marking ? fixMistake : undefined}
+        />
       )}
 
       {failed ? (
@@ -273,7 +310,16 @@ function Pages({
   const lines = Math.min(15, Math.max(6, Math.floor((window.innerHeight * 0.62) / (fontPx * 2.3))))
   const starts = useMemo(() => pageStarts(units, letterBudget(width - 32, fontPx, lines)), [units, width, fontPx, lines])
   // The first word on screen; pages are recomputed around it when the font or width changes.
-  const [anchor, setAnchor] = useState(() => (atEnd ? units.length - 1 : from > 0 ? Math.max(0, units.findIndex((u) => u.a === from)) : 0))
+  const [anchor, setAnchor] = useState(() =>
+    atEnd
+      ? units.length - 1
+      : from > 0
+        ? Math.max(
+            0,
+            units.findIndex((u) => u.a === from),
+          )
+        : 0,
+  )
   let page = 0
   while (page + 1 < starts.length && starts[page + 1] <= anchor) page++
   const total = starts.length
@@ -370,8 +416,8 @@ function Pages({
         </button>
       </div>
       <p className="mushaf-info">
-        صفحة {toArabicDigits(page + 1)} من {toArabicDigits(total)} · الآيات {toArabicDigits(firstA)}–{toArabicDigits(lastA)} · السورة في صفحة{' '}
-        {toArabicDigits(SURAH_PAGE[s - 1])} من مصحف المدينة
+        صفحة {toArabicDigits(page + 1)} من {toArabicDigits(total)} · الآيات {toArabicDigits(firstA)}–{toArabicDigits(lastA)} · السورة في صفحة {toArabicDigits(SURAH_PAGE[s - 1])} من
+        مصحف المدينة
       </p>
     </>
   )
@@ -403,9 +449,7 @@ function UnitView({
       </>
     )
   }
-  const cls = ['qw', count >= 2 ? 'w-c3' : count === 1 ? 'w-c1' : '', marked ? `is-marked mk-${marked.type}` : '', inRange ? 'in-range' : '']
-    .filter(Boolean)
-    .join(' ')
+  const cls = ['qw', count >= 2 ? 'w-c3' : count === 1 ? 'w-c1' : '', marked ? `is-marked mk-${marked.type}` : '', inRange ? 'in-range' : ''].filter(Boolean).join(' ')
   return (
     <>
       {marking ? (

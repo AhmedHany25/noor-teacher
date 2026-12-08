@@ -56,6 +56,26 @@ describe('Mushaf', () => {
     expect(repos.sessions.all()[0].notes?.s1?.mistakes).toEqual([{ s: 112, a: 2, w: 1, type: 'tajweed' }])
   })
 
+  it('shows the surah mistakes from earlier lessons, marks a whole surah to review and keeps the right reading', async () => {
+    const old = lesson('2026-11-20', { notes: { s1: { mistakes: [{ s: 112, a: 3, w: 1, type: 'tajweed', note: 'قلقلة' }] } } })
+    const today = lesson('2026-11-27', { notes: { s1: { mistakes: [{ s: 112, a: 1, w: 2, type: 'pronunciation' }] } } })
+    const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [old, today] }, { now: NOW })
+    await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
+    const log = screen.getByRole('region', { name: 'سجل الأخطاء' })
+    expect(within(log).getByRole('tab', { name: 'السورة دي قبل كده (١)' })).toHaveAttribute('aria-selected', 'true')
+    expect(log).toHaveTextContent('آية ٣')
+    expect(log).toHaveTextContent('الصح: قلقلة')
+
+    await userEvent.click(screen.getByRole('button', { name: /سورة الإخلاص كلها تحتاج مراجعة/ }))
+    expect(repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes?.s1?.reviewSurahs).toEqual([112])
+
+    await userEvent.click(within(log).getByRole('tab', { name: 'الحصة دي (١)' }))
+    const fix = within(log).getByRole('combobox', { name: /^الصح في/ })
+    await userEvent.type(fix, 'بالضم')
+    fix.blur()
+    expect(repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes?.s1).toMatchObject({ mistakes: [{ s: 112, a: 1, w: 2, type: 'pronunciation', note: 'بالضم' }], reviewSurahs: [112] })
+  })
+
   it("marks straight away during today's lesson, recording the student present", async () => {
     const { repos } = renderApp('/mushaf?student=s1&s=112', { students: [yusuf], groups: [group] }, { now: NOW })
     const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })

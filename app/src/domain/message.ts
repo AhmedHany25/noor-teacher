@@ -1,10 +1,37 @@
 import type { AttendanceStatus } from './attendance'
-import { HOMEWORK_TEXT, MISTAKE_TEXT, RATING_TEXT, type LessonNote } from './notes'
+import { HOMEWORK_TEXT, RATING_TEXT, sortMistakes, type LessonNote, type Mistake } from './notes'
 import { ayahsInRange, rangeText, surahName } from './quran'
 
 const AR = '٠١٢٣٤٥٦٧٨٩'
 const ar = (n: number) => String(n).replace(/[0-9]/g, (d) => AR[Number(d)])
 const ayat = (n: number) => `${ar(n)} ${n === 1 ? 'آية' : n === 2 ? 'آيتين' : n <= 10 ? 'آيات' : 'آية'}`
+
+const places = (n: number) => (n === 1 ? `موضع واحد` : n === 2 ? `موضعين` : `${ar(n)} ${n <= 10 ? 'مواضع' : 'موضعًا'}`)
+
+/** The places to work on: the total first, then each surah with its places, then whole surahs to review. */
+export function focusLines(mistakes: Mistake[], reviewSurahs: number[], wordOf?: (s: number, a: number, w: number) => string | undefined): string[] {
+  if (!mistakes.length && !reviewSurahs.length) return []
+  const out: string[] = []
+  if (mistakes.length) {
+    out.push(`⚠️ مواضع تحتاج تركيز: ${places(mistakes.length)} إجمالًا`)
+    let n = 0
+    let surah = 0
+    for (const m of sortMistakes(mistakes)) {
+      if (m.s !== surah) {
+        surah = m.s
+        out.push('', `📌 سورة ${surahName(m.s)}:`)
+      }
+      const word = m.w !== undefined ? wordOf?.(m.s, m.a, m.w) : undefined
+      const fix = m.note?.trim()
+      out.push(`${ar(++n)}. آية ${ar(m.a)}${word ? `: «${word}»` : ''}${fix ? ` ← الصحيح: ${fix}` : ''}`)
+    }
+  }
+  if (reviewSurahs.length) {
+    if (out.length) out.push('')
+    for (const s of reviewSurahs) out.push(`🔁 سورة ${surahName(s)} كاملة تحتاج مراجعة`)
+  }
+  return out
+}
 
 /** WhatsApp message to a parent about one lesson. Written in the teacher's name, gender-neutral. */
 export function parentMessage(input: {
@@ -30,17 +57,12 @@ export function parentMessage(input: {
   if (note?.reviewed) lines.push(`🔁 المراجعة: ${rangeText(note.reviewed)}`)
   if (note?.rating) lines.push(`⭐ التقييم: ${RATING_TEXT[note.rating]}`)
   if (note?.homeworkStatus) lines.push(`📝 الواجب السابق: ${HOMEWORK_TEXT[note.homeworkStatus]}`)
-  if (note?.mistakes?.length) {
-    const where = note.mistakes
-      .map((m) => {
-        const word = m.w !== undefined ? wordOf?.(m.s, m.a, m.w) : undefined
-        return `${surahName(m.s)} ${ar(m.a)}${word ? `: «${word}»` : ''} (${MISTAKE_TEXT[m.type]})`
-      })
-      .join('، ')
-    lines.push(`⚠️ مواضع تحتاج تركيز: ${where}`)
-  }
-  if (note?.homework) lines.push(`🏠 الواجب للحصة الجاية: ${note.homework}`)
-  if (note?.note) lines.push(`💬 ملاحظة: ${note.note}`)
+  const after: string[] = []
+  if (note?.homework) after.push(`🏠 الواجب للحصة الجاية: ${note.homework}`)
+  if (note?.note) after.push(`💬 ملاحظة: ${note.note}`)
+  const focus = focusLines(note?.mistakes ?? [], note?.reviewSurahs ?? [], wordOf)
+  if (focus.length) lines.push('', ...focus, ...(after.length ? [''] : []))
+  lines.push(...after)
 
   return [...head, ...lines, '', `بارك الله في ${name} وزاده حرصًا 🌿`].join('\n')
 }

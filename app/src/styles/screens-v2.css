@@ -1649,3 +1649,28 @@
 .owed-list li:last-child { border-bottom: 0; }
 .owed-list b { white-space: nowrap; }
 .record-any { width: 100%; margin-bottom: 0.75rem; }
+
+/* ----- Mushaf: whole surah to review, and the mistake log beside the text ----- */
+.brush-review[aria-pressed="true"] { background: var(--gold-soft, #fbefd5); border-color: var(--gold, #c9922e); color: var(--ink); }
+.mistake-log { display: grid; gap: 0.6rem; margin-bottom: 0.75rem; padding: 0.75rem 0.9rem; }
+.log-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.log-tabs [role="tab"] { flex: 1 1 auto; padding: 0.4rem 0.7rem; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.log-tabs [aria-selected="true"] { background: var(--emerald); border-color: var(--emerald); color: var(--paper, #fff); }
+.log-lessons { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; max-height: 16rem; overflow-y: auto; }
+.log-lessons h3 { margin: 0 0 0.3rem; font-size: 0.85rem; color: var(--ink-muted); }
+.log-review { margin: 0 0 0.3rem; font-weight: 700; }
+.log-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.log-chip { display: inline-grid; justify-items: center; gap: 0.05rem; padding: 0.3rem 0.65rem; border: 1px solid var(--line); border-inline-start: 4px solid var(--mk, #d64541); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 0.8rem; cursor: pointer; }
+.log-chip b { font-family: 'Amiri Quran', 'Amiri', serif; font-size: 1.15rem; font-weight: 400; line-height: 1.6; }
+.log-chip small { color: var(--emerald-strong); font-size: 0.75rem; }
+.mk-hifz { --mk: #d64541; }
+.mk-tajweed { --mk: #e8961e; }
+.mk-pronunciation { --mk: #7b5cc4; }
+.log-fixes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.log-fixes li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding-inline-start: 0.6rem; border-inline-start: 4px solid var(--mk, #d64541); }
+.log-fix-word { display: grid; justify-items: start; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.log-fix-word b { font-family: 'Amiri Quran', 'Amiri', serif; font-size: 1.25rem; font-weight: 400; line-height: 1.6; }
+.log-fix-word span { font-size: 0.75rem; color: var(--ink-muted); }
+.log-fixes input { flex: 1 1 12rem; min-width: 0; padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; }
+.mistake-card { display: grid; gap: 0.6rem; margin-top: 0.75rem; }
+.mistake-card img { width: 100%; max-width: 26rem; justify-self: center; border-radius: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }

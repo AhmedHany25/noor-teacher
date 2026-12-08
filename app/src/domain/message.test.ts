@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Session } from './attendance'
 import { parentMessage } from './message'
-import { repeatedMistakes } from './notes'
+import { mistakeLog, repeatedMistakes } from './notes'
 
 describe('parentMessage', () => {
   it('names the marked word when it is known', () => {
@@ -9,10 +9,46 @@ describe('parentMessage', () => {
       name: 'يوسف',
       dateText: 'اليوم',
       status: 'p',
-      note: { mistakes: [{ s: 78, a: 1, w: 1, type: 'hifz' }, { s: 78, a: 3, type: 'tajweed' }] },
+      note: {
+        mistakes: [
+          { s: 78, a: 1, w: 1, type: 'hifz' },
+          { s: 78, a: 3, type: 'tajweed' },
+        ],
+      },
       wordOf: (s, a, w) => (s === 78 && a === 1 && w === 1 ? 'يَتَسَآءَلُونَ' : undefined),
     })
-    expect(text).toContain('⚠️ مواضع تحتاج تركيز: النبأ ١: «يَتَسَآءَلُونَ» (حفظ)، النبأ ٣ (تجويد)')
+    expect(text).toContain(['⚠️ مواضع تحتاج تركيز: موضعين إجمالًا', '', '📌 سورة النبأ:', '١. آية ١: «يَتَسَآءَلُونَ»', '٢. آية ٣'].join('\n'))
+    expect(text).not.toContain('حفظ)')
+  })
+
+  it('lists the places by surah in mushaf order, with the right reading and whole surahs to review', () => {
+    const text = parentMessage({
+      name: 'يوسف',
+      dateText: 'اليوم',
+      status: 'p',
+      note: {
+        mistakes: [
+          { s: 78, a: 9, type: 'pronunciation', note: 'سُباتًا بضم السين' },
+          { s: 1, a: 4, type: 'tajweed' },
+          { s: 78, a: 2, type: 'hifz' },
+        ],
+        reviewSurahs: [114],
+      },
+    })
+    expect(text).toContain(
+      [
+        '⚠️ مواضع تحتاج تركيز: ٣ مواضع إجمالًا',
+        '',
+        '📌 سورة الفاتحة:',
+        '١. آية ٤',
+        '',
+        '📌 سورة النبأ:',
+        '٢. آية ٢',
+        '٣. آية ٩ ← الصحيح: سُباتًا بضم السين',
+        '',
+        '🔁 سورة الناس كاملة تحتاج مراجعة',
+      ].join('\n'),
+    )
   })
 
   it('summarises a lesson the student attended', () => {
@@ -39,7 +75,12 @@ describe('parentMessage', () => {
       '🔁 المراجعة: الناس ١ – الفلق ٥',
       '⭐ التقييم: جيد جدًا',
       '📝 الواجب السابق: جزء منه',
-      '⚠️ مواضع تحتاج تركيز: النبأ ١٢ (تجويد)',
+      '',
+      '⚠️ مواضع تحتاج تركيز: موضع واحد إجمالًا',
+      '',
+      '📌 سورة النبأ:',
+      '١. آية ١٢',
+      '',
       '🏠 الواجب للحصة الجاية: حفظ النبأ ٢١–٣٠',
       '💬 ملاحظة: تحسن واضح في المخارج',
       '',
@@ -70,10 +111,43 @@ describe('repeatedMistakes', () => {
   })
 
   it('lists ayahs that were mistakes in two or more lessons, most frequent first', () => {
-    const sessions = [ses('1', [{ s: 78, a: 12 }, { s: 78, a: 5 }]), ses('2', [{ s: 78, a: 12 }]), ses('3', [{ s: 78, a: 12 }, { s: 78, a: 5 }]), ses('4', [{ s: 1, a: 2 }])]
+    const sessions = [
+      ses('1', [
+        { s: 78, a: 12 },
+        { s: 78, a: 5 },
+      ]),
+      ses('2', [{ s: 78, a: 12 }]),
+      ses('3', [
+        { s: 78, a: 12 },
+        { s: 78, a: 5 },
+      ]),
+      ses('4', [{ s: 1, a: 2 }]),
+    ]
     expect(repeatedMistakes(sessions, 's1')).toEqual([
       { s: 78, a: 12, count: 3 },
       { s: 78, a: 5, count: 2 },
     ])
+  })
+})
+
+describe('mistakeLog', () => {
+  const ses = (date: string, mistakes: { s: number; a: number }[], reviewSurahs?: number[]): Session => ({
+    id: date,
+    groupId: 'g',
+    date,
+    time: '09:00',
+    kind: 'regular',
+    attendance: { s1: { status: 'p', billable: true } },
+    notes: { s1: { mistakes: mistakes.map((m) => ({ ...m, type: 'hifz' as const })), reviewSurahs } },
+    updatedAt: 1,
+  })
+
+  it('lists earlier lessons newest first, optionally for one surah, without the current lesson', () => {
+    const sessions = [ses('2026-11-01', [{ s: 78, a: 5 }, { s: 1, a: 2 }]), ses('2026-11-08', [{ s: 1, a: 3 }], [78]), ses('2026-11-15', [{ s: 78, a: 1 }])]
+    expect(mistakeLog(sessions, 's1', { surah: 78, skipSessionId: '2026-11-15' })).toEqual([
+      { sessionId: '2026-11-08', date: '2026-11-08', mistakes: [], reviewSurahs: [78] },
+      { sessionId: '2026-11-01', date: '2026-11-01', mistakes: [{ s: 78, a: 5, type: 'hifz' }], reviewSurahs: [] },
+    ])
+    expect(mistakeLog(sessions, 's1').map((e) => e.date)).toEqual(['2026-11-15', '2026-11-08', '2026-11-01'])
   })
 })

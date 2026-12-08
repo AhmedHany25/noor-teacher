@@ -32,6 +32,8 @@ export type LessonNote = {
   /** How the previous homework went, checked in this lesson. */
   homeworkStatus?: HomeworkStatus
   mistakes?: Mistake[]
+  /** Whole surahs that need reviewing again, not just certain words. */
+  reviewSurahs?: number[]
   games?: GameResult[]
 }
 
@@ -43,6 +45,11 @@ export const RATING_TEXT: Record<Rating, string> = {
 }
 
 export const MISTAKE_TEXT: Record<MistakeType, string> = { hifz: 'حفظ', tajweed: 'تجويد', pronunciation: 'نطق' }
+
+/** Mistakes in mushaf order: by surah, then ayah, then word. */
+export function sortMistakes(list: Mistake[]): Mistake[] {
+  return [...list].sort((x, y) => x.s - y.s || x.a - y.a || (x.w ?? -1) - (y.w ?? -1))
+}
 
 export const HOMEWORK_TEXT: Record<HomeworkStatus, string> = { done: 'اتعمل', partial: 'جزء منه', no: 'ما اتعملش' }
 
@@ -114,4 +121,24 @@ export function repeatedMistakes(sessions: Session[], studentId: string): { s: n
       return { s, a, count }
     })
     .sort((x, y) => y.count - x.count || x.s - y.s || x.a - y.a)
+}
+
+/** One earlier lesson's mistakes for a student, for the log shown while reciting. */
+export type MistakeLogEntry = { sessionId: string; date: string; mistakes: Mistake[]; reviewSurahs: number[] }
+
+/**
+ * Lessons with mistakes or whole surahs to review for this student, newest first.
+ * With `surah`, only what is in that surah. `skipSessionId` leaves out the lesson being recorded.
+ */
+export function mistakeLog(sessions: Session[], studentId: string, opts: { surah?: number; skipSessionId?: string } = {}): MistakeLogEntry[] {
+  const out: MistakeLogEntry[] = []
+  for (const x of sessions) {
+    if (x.id === opts.skipSessionId) continue
+    const n = x.notes?.[studentId]
+    if (!n) continue
+    const mistakes = sortMistakes((n.mistakes ?? []).filter((m) => opts.surah === undefined || m.s === opts.surah))
+    const reviewSurahs = (n.reviewSurahs ?? []).filter((s) => opts.surah === undefined || s === opts.surah)
+    if (mistakes.length || reviewSurahs.length) out.push({ sessionId: x.id, date: x.date, mistakes, reviewSurahs })
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date))
 }

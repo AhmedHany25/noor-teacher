@@ -128,6 +128,9 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
     // Games played in the lesson are saved from the games screen; keep them.
     const games = session.notes?.[student.id]?.games
     if (games?.length) next.games = games
+    // Whole surahs to review are marked from the mushaf; keep them too.
+    const reviewSurahs = session.notes?.[student.id]?.reviewSurahs
+    if (reviewSurahs?.length) next.reviewSurahs = reviewSurahs
     setError('')
     repos.sessions.patch(session.id, { notes: { ...session.notes, [student.id]: next } })
     notify('تم حفظ الملاحظات')

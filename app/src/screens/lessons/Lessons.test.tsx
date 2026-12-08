@@ -46,9 +46,7 @@ describe('Quick attendance on the attendance page', () => {
   it('records attendance for a one-student lesson with one tap', async () => {
     const { repos } = renderApp(`/attendance?date=${FRI}`, { students: [yusuf], groups: [group()] }, { now: NOW })
     await userEvent.click(screen.getByRole('button', { name: 'يوسف: حضر' }))
-    expect(repos.sessions.all()).toMatchObject([
-      { id: 'g1_2026-11-27', groupId: 'g1', date: FRI, attendance: { s1: { status: 'p', billable: true } } },
-    ])
+    expect(repos.sessions.all()).toMatchObject([{ id: 'g1_2026-11-27', groupId: 'g1', date: FRI, attendance: { s1: { status: 'p', billable: true } } }])
     expect(screen.getByRole('button', { name: 'يوسف: حضر' })).toHaveAttribute('aria-pressed', 'true')
   })
 
@@ -68,11 +66,7 @@ describe('Quick attendance on the attendance page', () => {
 
 describe('Lesson page', () => {
   it('records each student separately, with pay choice for an absence and the actual duration', async () => {
-    const { repos } = renderApp(
-      `/lessons/g1/${FRI}`,
-      { students: [yusuf, omar], groups: [group({ studentIds: ['s1', 's2'] })] },
-      { now: NOW },
-    )
+    const { repos } = renderApp(`/lessons/g1/${FRI}`, { students: [yusuf, omar], groups: [group({ studentIds: ['s1', 's2'] })] }, { now: NOW })
     const yRow = screen.getByRole('group', { name: 'يوسف' })
     const oRow = screen.getByRole('group', { name: 'عمر' })
     await userEvent.click(within(yRow).getByRole('radio', { name: 'حضر' }))
@@ -89,6 +83,22 @@ describe('Lesson page', () => {
     expect(screen.getByRole('status')).toHaveTextContent('تم حفظ الحضور')
   })
 
+  it('offers a notebook picture of the mistakes only when there are some', () => {
+    const marked: Session = {
+      id: `g1_${FRI}`,
+      groupId: 'g1',
+      date: FRI,
+      time: '09:00',
+      kind: 'regular',
+      updatedAt: 1,
+      attendance: { s1: { status: 'p', billable: true } },
+      notes: { s1: { reviewSurahs: [114] } },
+    }
+    renderApp(`/lessons/g1/${FRI}`, { students: [yusuf], groups: [group()], sessions: [marked] }, { now: NOW })
+    expect(screen.getByRole('button', { name: /صورة الأخطاء للطالب/ })).toBeInTheDocument()
+    expect((screen.getByLabelText('نص الرسالة') as HTMLTextAreaElement).value).toContain('🔁 سورة الناس كاملة تحتاج مراجعة')
+  })
+
   it('an excused lesson only offers a new time and is never billed', async () => {
     const excused: Session = { id: `g1_${FRI}`, groupId: 'g1', date: FRI, time: '09:00', kind: 'regular', updatedAt: 1, attendance: { s1: { status: 'e', billable: true } } }
     const { repos } = renderApp(`/lessons/g1/${FRI}`, { students: [yusuf], groups: [group()], sessions: [excused] }, { now: NOW })
@@ -102,11 +112,7 @@ describe('Lesson page', () => {
   })
 
   it('needs a status for every student before saving', async () => {
-    const { repos } = renderApp(
-      `/lessons/g1/${FRI}`,
-      { students: [yusuf, omar], groups: [group({ studentIds: ['s1', 's2'] })] },
-      { now: NOW },
-    )
+    const { repos } = renderApp(`/lessons/g1/${FRI}`, { students: [yusuf, omar], groups: [group({ studentIds: ['s1', 's2'] })] }, { now: NOW })
     await userEvent.click(within(screen.getByRole('group', { name: 'يوسف' })).getByRole('radio', { name: 'حضر' }))
     await userEvent.click(screen.getByRole('button', { name: 'حفظ الحضور' }))
     expect(screen.getByText('حدد الحضور لكل الطلاب.')).toBeInTheDocument()
@@ -144,11 +150,7 @@ describe('Lesson page', () => {
       attendance: { s1: { status: 'p', billable: true } },
       updatedAt: 1,
     }
-    const { repos } = renderApp(
-      `/lessons/g1/${FRI}`,
-      { students: [yusuf], groups: [group()], sessions: [recorded] },
-      { now: NOW },
-    )
+    const { repos } = renderApp(`/lessons/g1/${FRI}`, { students: [yusuf], groups: [group()], sessions: [recorded] }, { now: NOW })
     await userEvent.click(screen.getByRole('button', { name: 'مسح التسجيل' }))
     expect(repos.sessions.all()).toHaveLength(0)
   })
