@@ -10,7 +10,8 @@ html:root[data-design="glass"] {
   color-scheme: dark;
   --emerald: #36c9ad;
   --emerald-strong: #74e0ca;
-  --emerald-soft: rgba(54, 201, 173, 0.18);
+  --accent-rgb: 54, 201, 173;
+  --emerald-soft: rgba(var(--accent-rgb), 0.18);
   --gold: #f3c46b;
   --gold-bright: #f3c46b;
   --gold-soft: rgba(243, 196, 107, 0.18);
@@ -61,6 +62,10 @@ html[data-design="glass"] .backdrop {
     radial-gradient(1.3px 1.3px at 70% 44%, rgba(255, 255, 255, 0.3), transparent);
 }
 .sky-garden .backdrop-stars { opacity: 0.4; }
+.backdrop.sky-sea { background: linear-gradient(180deg, #06223a 0%, #0a3d5c 40%, #0f5a7a 70%, #3a9ea8 88%, #8fd6cf 100%); }
+.backdrop.sky-rose { background: linear-gradient(180deg, #2a1533 0%, #4a2150 35%, #7a3a6b 62%, #d27a99 84%, #f6c1c8 100%); }
+.backdrop.sky-desert { background: linear-gradient(180deg, #2b1a12 0%, #4d2a1a 35%, #8a4a28 62%, #d58a45 84%, #f3cd8a 100%); }
+.sky-desert .backdrop-stars, .sky-sea .backdrop-stars { opacity: 0.5; }
 .backdrop-skyline { position: absolute; inset: auto 0 0 0; width: 100%; height: min(34vh, 260px); color: rgba(8, 10, 28, 0.72); }
 .backdrop-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 12, 28, 0.15), rgba(10, 12, 28, 0) 40%, rgba(10, 12, 28, 0.2)); }
 .sky-photo .backdrop-shade { background: rgba(10, 12, 28, 0.5); }
@@ -113,7 +118,7 @@ html[data-design="glass"] .bell.active { background: var(--emerald-soft); }
 
 /* ----- Buttons and fields: pills ----- */
 html[data-design="glass"] .btn { border-radius: 999px; }
-html[data-design="glass"] .btn-primary { color: #062e27; box-shadow: 0 8px 20px rgba(54, 201, 173, 0.25); }
+html[data-design="glass"] .btn-primary { color: #062e27; box-shadow: 0 8px 20px rgba(var(--accent-rgb), 0.25); }
 html[data-design="glass"] .btn-quiet { background: rgba(255, 255, 255, 0.07); }
 html[data-design="glass"] .btn-quiet:hover { background: rgba(255, 255, 255, 0.13); }
 html[data-design="glass"] .btn-gold { color: #4a3308; }
@@ -179,6 +184,9 @@ html[data-design="glass"] .shell-main { padding-bottom: calc(var(--tabbar-height
 .sky-pick.sky-dusk .sky-swatch { background-image: linear-gradient(180deg, #1b1f45, #874a6b 60%, #f5c38a); }
 .sky-pick.sky-night .sky-swatch { background-image: radial-gradient(120% 80% at 70% 0%, #2c3672, #0a0d1f); }
 .sky-pick.sky-garden .sky-swatch { background-image: linear-gradient(180deg, #0c2b27, #24705a 75%, #c4a35a); }
+.sky-pick.sky-sea .sky-swatch { background-image: linear-gradient(180deg, #06223a, #0f5a7a 60%, #5fc4c9); }
+.sky-pick.sky-rose .sky-swatch { background-image: linear-gradient(180deg, #2a1533, #7a3a6b 60%, #f2a7b8); }
+.sky-pick.sky-desert .sky-swatch { background-image: linear-gradient(180deg, #2b1a12, #8a4a28 60%, #f0c27a); }
 .sky-upload .sky-swatch { border: 1.5px dashed var(--line); }
 
 /* Settings sections become panels so their text reads on any sky. */
@@ -219,7 +227,7 @@ html[data-design="glass"] .topbar .bell { position: relative; top: auto; inset-i
 }
 .topbar-btn::-webkit-details-marker { display: none; }
 .topbar-btn svg { width: 1.35rem; height: 1.35rem; }
-.topbar-plus { background: var(--emerald); color: #062e27; border-color: transparent; box-shadow: 0 6px 16px rgba(54, 201, 173, 0.3); }
+.topbar-plus { background: var(--emerald); color: #062e27; border-color: transparent; box-shadow: 0 6px 16px rgba(var(--accent-rgb), 0.3); }
 .topbar-add { position: relative; }
 .topbar-add[open] .topbar-plus { transform: rotate(45deg); }
 .topbar-plus { transition: transform 0.15s ease; }
@@ -247,7 +255,7 @@ html[data-design="glass"] .band { margin-top: 0; padding-top: 0.25rem; }
 }
 .day-stat b { font-size: 1.3rem; font-weight: 800; line-height: 1.3; white-space: nowrap; }
 .day-stat small { color: var(--ink-muted); font-size: 0.75rem; font-weight: 600; line-height: 1.35; }
-.day-stat.is-next { background: rgba(54, 201, 173, 0.22); border-color: rgba(54, 201, 173, 0.5); }
+.day-stat.is-next { background: rgba(var(--accent-rgb), 0.22); border-color: rgba(var(--accent-rgb), 0.5); }
 .day-stat.is-warn { border-color: rgba(243, 196, 107, 0.6); }
 .day-stat.is-warn b { color: var(--gold); }
 a.day-stat:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -262,3 +270,14 @@ a.day-stat:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px;
 .quick-icon svg { width: 1.3rem; height: 1.3rem; }
 .quick-item:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 12px; }
 @media (min-width: 900px) { .quick-strip { display: none; } }
+
+/* App colour (لون التطبيق): buttons, links and what is done. */
+html:root[data-design="glass"][data-accent="blue"] { --accent-rgb: 90, 169, 245; --emerald: #5aa9f5; --emerald-strong: #9cccfa; }
+html:root[data-design="glass"][data-accent="violet"] { --accent-rgb: 165, 140, 245; --emerald: #a58cf5; --emerald-strong: #c9b9fa; }
+html:root[data-design="glass"][data-accent="rose"] { --accent-rgb: 242, 139, 176; --emerald: #f28bb0; --emerald-strong: #f8bad0; }
+html:root[data-design="glass"][data-accent="leaf"] { --accent-rgb: 127, 207, 106; --emerald: #7fcf6a; --emerald-strong: #b0e4a2; }
+html:root[data-design="glass"][data-accent="amber"] { --accent-rgb: 245, 162, 90; --emerald: #f5a25a; --emerald-strong: #f9c696; }
+.accent-picks { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.accent-pick { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.75rem 0.4rem 0.6rem; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.accent-pick[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18); }
+.accent-dot { width: 1.1rem; height: 1.1rem; border-radius: 50%; }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Academy } from './academy'
 import type { Session } from './attendance'
-import { balances, batchStart, groupBatchStart, monthDues, payerBatch, payerKey, settle, type Payment } from './dues'
+import { balances, batchStart, groupBatchStart, monthDues, monthForecast, payerBatch, payerKey, settle, type Payment } from './dues'
 import type { Group } from './schedule'
 import type { Student } from './student'
 
@@ -43,6 +43,22 @@ const ses = (groupId: string, date: string, att: Session['attendance'], over: Pa
 const P = { status: 'p' as const, billable: true }
 const A_PAID = { status: 'a' as const, billable: true }
 const E_FREE = { status: 'e' as const, billable: false }
+
+describe('monthForecast', () => {
+  it('counts what is done this month, and adds the lessons still on the schedule to the end of the month', () => {
+    // Fridays in Nov 2026: 6 (present), 13 (not recorded: neither earned nor ahead), 20 and 27 still to come.
+    const input = {
+      students: [stu('s1')],
+      academies: [furqan],
+      groups: [group('g1', ['s1'])],
+      sessions: [ses('g1', '2026-11-06', { s1: P }, { id: 'g1_2026-11-06' })],
+      baseCurrency: 'جنيه',
+    }
+    expect(monthForecast({ ...input, month: '2026-11', today: '2026-11-14' })).toEqual([{ currency: 'ريال', earned: 40, expected: 120 }])
+    // A past month has nothing left to come.
+    expect(monthForecast({ ...input, month: '2026-11', today: '2026-12-02' })).toEqual([{ currency: 'ريال', earned: 40, expected: 40 }])
+  })
+})
 
 describe('monthDues', () => {
   it('pays per billable lesson in the academy currency', () => {

@@ -22,6 +22,10 @@ import {
   setSky,
   setSkyPhoto,
   SKIES,
+  ACCENTS,
+  getAccent,
+  setAccent,
+  type Accent,
   type Design,
   type Sky,
 } from '../../lib/look'
@@ -198,6 +202,7 @@ function AppearanceSection() {
   const [photoError, setPhotoError] = useState('')
   const [glass, setGlassChoice] = useState(getGlass)
   const [bold, setBoldChoice] = useState(getBold)
+  const [accent, setAccentChoice] = useState<Accent>(getAccent)
   const hasPhoto = !!getSkyPhoto()
 
   function choose(t: Theme) {
@@ -267,6 +272,29 @@ function AppearanceSection() {
             </label>
           </div>
           {photoError && <p className="field-error">{photoError}</p>}
+        </fieldset>
+      ) : null}
+
+      {design === 'glass' ? (
+        <fieldset className="field">
+          <legend className="field-label">لون التطبيق</legend>
+          <div className="accent-picks">
+            {ACCENTS.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                className="accent-pick"
+                aria-pressed={accent === a.id}
+                onClick={() => {
+                  setAccentChoice(a.id)
+                  setAccent(a.id)
+                }}
+              >
+                <span className="accent-dot" aria-hidden="true" style={{ background: a.color }} />
+                {a.label}
+              </button>
+            ))}
+          </div>
         </fieldset>
       ) : null}
 

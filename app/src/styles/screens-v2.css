@@ -1632,3 +1632,20 @@
   gap: 0.25rem;
   margin: 0.75rem 0;
 }
+
+/* Dues hero: where the month is heading (done so far against everything on the schedule). */
+.month-forecast { display: grid; gap: 0.75rem; margin-top: 0.9rem; padding-top: 0.85rem; border-top: 1px solid rgba(255, 255, 255, 0.15); }
+.forecast-line p { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.75rem; margin: 0 0 0.4rem; }
+.forecast-line p span { font-size: 0.82rem; font-weight: 600; opacity: 0.8; }
+.forecast-line p b { font-size: 1.25rem; font-weight: 800; color: #f3d17c; }
+.forecast-bar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+.forecast-bar span { display: block; height: 100%; border-radius: inherit; background: #3fbf95; }
+.forecast-line small { display: block; margin-top: 0.35rem; font-size: 0.8rem; opacity: 0.85; }
+
+/* Everything still unpaid, from all months, folded on its own. */
+.owed-all summary b { color: var(--gold); }
+.owed-list { list-style: none; margin: 0; padding: 0; }
+.owed-list li { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); }
+.owed-list li:last-child { border-bottom: 0; }
+.owed-list b { white-space: nowrap; }
+.record-any { width: 100%; margin-bottom: 0.75rem; }

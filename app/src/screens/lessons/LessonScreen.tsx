@@ -17,16 +17,7 @@ import {
   type Session,
   type StudentAttendance,
 } from '../../domain/attendance'
-import {
-  addDays,
-  groupTitle,
-  occurrencesOn,
-  time12,
-  type CancelledBy,
-  type Group,
-  type GroupException,
-  type Occurrence,
-} from '../../domain/schedule'
+import { addDays, groupTitle, occurrencesOn, time12, type CancelledBy, type Group, type GroupException, type Occurrence } from '../../domain/schedule'
 import type { Student } from '../../domain/student'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
@@ -36,6 +27,9 @@ const STATUSES: AttendanceStatus[] = ['p', 'a', 'e']
 const stamp = () => Date.now()
 
 /** Route: /lessons/:groupId/:date */
+/** An excused student never counts towards the dues. */
+const notBilledIfExcused = (a: StudentAttendance): StudentAttendance => (a.status === 'e' ? { ...a, billable: false } : a)
+
 export function LessonScreen() {
   const { groupId = '', date = '' } = useParams()
   const { items: groups, loading } = useGroups()
@@ -72,19 +66,7 @@ function groupInput(g: Group, exceptions: Record<string, GroupException>) {
   return { ...rest, exceptions }
 }
 
-function Lesson({
-  group,
-  lesson,
-  session,
-  students,
-  sessions,
-}: {
-  group: Group
-  lesson: Occurrence
-  session?: Session
-  students: Student[]
-  sessions: Session[]
-}) {
+function Lesson({ group, lesson, session, students, sessions }: { group: Group; lesson: Occurrence; session?: Session; students: Student[]; sessions: Session[] }) {
   const { repos, notify } = useData()
   const { today } = useClock()
   const upcoming = lesson.date > today
@@ -99,6 +81,9 @@ function Lesson({
   const [toTime, setToTime] = useState(lesson.time)
 
   const goBack = useGoBack('/')
+  // Everyone excused themselves: the lesson is only waiting for a new time, never billed.
+  const excused = !!session && people.length > 0 && people.every((p) => session.attendance[p.id]?.status === 'e')
+  const allExcusedNow = people.every((p) => att[p.id]?.status === 'e')
 
   function setStatus(id: string, status: AttendanceStatus) {
     setAtt((a) => ({ ...a, [id]: { status, billable: defaultBillable(status) } }))
@@ -115,7 +100,7 @@ function Lesson({
       time: lesson.time,
       kind: session?.kind ?? lesson.kind,
       // Keep what was recorded for students who have since left the group.
-      attendance: { ...session?.attendance, ...Object.fromEntries(people.map((p) => [p.id, att[p.id]!])) },
+      attendance: { ...session?.attendance, ...Object.fromEntries(people.map((p) => [p.id, notBilledIfExcused(att[p.id]!)])) },
       actualDurationMin: duration !== lesson.durationMin ? duration : undefined,
       makeupFor: session?.makeupFor ?? lesson.makeupFor,
       note: session?.note,
@@ -203,71 +188,65 @@ function Lesson({
               <p className="field-hint">الحصة لسه مجاتش. تقدر تسجّل حضورها في يومها.</p>
             ) : (
               <>
-          {people.map((p) => {
-            const a = att[p.id]
-            return (
-              <fieldset key={p.id} className="field att-student" aria-label={p.name}>
-                <legend>{p.name}</legend>
-                <div className="segmented">
-                  {STATUSES.map((s) => (
-                    <label key={s} className="segment">
-                      <input
-                        type="radio"
-                        name={`att-${p.id}`}
-                        checked={a?.status === s}
-                        onChange={() => setStatus(p.id, s)}
-                      />
-                      <span>{STATUS_TEXT[s]}</span>
-                    </label>
-                  ))}
-                </div>
-                {a && a.status !== 'p' && (
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={a.billable}
-                      onChange={(e) => setAtt((x) => ({ ...x, [p.id]: { ...a, billable: e.target.checked } }))}
-                    />
-                    <span>تُحتسب في المستحقات</span>
-                  </label>
+                {people.map((p) => {
+                  const a = att[p.id]
+                  return (
+                    <fieldset key={p.id} className="field att-student" aria-label={p.name}>
+                      <legend>{p.name}</legend>
+                      <div className="segmented">
+                        {STATUSES.map((s) => (
+                          <label key={s} className="segment">
+                            <input type="radio" name={`att-${p.id}`} checked={a?.status === s} onChange={() => setStatus(p.id, s)} />
+                            <span>{STATUS_TEXT[s]}</span>
+                          </label>
+                        ))}
+                      </div>
+                      {a && a.status === 'a' && (
+                        <label className="check">
+                          <input type="checkbox" checked={a.billable} onChange={(e) => setAtt((x) => ({ ...x, [p.id]: { ...a, billable: e.target.checked } }))} />
+                          <span>تُحتسب في المستحقات</span>
+                        </label>
+                      )}
+                    </fieldset>
+                  )
+                })}
+
+                {!allExcusedNow && (
+                  <Field id="duration" label="المدة الفعلية">
+                    <select id="duration" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
+                      {[...new Set([...DURATIONS, lesson.durationMin, duration])]
+                        .sort((x, y) => x - y)
+                        .map((m) => (
+                          <option key={m} value={m}>
+                            {toArabicDigits(m)} دقيقة
+                          </option>
+                        ))}
+                    </select>
+                  </Field>
                 )}
-              </fieldset>
-            )
-          })}
 
-          <Field id="duration" label="المدة الفعلية">
-            <select id="duration" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-              {[...new Set([...DURATIONS, lesson.durationMin, duration])]
-                .sort((x, y) => x - y)
-                .map((m) => (
-                  <option key={m} value={m}>
-                    {toArabicDigits(m)} دقيقة
-                  </option>
-                ))}
-            </select>
-          </Field>
+                {error && (
+                  <p className="field-error" role="alert">
+                    {error}
+                  </p>
+                )}
 
-          {error && (
-            <p className="field-error" role="alert">
-              {error}
-            </p>
-          )}
-
-          <div className="form-actions">
-            <button type="button" className="btn btn-primary" onClick={save}>
-              حفظ الحضور
-            </button>
-            {session && (
-              <button type="button" className="btn btn-quiet" onClick={clear}>
-                مسح التسجيل
-              </button>
-            )}
-          </div>
+                <div className="form-actions">
+                  <button type="button" className="btn btn-primary" onClick={save}>
+                    حفظ الحضور
+                  </button>
+                  {session && (
+                    <button type="button" className="btn btn-quiet" onClick={clear}>
+                      مسح التسجيل
+                    </button>
+                  )}
+                </div>
               </>
             )}
           </section>
 
           {session &&
+            !excused &&
             people
               .filter((p) => session.attendance[p.id])
               .map((p) => (
@@ -279,15 +258,18 @@ function Lesson({
 
           {!lesson.movedFrom && (
             <section className="reschedule lesson-section card" aria-label="تغيير الموعد">
-              <h2 className="lesson-section-title">تغيير الموعد</h2>
-              <div className="reschedule-actions">
-                <button type="button" className="btn btn-quiet" onClick={() => setPanel(panel === 'cancel' ? 'none' : 'cancel')}>
-                  إلغاء الحصة
-                </button>
-                <button type="button" className="btn btn-quiet" onClick={() => setPanel(panel === 'move' ? 'none' : 'move')}>
-                  نقل لموعد آخر
-                </button>
-              </div>
+              <h2 className="lesson-section-title">{excused ? 'نقل لموعد آخر' : 'تغيير الموعد'}</h2>
+              {excused && <p className="field-hint">الطالب اعتذر، والحصة مش هتتحسب. اختار لها يوم ووقت جديد.</p>}
+              {!excused && (
+                <div className="reschedule-actions">
+                  <button type="button" className="btn btn-quiet" onClick={() => setPanel(panel === 'cancel' ? 'none' : 'cancel')}>
+                    إلغاء الحصة
+                  </button>
+                  <button type="button" className="btn btn-quiet" onClick={() => setPanel(panel === 'move' ? 'none' : 'move')}>
+                    نقل لموعد آخر
+                  </button>
+                </div>
+              )}
 
               {panel === 'cancel' && (
                 <div className="reschedule-panel">
@@ -303,7 +285,7 @@ function Lesson({
                 </div>
               )}
 
-              {panel === 'move' && (
+              {(panel === 'move' || excused) && (
                 <div className="reschedule-panel">
                   <div className="form-row">
                     <Field id="toDate" label="اليوم الجديد">

@@ -5,13 +5,15 @@
 import { useEffect, useState } from 'react'
 
 export type Design = 'glass' | 'classic'
-export type Sky = 'dusk' | 'night' | 'garden' | 'photo'
+export type Sky = 'dusk' | 'night' | 'garden' | 'sea' | 'rose' | 'desert' | 'photo'
+export type Accent = 'teal' | 'blue' | 'violet' | 'rose' | 'leaf' | 'amber'
 
 export const DESIGN_KEY = 'noor-design'
 export const SKY_KEY = 'noor-sky'
 export const SKY_PHOTO_KEY = 'noor-sky-photo'
 export const GLASS_KEY = 'noor-glass'
 export const BOLD_KEY = 'noor-bold'
+export const ACCENT_KEY = 'noor-accent'
 /** How solid the cards are, in percent: low shows more of the sky, high reads easier. */
 export const GLASS_MIN = 35
 export const GLASS_MAX = 95
@@ -23,7 +25,20 @@ export const SKIES: { id: Sky; label: string; top: string }[] = [
   { id: 'dusk', label: 'سما المغرب', top: '#1b1f45' },
   { id: 'night', label: 'ليل', top: '#141a33' },
   { id: 'garden', label: 'أخضر', top: '#0c2b27' },
+  { id: 'sea', label: 'البحر', top: '#06223a' },
+  { id: 'rose', label: 'وردي', top: '#2a1533' },
+  { id: 'desert', label: 'صحرا', top: '#2b1a12' },
   { id: 'photo', label: 'صورة من عندك', top: '#141a33' },
+]
+
+/** The colour of buttons, links and what is done; gold stays for what needs the teacher now. */
+export const ACCENTS: { id: Accent; label: string; color: string }[] = [
+  { id: 'teal', label: 'تركواز', color: '#36c9ad' },
+  { id: 'blue', label: 'أزرق', color: '#5aa9f5' },
+  { id: 'violet', label: 'بنفسجي', color: '#a58cf5' },
+  { id: 'rose', label: 'بمبي', color: '#f28bb0' },
+  { id: 'leaf', label: 'أخضر', color: '#7fcf6a' },
+  { id: 'amber', label: 'برتقالي', color: '#f5a25a' },
 ]
 
 function read(key: string): string | null {
@@ -59,6 +74,16 @@ export function getGlass(): number {
   return Number.isFinite(n) && n >= GLASS_MIN && n <= GLASS_MAX ? n : GLASS_DEFAULT
 }
 
+export function getAccent(): Accent {
+  const a = read(ACCENT_KEY)
+  return ACCENTS.some((k) => k.id === a) ? (a as Accent) : 'teal'
+}
+
+export function setAccent(a: Accent) {
+  write(ACCENT_KEY, a === 'teal' ? null : a)
+  applyLook()
+}
+
 export const getBold = (): boolean => read(BOLD_KEY) === '1'
 
 export function setGlass(n: number) {
@@ -78,6 +103,7 @@ export function applyLook() {
   root.setAttribute('data-sky', getSky())
   root.style.setProperty('--glass-alpha', String(getGlass() / 100))
   root.toggleAttribute('data-bold', getBold())
+  root.setAttribute('data-accent', getAccent())
   if (design === 'glass') {
     const top = SKIES.find((k) => k.id === getSky())?.top ?? '#141a33'
     document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => (m.content = top))

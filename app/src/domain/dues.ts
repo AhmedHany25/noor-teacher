@@ -1,6 +1,6 @@
 import type { Academy } from './academy'
 import type { Session } from './attendance'
-import type { Group } from './schedule'
+import { addDays, occurrencesOn, type Group } from './schedule'
 import type { PayMode, Student } from './student'
 
 /** Money received from a payer: an academy, or a private student's family. */
@@ -130,6 +130,44 @@ export function monthDues(input: DuesInput & { month: string }): PayerDues[] {
   }
 
   return [...payers.values()].sort((a, b) => Number(a.kind === 'private') - Number(b.kind === 'private') || a.name.localeCompare(b.name, 'ar'))
+}
+
+/**
+ * This month so far and where it is heading, per currency: `earned` counts the billable lessons already
+ * done in the month; `expected` adds the lessons still on the schedule from today to the month's end
+ * (not cancelled, not recorded yet). Past months have nothing left to come.
+ */
+export function monthForecast(input: DuesInput & { month: string; today: string }): { currency: string; earned: number; expected: number }[] {
+  const { month, today } = input
+  const out = new Map<string, { earned: number; expected: number }>()
+  // Days of the month still to come, today included.
+  const days: string[] = []
+  if (today.slice(0, 7) <= month) {
+    for (let d = today.slice(0, 7) === month ? today : `${month}-01`; d.startsWith(month); d = addDays(d, 1)) days.push(d)
+  }
+  const recorded = new Set(input.sessions.map((x) => x.id))
+  const upcoming = days.flatMap((d) => occurrencesOn(input.groups, d)).filter((o) => !o.cancelledBy && !recorded.has(`${o.groupId}_${o.date}`))
+
+  for (const s of input.students) {
+    const { mode, rate, currency } = payRule(s, input.academies)
+    const done = billableByMonth(s, input.sessions, input.groups).get(month) ?? { lessons: 0, minutes: 0 }
+    let lessons = done.lessons
+    let minutes = done.minutes
+    if (s.status === 'active' && !s.deletedAt) {
+      for (const o of upcoming) {
+        const g = input.groups.find((x) => x.id === o.groupId)
+        if (!g?.studentIds.includes(s.id)) continue
+        if (o.kind !== 'regular' && !(o.kind === 'trial' && g.trial?.paid)) continue
+        lessons += 1
+        minutes += o.durationMin
+      }
+    }
+    if (!lessons) continue
+    const cur = currency ?? input.baseCurrency
+    const t = out.get(cur) ?? { earned: 0, expected: 0 }
+    out.set(cur, { earned: round2(t.earned + amountFor(mode, rate, done.lessons, done.minutes)), expected: round2(t.expected + amountFor(mode, rate, lessons, minutes)) })
+  }
+  return [...out].map(([currency, v]) => ({ currency, ...v }))
 }
 
 /** All-time earned vs received per payer key. */

@@ -89,6 +89,18 @@ describe('Lesson page', () => {
     expect(screen.getByRole('status')).toHaveTextContent('تم حفظ الحضور')
   })
 
+  it('an excused lesson only offers a new time and is never billed', async () => {
+    const excused: Session = { id: `g1_${FRI}`, groupId: 'g1', date: FRI, time: '09:00', kind: 'regular', updatedAt: 1, attendance: { s1: { status: 'e', billable: true } } }
+    const { repos } = renderApp(`/lessons/g1/${FRI}`, { students: [yusuf], groups: [group()], sessions: [excused] }, { now: NOW })
+    expect(screen.queryByRole('checkbox', { name: 'تُحتسب في المستحقات' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('المدة الفعلية')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'إلغاء الحصة' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /رسالة/ })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('اليوم الجديد')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'حفظ الحضور' }))
+    expect(repos.sessions.all()[0].attendance.s1).toEqual({ status: 'e', billable: false })
+  })
+
   it('needs a status for every student before saving', async () => {
     const { repos } = renderApp(
       `/lessons/g1/${FRI}`,

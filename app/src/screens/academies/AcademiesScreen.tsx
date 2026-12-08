@@ -8,6 +8,7 @@ import { rateText, sortAcademies } from '../../domain/academy'
 import {
   DEFAULT_BASE_CURRENCY,
   monthDues,
+  monthForecast,
   payerKey,
   payerBatch,
   type PayerDues,
@@ -62,6 +63,8 @@ export function AcademiesScreen() {
   for (const d of dues) totals.set(d.currency, (totals.get(d.currency) ?? 0) + d.total)
   const owed = perCurrency(rows.map((r) => ({ amount: r.batch.total, currency: r.p.currency })).filter((x) => x.amount > 0))
   const receivedThisMonth = perCurrency(payments.filter((p) => p.date.startsWith(month)))
+  const forecast = month === thisMonth ? monthForecast({ ...input, month, today }).filter((f) => f.expected > 0) : []
+  const owing = rows.filter((r) => r.batch.total > 0).sort((a, b) => b.batch.total - a.batch.total)
 
   return (
     <>
@@ -93,7 +96,7 @@ export function AcademiesScreen() {
 
             {dues.length > 0 ? (
               <>
-                <p className="hero-label">مستحقات الشهر</p>
+                <p className="hero-label">{month === thisMonth ? 'مستحقات الشهر ده (الحصص اللي اتعملت)' : 'مستحقات الشهر'}</p>
                 <ul className="totals" aria-label="إجمالي الشهر">
                   {[...totals].map(([cur, total]) => (
                     <li key={cur}>{money(total, cur)}</li>
@@ -104,16 +107,30 @@ export function AcademiesScreen() {
               <p className="dues-hero-empty">مفيش حصص محسوبة في الشهر ده لسه. المستحقات بتتحسب من الحضور.</p>
             )}
 
-            {(owed.length > 0 || receivedThisMonth.length > 0) && (
+            {forecast.length > 0 && (
+              <div className="month-forecast" role="group" aria-label="المتوقع للشهر">
+                {forecast.map((f) => {
+                  const share = f.expected > 0 ? Math.min(1, f.earned / f.expected) : 0
+                  return (
+                    <div key={f.currency} className="forecast-line">
+                      <p>
+                        <span>المتوقع للشهر كله بالحصص اللي جاية</span>
+                        <b>{money(f.expected, f.currency)}</b>
+                      </p>
+                      <div className="forecast-bar" aria-hidden="true">
+                        <span style={{ width: `${Math.round(share * 100)}%` }} />
+                      </div>
+                      <small>
+                        حصص اتعملت منه لحد دلوقتي {money(f.earned, f.currency)} ({toArabicDigits(Math.round(share * 100))}٪)، وفاضل حصص بـ {money(Math.max(0, f.expected - f.earned), f.currency)}
+                      </small>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {receivedThisMonth.length > 0 && (
               <div className="dues-hero-row">
-                {owed.length > 0 && (
-                  <div>
-                    <span>المتبقي ليك</span>
-                    {owed.map((x) => (
-                      <b key={x}>{x}</b>
-                    ))}
-                  </div>
-                )}
                 {receivedThisMonth.length > 0 && (
                   <div>
                     <span>استلمت الشهر ده</span>
@@ -125,6 +142,29 @@ export function AcademiesScreen() {
               </div>
             )}
           </section>
+
+          <Link to="/payments/new" className="btn btn-quiet record-any">
+            تسجيل مبلغ من أي أكاديمية أو طالب
+          </Link>
+
+          {owed.length > 0 && (
+            <details className="more owed-all">
+              <summary>
+                اللي لسه ماستلمتوش من كل الشهور: <b>{owed.join(' + ')}</b>
+              </summary>
+              <div className="more-body">
+                <ul className="owed-list" aria-label="اللي لسه ماستلمتوش">
+                  {owing.map((r) => (
+                    <li key={r.p.key}>
+                      <span>{r.p.name}</span>
+                      <b>{money(r.batch.total, r.p.currency)}</b>
+                    </li>
+                  ))}
+                </ul>
+                <p className="field-hint">ده كل الحصص اللي لسه ماتدفعتش، حتى اللي من شهور قبل كده، ناقص المبالغ اللي تحت الحساب.</p>
+              </div>
+            </details>
+          )}
 
           {rows.length > 0 && <ViewSwitch label="شكل المستحقات" views={DUES_VIEWS} value={view} onChange={setView} />}
           {view === 'cards' && rows.map((r) => <PayerCard key={r.p.key} {...r} />)}

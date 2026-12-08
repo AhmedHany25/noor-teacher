@@ -25,6 +25,8 @@ export function PaymentFormScreen() {
   const input: DuesInput = { students, academies, groups, sessions, baseCurrency: DEFAULT_BASE_CURRENCY }
   const payers: Payer[] = [
     ...academies.filter((a) => !a.archived).map((a) => ({ key: a.id, name: a.name, currency: a.currency })),
+    // A stopped academy may still send money for old lessons.
+    ...academies.filter((a) => a.archived).map((a) => ({ key: a.id, name: `${a.name} (متوقفة)`, currency: a.currency })),
     ...students
       .filter((s) => !s.academyId && ((s.status !== 'left' && !s.deletedAt) || payerBatch(payerKey(s), input, payments).lessons > 0))
       .map((s) => ({ key: payerKey(s), name: `${s.name} (خصوصي)`, currency: DEFAULT_BASE_CURRENCY })),

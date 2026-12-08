@@ -20,6 +20,7 @@
         document.documentElement.setAttribute('data-sky', sky || 'dusk')
         var glass = Number(localStorage.getItem('noor-glass'))
         if (glass >= 35 && glass <= 95) document.documentElement.style.setProperty('--glass-alpha', String(glass / 100))
+        document.documentElement.setAttribute('data-accent', localStorage.getItem('noor-accent') || 'teal')
         if (localStorage.getItem('noor-bold') === '1') document.documentElement.setAttribute('data-bold', '')
         var t = localStorage.getItem('noor-theme')
         if (t === 'light' || t === 'dark') {
