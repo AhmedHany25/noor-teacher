@@ -27,11 +27,7 @@ import { PlayScreen } from './screens/play/PlayScreen'
 import { SettingsScreen } from './screens/settings/SettingsScreen'
 import { CardDesignScreen } from './screens/settings/CardDesignScreen'
 import { SignInScreen } from './screens/SignInScreen'
-import { AcademyStatements } from './screens/reports/AcademyStatements'
-import { AttendanceReport } from './screens/reports/AttendanceReport'
-import { MySummary } from './screens/reports/MySummary'
-import { ReportsHub } from './screens/reports/ReportsHub'
-import { ReportsScreen } from './screens/students/ReportsScreen'
+import { RatingsScreen } from './screens/ratings/RatingsScreen'
 import { StudentFormScreen } from './screens/students/StudentFormScreen'
 import { StudentProfileScreen } from './screens/students/StudentProfileScreen'
 import { StudentsScreen } from './screens/students/StudentsScreen'
@@ -81,11 +77,7 @@ function SignedInApp({ uid, makeRepos }: { uid: string; makeRepos: (uid: string)
           <Route path="students/new" element={<StudentFormScreen />} />
           <Route path="students/:id" element={<StudentProfileScreen />} />
           <Route path="students/:id/edit" element={<StudentFormScreen />} />
-          <Route path="reports" element={<ReportsHub />} />
-          <Route path="reports/parents" element={<ReportsScreen />} />
-          <Route path="reports/academies" element={<AcademyStatements />} />
-          <Route path="reports/attendance" element={<AttendanceReport />} />
-          <Route path="reports/summary" element={<MySummary />} />
+          <Route path="ratings" element={<RatingsScreen />} />
           <Route path="groups" element={<GroupsScreen />} />
           <Route path="groups/new" element={<GroupFormScreen />} />
           <Route path="groups/:id" element={<GroupFormScreen />} />

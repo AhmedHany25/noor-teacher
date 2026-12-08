@@ -31,18 +31,6 @@ const seed = {
   ],
 }
 
-describe('Month-end reminder', () => {
-  it('points to the monthly reports in the last days of the month', async () => {
-    renderApp('/', seed, { now: NOW })
-    await userEvent.click(screen.getByRole('link', { name: 'التقارير، فاضل ٢ تقرير شهري من ٢' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'التقارير الشهرية' })).toBeInTheDocument()
-  })
-
-  it('stays quiet earlier in the month', () => {
-    renderApp('/', seed, { now: new Date(2026, 10, 10, 12, 0) })
-    expect(screen.queryByRole('link', { name: /التقارير، فاضل/ })).not.toBeInTheDocument()
-  })
-})
 
 describe('Today', () => {
   it("shows only today's lessons as compact cards that open the attendance page", () => {

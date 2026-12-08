@@ -24,7 +24,7 @@ const QUICK_PAGES = [
   { to: '/groups', label: 'الحلقات', icon: <CircleIcon /> },
   { to: '/schedule', label: 'جدولي', icon: <WeekIcon /> },
   { to: '/games', label: 'الألعاب', icon: <GamesIcon /> },
-  { to: '/reports', label: 'التقارير', icon: <ReportIcon /> },
+  { to: '/ratings', label: 'التقييمات', icon: <ReportIcon /> },
   { to: '/settings', label: 'الإعدادات', icon: <SettingsIcon /> },
 ]
 
@@ -62,9 +62,7 @@ export function TodayScreen() {
   const missed = missedAll.filter((o) => o.date !== today).length
   const groupOf = (o: Occurrence) => groups.find((g) => g.id === o.groupId)!
   const day = dateOf(today)
-  // In the last days of the month, remind about monthly reports not sent yet.
   const activeStudents = students.filter((x) => x.status === 'active').length
-  const reportsDue = Number(today.slice(8)) >= 25 ? students.filter((x) => x.status === 'active' && !x.reportsSent?.[today.slice(0, 7)]).length : 0
 
   const header = (
     <PageHeader
@@ -132,8 +130,6 @@ export function TodayScreen() {
     )
   }
 
-  const reportsTo = reportsDue > 0 ? '/reports/parents' : '/reports'
-
   return (
     <>
       {header}
@@ -164,13 +160,7 @@ export function TodayScreen() {
                 <small>فاتت من غير تسجيل</small>
               </Link>
             )}
-            {reportsDue > 0 && (
-              <Link to="/reports/parents" className="day-stat is-warn" aria-label={`التقارير، فاضل ${toArabicDigits(reportsDue)} تقرير شهري من ${toArabicDigits(activeStudents)}`}>
-                <b>{toArabicDigits(reportsDue)}</b>
-                <small>تقرير شهري لسه</small>
-              </Link>
-            )}
-            {missed === 0 && reportsDue === 0 && (
+            {missed === 0 && (
               <Link to="/students" className="day-stat">
                 <b>{toArabicDigits(activeStudents)}</b>
                 <small>طالب نشط</small>
@@ -213,16 +203,11 @@ export function TodayScreen() {
               </span>
               جدولي
             </Link>
-            <Link
-              to={reportsTo}
-              className="shortcut"
-              aria-label={reportsDue > 0 ? `التقارير، فاضل ${toArabicDigits(reportsDue)} تقرير شهري من ${toArabicDigits(activeStudents)}` : 'التقارير'}
-            >
+            <Link to="/ratings" className="shortcut">
               <span className="shortcut-icon">
                 <ReportIcon />
-                {reportsDue > 0 && <span className="shortcut-badge">{toArabicDigits(reportsDue)}</span>}
               </span>
-              التقارير
+              التقييمات
             </Link>
             <Link to="/payments/new" className="shortcut" aria-label="تسجيل مبلغ مستلم">
               <span className="shortcut-icon">

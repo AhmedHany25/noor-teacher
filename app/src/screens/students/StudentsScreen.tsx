@@ -45,8 +45,8 @@ export function StudentsScreen() {
         }
         action={
           <div className="band-actions">
-            <Link to="/reports/parents" className="btn btn-ghost-light">
-              التقارير الشهرية
+            <Link to="/ratings" className="btn btn-ghost-light">
+              التقييمات
             </Link>
             <Link to="/students/new" className="btn btn-gold">
               إضافة طالب

@@ -1705,3 +1705,213 @@
 .design-list small { margin-inline-start: auto; color: var(--ink-muted); }
 .design-fields { min-width: 0; } .design-fields input:not([type]), .design-fields input[type='text'], .design-fields select { width: 100%; max-width: 100%; box-sizing: border-box; }
 .design-preview img { max-height: 75vh; width: auto; }
+
+/* Ratings: a straight bar like a progress line, ranked lists and each student's progress. */
+.rating-bar {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.rating-track {
+  height: 0.85rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(127, 140, 141, 0.18);
+}
+
+.rating-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2bb68c, #0f7f62);
+  transition: width 0.4s ease;
+}
+
+.rating-bar.is-mid .rating-fill {
+  background: linear-gradient(90deg, #f3c55a, #d99a1e);
+}
+
+.rating-bar.is-low .rating-fill {
+  background: linear-gradient(90deg, #f08a7e, #d2493d);
+}
+
+.rating-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.rating-legend b {
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.ratings {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.ratings .segmented {
+  justify-self: center;
+}
+
+.rank-list,
+.progress-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rank-row {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.rank-place {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: rgba(127, 140, 141, 0.15);
+  font-weight: 800;
+}
+
+.rank-row.is-top-1 .rank-place {
+  background: #f3c55a;
+  color: #4a3500;
+}
+
+.rank-row.is-top-2 .rank-place {
+  background: #cfd6da;
+  color: #2e3a40;
+}
+
+.rank-row.is-top-3 .rank-place {
+  background: #e3a77a;
+  color: #4a2508;
+}
+
+.rank-body {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.rank-name {
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.progress-row {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.progress-text {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+.progress-text b {
+  color: var(--ink);
+}
+
+.tag-good {
+  background: rgba(43, 182, 140, 0.18);
+  color: #0f7f62;
+}
+
+.level-months {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+  height: 6rem;
+  padding-top: 1.1rem;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+.level-month {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  gap: 0.2rem;
+  min-width: 2.6rem;
+  height: 100%;
+}
+
+.level-col {
+  align-self: end;
+  width: 1.1rem;
+  border-radius: 6px 6px 2px 2px;
+  position: relative;
+  background: linear-gradient(0deg, #0f7f62, #2bb68c);
+}
+
+.level-col b {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--ink);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.level-month small {
+  color: var(--ink-muted);
+  font-size: 0.7rem;
+}
+
+/* The student's file: this month's three ratings. */
+.student-ratings {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.student-ratings .month-nav {
+  margin: 0;
+}
+
+.student-rating {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.student-rating h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.student-rating .field-hint {
+  margin: 0;
+}
+
+.dues-amount {
+  font-size: 1.5rem;
+  font-weight: 800;
+}

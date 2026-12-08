@@ -1,0 +1,129 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { MonthNav, RatingBar } from '../../components/RatingBar'
+import { PageHeader } from '../../components/PageHeader'
+import { useSessions, useStudents } from '../../data/data'
+import { attendanceRating, levelHistory, levelRating, progressOf, rank } from '../../domain/ratings'
+import { monthLabel } from '../../domain/schedule'
+import { useClock } from '../../lib/clock'
+import { toArabicDigits } from '../../lib/format'
+
+type Tab = 'attendance' | 'level' | 'progress'
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'attendance', label: 'الحضور' },
+  { id: 'level', label: 'المستوى' },
+  { id: 'progress', label: 'التطور' },
+]
+
+/** Route: /ratings — students ranked by attendance and by level each month, and each one's progress. */
+export function RatingsScreen() {
+  const { today } = useClock()
+  const thisMonth = today.slice(0, 7)
+  const [month, setMonth] = useState(thisMonth)
+  const [tab, setTab] = useState<Tab>('attendance')
+  const { items: students, loading } = useStudents()
+  const { items: sessions, loading: l2 } = useSessions()
+  if (loading || l2) return null
+
+  // Everyone with lessons recorded in the month, even if they left since.
+  const people = students
+
+  const attendance = rank(
+    people.flatMap((s) => {
+      const r = attendanceRating(sessions, s.id, month)
+      return r ? [{ id: s.id, name: s.name, value: r.pct, detail: `حضر ${toArabicDigits(r.present)} من ${toArabicDigits(r.recorded)} حصة` }] : []
+    }),
+  )
+  const level = rank(
+    people.flatMap((s) => {
+      const r = levelRating(sessions, s.id, month)
+      return r ? [{ id: s.id, name: s.name, value: r.pct, detail: `${toArabicDigits(r.mistakes)} غلطة في ${toArabicDigits(r.lessons)} حصة` }] : []
+    }),
+  )
+  const progress = people
+    .flatMap((s) => {
+      const p = progressOf(sessions, s.id, month)
+      return p ? [{ s, p, history: levelHistory(sessions, s.id, month) }] : []
+    })
+    .sort((a, b) => b.p.change - a.p.change || a.s.name.localeCompare(b.s.name, 'ar'))
+
+  const rows = tab === 'attendance' ? attendance : level
+
+  return (
+    <>
+      <PageHeader title="التقييمات" subtitle="ترتيب الطلاب كل شهر، وتطور كل طالب من أول ما استلمته" />
+
+      <section className="card ratings">
+        <MonthNav month={month} max={thisMonth} onChange={setMonth} />
+        <div className="segmented" role="radiogroup" aria-label="نوع التقييم">
+          {TABS.map((t) => (
+            <label key={t.id} className="segment">
+              <input type="radio" name="rating-tab" checked={tab === t.id} onChange={() => setTab(t.id)} />
+              <span>{t.label}</span>
+            </label>
+          ))}
+        </div>
+
+        {tab !== 'progress' && (
+          <>
+            <p className="field-hint">
+              {tab === 'attendance' ? 'الأكتر حضورًا الأول. من الحضور والغياب المتسجل.' : 'الأقل أخطاء الأول. من الأخطاء اللي اتعلّم عليها في المصحف في الحصص اللي حضرها.'}
+            </p>
+            {rows.length === 0 ? (
+              <p className="field-hint">مفيش حصص متسجلة في الشهر ده.</p>
+            ) : (
+              <ol className="rank-list" aria-label={tab === 'attendance' ? 'ترتيب الحضور' : 'ترتيب المستوى'}>
+                {rows.map((r) => (
+                  <li key={r.id} className={`rank-row${r.place <= 3 ? ` is-top is-top-${r.place}` : ''}`}>
+                    <span className="rank-place">{toArabicDigits(r.place)}</span>
+                    <div className="rank-body">
+                      <Link to={`/students/${r.id}`} className="rank-name">
+                        {r.name}
+                      </Link>
+                      <RatingBar pct={r.value} label={r.detail} />
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </>
+        )}
+
+        {tab === 'progress' &&
+          (progress.length === 0 ? (
+            <p className="field-hint">مفيش حصص متسجلة لسه.</p>
+          ) : (
+            <ul className="progress-list" aria-label="تطور الطلاب">
+              {progress.map(({ s, p, history }) => (
+                <li key={s.id} className="progress-row">
+                  <div className="progress-head">
+                    <Link to={`/students/${s.id}`} className="rank-name">
+                      {s.name}
+                    </Link>
+                    <span className={`tag ${p.change > 0 ? 'tag-good' : p.change < 0 ? 'tag-warn' : ''}`}>
+                      {p.change > 0 ? `+${toArabicDigits(p.change)}٪` : p.change < 0 ? `−${toArabicDigits(-p.change)}٪` : 'زي ما هو'}
+                    </span>
+                  </div>
+                  <p className="progress-text">
+                    أول ما استلمته ({monthLabel(p.first.month)}): <b>{toArabicDigits(p.first.pct)}٪</b>
+                    <br />
+                    دلوقتي ({monthLabel(p.last.month)}): <b>{toArabicDigits(p.last.pct)}٪</b>
+                  </p>
+                  <div className="level-months" aria-label={`مستوى ${s.name} شهر بشهر`}>
+                    {history.map((h) => (
+                      <div key={h.month} className="level-month" title={`${monthLabel(h.month)}: ${h.level.pct}٪`}>
+                        <span className="level-col" style={{ height: `${Math.max(4, h.level.pct)}%` }}>
+                          <b>{toArabicDigits(h.level.pct)}</b>
+                        </span>
+                        <small>{monthLabel(h.month).split(' ')[0]}</small>
+                      </div>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ))}
+      </section>
+    </>
+  )
+}

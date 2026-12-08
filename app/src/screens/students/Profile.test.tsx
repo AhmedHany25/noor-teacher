@@ -6,7 +6,7 @@ import type { Group } from '../../domain/schedule'
 import type { Student } from '../../domain/student'
 import { renderApp } from '../../test/renderApp'
 
-const yusuf: Student = { id: 's1', name: 'يوسف', academyId: null, status: 'active', createdAt: 1, guardianPhone: '01012345678' }
+const yusuf: Student = { id: 's1', name: 'يوسف', academyId: null, status: 'active', createdAt: 1, guardianPhone: '01012345678', rate: 100 }
 const omar: Student = { id: 's2', name: 'عمر', academyId: null, status: 'active', createdAt: 1 }
 
 const group: Group = {
@@ -46,10 +46,17 @@ describe('Student file', () => {
     await userEvent.click(screen.getByRole('link', { name: /^يوسف/ }))
     expect(screen.getByRole('heading', { level: 1, name: 'يوسف' })).toBeInTheDocument()
 
-    const stats = screen.getByRole('region', { name: 'تقدّم يوسف' })
-    expect(stats).toHaveTextContent('٢٠') // ayat this month
-    expect(stats).toHaveTextContent('٦٧٪') // 2 of 3 attended
-    expect(stats).toHaveTextContent('النبأ ٢٠') // where they stopped
+    const card = screen.getByRole('region', { name: 'تقييم يوسف' })
+    expect(within(card).getByRole('meter', { name: 'حضر ٢ من ٣ حصة' })).toHaveAttribute('aria-valuenow', '67')
+    expect(within(card).getByRole('meter', { name: '٢ غلطة في ٢ حصة' })).toHaveAttribute('aria-valuenow', '90')
+    expect(card).toHaveTextContent('٣٠٠ جنيه عن ٣ حصة')
+    expect(card).not.toHaveTextContent('آية')
+
+    // An earlier month: nothing recorded.
+    await userEvent.click(within(card).getByRole('button', { name: 'الشهر السابق' }))
+    expect(card).toHaveTextContent('أكتوبر')
+    expect(card).toHaveTextContent('مفيش حضور متسجل في الشهر ده.')
+    expect(within(card).queryByRole('meter')).not.toBeInTheDocument()
   })
 
   it('shows the current homework, repeated mistakes and recent lessons', () => {
@@ -71,29 +78,5 @@ describe('Student file', () => {
     await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
     expect(repos.students.all().find((s) => s.id === 's1')?.name).toBe('يوسف محمود')
     expect(screen.getByRole('heading', { level: 1, name: 'يوسف محمود' })).toBeInTheDocument()
-  })
-})
-
-describe('Monthly reports', () => {
-  it('prepares a report per active student and marks it sent', async () => {
-    const { repos } = renderApp('/reports/parents', seed, { now: NOW })
-    expect(screen.getByRole('heading', { level: 2, name: 'نوفمبر ٢٠٢٦' })).toBeInTheDocument()
-    const card = screen.getByRole('region', { name: 'تقرير يوسف' })
-    const text = within(card).getByLabelText('نص التقرير') as HTMLTextAreaElement
-    expect(text.value).toContain('التقرير الشهري لـيوسف، نوفمبر ٢٠٢٦')
-    expect(text.value).toContain('📖 الحفظ الجديد: ٢٠ آية')
-
-    const link = within(card).getByRole('link', { name: 'إرسال على واتساب' })
-    expect(link.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/201012345678\?text=/)
-    await userEvent.click(link)
-    expect(repos.students.all().find((s) => s.id === 's1')?.reportsSent?.['2026-11']).toBeTypeOf('number')
-    expect(card).toHaveTextContent('اتبعت')
-    expect(screen.getByRole('region', { name: 'تقرير عمر' })).not.toHaveTextContent('اتبعت')
-  })
-
-  it('is reachable from the students screen', async () => {
-    renderApp('/students', seed, { now: NOW })
-    await userEvent.click(screen.getByRole('link', { name: 'التقارير الشهرية' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'التقارير الشهرية' })).toBeInTheDocument()
   })
 })

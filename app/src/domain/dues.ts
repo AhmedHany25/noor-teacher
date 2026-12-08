@@ -104,6 +104,14 @@ function amountFor(mode: PayMode, rate: number, lessons: number, minutes: number
   return rate // month: the full amount once at least one billable lesson happened
 }
 
+/** What one student's lessons in a month come to; undefined when they had no billable lesson. */
+export function studentMonthDues(s: Student, input: DuesInput, month: string): { amount: number; currency: string; lessons: number } | undefined {
+  const m = billableByMonth(s, input.sessions, input.groups).get(month)
+  if (!m) return undefined
+  const { mode, rate, currency } = payRule(s, input.academies)
+  return { amount: amountFor(mode, rate, m.lessons, m.minutes), currency: currency ?? input.baseCurrency, lessons: m.lessons }
+}
+
 /** What each payer owes for one month. Payers with nothing due are left out. */
 export function monthDues(input: DuesInput & { month: string }): PayerDues[] {
   const payers = new Map<string, PayerDues>()
@@ -270,7 +278,12 @@ export function payerBatch(key: string, input: DuesInput, payments: Payment[]): 
     lines.push({ studentId: s.id, name: s.name, lessons: items.reduce((n, l) => n + l.lessons, 0), amount: lessonsAmount(s, input.academies, items), since: items[0].date })
   }
   const own = payments.filter((p) => p.payerKey === key)
-  const lastSettling = own.filter(settles).map((p) => p.date).sort().at(-1) ?? ''
+  const lastSettling =
+    own
+      .filter(settles)
+      .map((p) => p.date)
+      .sort()
+      .at(-1) ?? ''
   const credit = round2(own.filter((p) => !settles(p) && p.date >= lastSettling).reduce((n, p) => n + p.amount, 0))
   const owed = lines.reduce((n, l) => n + l.amount, 0)
   return {
@@ -296,7 +309,11 @@ export function batchStart(key: string, academies: Academy[], students: Student[
   const own = students.filter((s) => payerKey(s) === key)
   if (!own.length) {
     const manual = academies.find((a) => a.id === key)?.trackFrom
-    const last = payments.filter((p) => p.payerKey === key && settles(p)).map((p) => p.date).sort().at(-1)
+    const last = payments
+      .filter((p) => p.payerKey === key && settles(p))
+      .map((p) => p.date)
+      .sort()
+      .at(-1)
     return [manual, last && nextDay(last)].filter(Boolean).sort().at(-1)
   }
   const starts = own.map((s) => unpaidFrom(s, academies, payments))

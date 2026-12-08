@@ -1,14 +1,18 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
+import { MonthNav, RatingBar } from '../../components/RatingBar'
 import { useAcademies, useGroups, useSessions, useStudents } from '../../data/data'
 import { STATUS_TEXT } from '../../domain/attendance'
 import { DEFAULT_TIME_ZONE } from '../../domain/countries'
+import { DEFAULT_BASE_CURRENCY, studentMonthDues, type DuesInput } from '../../domain/dues'
 import { encodePlan, planFor } from '../../domain/games'
 import { RATING_TEXT, previousHomework } from '../../domain/notes'
 import { studentProgress } from '../../domain/progress'
 import { rangeText, surahName } from '../../domain/quran'
-import { scheduleText } from '../../domain/schedule'
-import { STATUS_LABELS, whatsappNumber } from '../../domain/student'
+import { attendanceRating, levelRating, progressOf } from '../../domain/ratings'
+import { monthLabel, scheduleText } from '../../domain/schedule'
+import { STATUS_LABELS, whatsappNumber, type Student } from '../../domain/student'
 import { groupEnded } from '../../domain/studentExit'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
@@ -23,6 +27,7 @@ export function StudentProfileScreen() {
   const { items: academies } = useAcademies()
   const { items: groups } = useGroups()
   const { items: sessions, loading: l2 } = useSessions()
+  const [month, setMonth] = useState(today.slice(0, 7))
   if (loading || l2) return null
 
   const s = students.find((x) => x.id === id)
@@ -61,24 +66,7 @@ export function StudentProfileScreen() {
         }
       />
 
-      <section className="stats stats-4" aria-label={`تقدّم ${s.name}`}>
-        <div className="stat stat-good">
-          <b>{toArabicDigits(p.month.ayat)}</b>
-          <span>آية الشهر ده</span>
-        </div>
-        <div className="stat">
-          <b>{toArabicDigits(p.totalAyat)}</b>
-          <span>آية إجمالي</span>
-        </div>
-        <div className="stat">
-          <b>{p.month.attendanceRate === undefined ? '—' : `${toArabicDigits(p.month.attendanceRate)}٪`}</b>
-          <span>حضور الشهر</span>
-        </div>
-        <div className="stat">
-          <b className="stat-text">{p.lastPosition ? `${surahName(p.lastPosition.s)} ${toArabicDigits(p.lastPosition.a)}` : '—'}</b>
-          <span>آخر موضع</span>
-        </div>
-      </section>
+      <StudentRatings student={s} month={month} max={today.slice(0, 7)} onMonth={setMonth} input={{ students, academies, groups, sessions, baseCurrency: DEFAULT_BASE_CURRENCY }} />
 
       <div className="profile-actions">
         {wa && (
@@ -86,13 +74,7 @@ export function StudentProfileScreen() {
             واتساب ولي الأمر
           </a>
         )}
-        <Link className="btn btn-quiet" to="/reports/parents">
-          التقرير الشهري
-        </Link>
-        <Link
-          className="btn btn-quiet"
-          to={`/mushaf?student=${s.id}&s=${p.lastPosition?.s ?? 1}${p.lastPosition ? `&a=${p.lastPosition.a}` : ''}`}
-        >
+        <Link className="btn btn-quiet" to={`/mushaf?student=${s.id}&s=${p.lastPosition?.s ?? 1}${p.lastPosition ? `&a=${p.lastPosition.a}` : ''}`}>
           المصحف بأخطائه
         </Link>
         <Link className="btn btn-quiet" to={`/groups/new?student=${s.id}`}>
@@ -169,6 +151,56 @@ export function StudentProfileScreen() {
         )}
       </section>
     </>
+  )
+}
+
+/** The month's attendance, level and dues for one student, with the level's change since the first month. */
+function StudentRatings({ student, month, max, onMonth, input }: { student: Student; month: string; max: string; onMonth: (m: string) => void; input: DuesInput }) {
+  const att = attendanceRating(input.sessions, student.id, month)
+  const level = levelRating(input.sessions, student.id, month)
+  const prog = progressOf(input.sessions, student.id, month)
+  const dues = studentMonthDues(student, input, month)
+  return (
+    <section className="card student-ratings" aria-label={`تقييم ${student.name}`}>
+      <MonthNav month={month} max={max} onChange={onMonth} />
+      <div className="student-rating">
+        <h3>الحضور والغياب</h3>
+        {att ? (
+          <RatingBar pct={att.pct} label={`حضر ${toArabicDigits(att.present)} من ${toArabicDigits(att.recorded)} حصة`} />
+        ) : (
+          <p className="field-hint">مفيش حضور متسجل في الشهر ده.</p>
+        )}
+      </div>
+      <div className="student-rating">
+        <h3>المستوى</h3>
+        {level ? (
+          <>
+            <RatingBar pct={level.pct} label={`${toArabicDigits(level.mistakes)} غلطة في ${toArabicDigits(level.lessons)} حصة`} />
+            {prog && prog.first.month !== prog.last.month && (
+              <p className="field-hint">
+                أول ما استلمته ({monthLabel(prog.first.month)}) كان {toArabicDigits(prog.first.pct)}٪، ودلوقتي {toArabicDigits(prog.last.pct)}٪ (
+                {prog.change > 0 ? `اتحسن ${toArabicDigits(prog.change)}٪` : prog.change < 0 ? `نزل ${toArabicDigits(-prog.change)}٪` : 'زي ما هو'})
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="field-hint">محضرش حصص في الشهر ده.</p>
+        )}
+      </div>
+      <div className="student-rating">
+        <h3>المستحق</h3>
+        {dues ? (
+          <p className="field-hint">
+            <span className="dues-amount">
+              {toArabicDigits(dues.amount)} {dues.currency}
+            </span>{' '}
+            عن {toArabicDigits(dues.lessons)} حصة
+          </p>
+        ) : (
+          <p className="field-hint">مفيش حصص بتتحسب في الشهر ده.</p>
+        )}
+      </div>
+    </section>
   )
 }
 

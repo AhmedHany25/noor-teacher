@@ -6,7 +6,7 @@ const LINKS = [
   { to: '/groups', label: 'الحلقات', hint: 'مواعيد الحلقات وطلاب كل حلقة', icon: <CircleIcon /> },
   { to: '/schedule', label: 'جدولي', hint: 'الحلقات والتزاماتك والوقت الفاضي في الأسبوع', icon: <WeekIcon /> },
   { to: '/games', label: 'الألعاب', hint: 'ألعاب الحفظ والمعاني للحصة، ومحتواها', icon: <GamesIcon /> },
-  { to: '/reports', label: 'التقارير', hint: 'تقارير أولياء الأمور، وكشوف الأكاديميات، والحضور، وملخصك', icon: <ReportIcon /> },
+  { to: '/ratings', label: 'التقييمات', hint: 'ترتيب الطلاب في الحضور والمستوى، وتطور كل طالب', icon: <ReportIcon /> },
   { to: '/settings', label: 'الإعدادات', hint: 'الإشعارات، والمظهر، والنسخة الاحتياطية', icon: <SettingsIcon /> },
 ]
 
