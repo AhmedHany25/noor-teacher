@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Group } from '../domain/schedule'
 import type { Student } from '../domain/student'
 import { renderApp } from '../test/renderApp'
@@ -31,7 +31,6 @@ const seed = {
   ],
 }
 
-
 describe('Today', () => {
   it("shows only today's lessons as compact cards that open the attendance page", () => {
     renderApp('/', seed, { now: NOW })
@@ -59,7 +58,15 @@ describe('Today', () => {
 
   it('keeps a shared lesson on the list until every student is recorded', () => {
     const shared = group({ id: 'fri', studentIds: ['s1', 's2'], slots: [{ weekday: 5, time: '17:00' }] })
-    const half = { id: 'fri_2026-11-27', groupId: 'fri', date: '2026-11-27', time: '17:00', kind: 'regular' as const, attendance: { s1: { status: 'p' as const, billable: true } }, updatedAt: 1 }
+    const half = {
+      id: 'fri_2026-11-27',
+      groupId: 'fri',
+      date: '2026-11-27',
+      time: '17:00',
+      kind: 'regular' as const,
+      attendance: { s1: { status: 'p' as const, billable: true } },
+      updatedAt: 1,
+    }
     renderApp('/', { students: [yusuf, omar], groups: [shared], sessions: [half] }, { now: NOW })
     expect(within(screen.getByRole('list', { name: 'حصص اليوم' })).getAllByRole('listitem')).toHaveLength(1)
   })
@@ -100,19 +107,27 @@ describe('Today shortcuts and timeline', () => {
 })
 
 describe('Student reminders on Today', () => {
+  it("sends the reminder to the student's WhatsApp group: copies the message and opens the group", async () => {
+    const academy = { id: 'a1', name: 'الفرقان', currency: 'ريال', payMode: 'session' as const, rate: 40, archived: false, remindHours: 4 }
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    renderApp('/', { ...seed, academies: [academy], students: [{ ...yusuf, academyId: 'a1', reminderTo: 'https://chat.whatsapp.com/AbC123' }, omar] }, { now: NOW })
+    const link = within(screen.getByRole('region', { name: 'تذكيرات الطلاب' })).getByRole('link', { name: 'ذكّر يوسف في الجروب' })
+    expect(link).toHaveAttribute('href', 'https://chat.whatsapp.com/AbC123')
+    await userEvent.click(link)
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('ط/يوسف ✅'))
+    expect(await screen.findByText('اتنسخت الرسالة، الصقها في الجروب')).toBeInTheDocument()
+  })
+
   it('lists reminders required by the academy and opens WhatsApp with the message', async () => {
     const academy = { id: 'a1', name: 'الفرقان', currency: 'ريال', payMode: 'session' as const, rate: 40, archived: false, remindHours: 4 }
-    const { repos } = renderApp(
-      '/',
-      { ...seed, academies: [academy], students: [{ ...yusuf, academyId: 'a1', guardianPhone: '01012345678' }, omar] },
-      { now: NOW },
-    )
+    const { repos } = renderApp('/', { ...seed, academies: [academy], students: [{ ...yusuf, academyId: 'a1', guardianPhone: '01012345678' }, omar] }, { now: NOW })
     const card = screen.getByRole('region', { name: 'تذكيرات الطلاب' })
     expect(card).toHaveTextContent('يوسف')
     // Lesson at 5 pm, reminder 4 hours before: 1 pm. The test clock is noon.
     expect(card).toHaveTextContent('تذكّره الساعة ١:٠٠ م')
     const link = within(card).getByRole('link', { name: 'ذكّر يوسف' })
-    expect(decodeURIComponent(link.getAttribute('href')!)).toContain('تذكير بحصة يوسف اليوم الساعة ٥:٠٠ م')
+    expect(decodeURIComponent(link.getAttribute('href')!)).toContain('نُذكركم بموعدنا الجمعة الساعة ٥:٠٠ م')
     expect(link.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/201012345678\?text=/)
     await userEvent.click(link)
     expect(repos.reminderMarks.all().map((m) => m.id)).toEqual(['fri:2026-11-27:17:00:s1'])

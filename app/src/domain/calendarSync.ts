@@ -7,7 +7,7 @@ import { COMMITMENT_KINDS, commitmentsOn, type Commitment } from './commitment'
 import { addDays, groupTitle, occurrencesOn, zonedInstant, type Group } from './schedule'
 import { familyReminderTitle, morningSummary, type NotifySettings } from './reminders'
 import type { Student } from './student'
-import { studentRemindersFor } from './studentReminders'
+import { remindHoursFor, studentRemindersFor } from './studentReminders'
 
 export type CalendarKind = 'lessons' | 'commitments' | 'alerts'
 export const CALENDAR_KINDS = ['lessons', 'commitments', 'alerts'] as const
@@ -30,7 +30,14 @@ export const PROBLEM_TEXT: Record<CalendarProblem, string> = {
 /** Days ahead kept in the calendar, so the phone can stay offline for a long time. */
 export const CALENDAR_DAYS = 21
 
-export type PlannedEvent = { key: string; title: string; start: number; end: number; place?: string }
+/** `remind`: minutes before the start the phone should ring; left out, the calendar's own default applies. */
+export type PlannedEvent = { key: string; title: string; start: number; end: number; place?: string; remind?: number[] }
+
+/** Google keeps at most 5 reminders an event, each at most 4 weeks ahead. */
+export function reminders(list: number[]): number[] | undefined {
+  const clean = [...new Set(list.filter((m) => Number.isFinite(m) && m >= 0 && m <= 40320).map(Math.round))].sort((a, b) => a - b).slice(0, 5)
+  return clean.length ? clean : undefined
+}
 
 /** Only calendars made for this purpose: never the teacher's main calendar. */
 export const validCalendarId = (id: string) => /^[A-Za-z0-9_.-]+@group\.calendar\.google\.com$/.test(id)
@@ -47,6 +54,8 @@ export function plannedEvents(
     academies?: Academy[]
     /** Family reminders the teacher already sent. */
     marked?: Set<string>
+    /** With no alerts calendar, the lesson events ring for the family reminders themselves. */
+    alertsCalendar?: boolean
   },
 ): PlannedEvent[] {
   const { groups, students, commitments, today, now, timeZone } = input
@@ -58,22 +67,36 @@ export function plannedEvents(
         if (o.cancelledBy) continue
         const g = groups.find((x) => x.id === o.groupId)!
         const start = zonedInstant(date, o.time, timeZone)
+        const { settings, academies = [] } = input
+        const family = input.alertsCalendar
+          ? []
+          : g.studentIds
+              .map((id) => students.find((x) => x.id === id))
+              .flatMap((x) => (x && x.status === 'active' ? [remindHoursFor(x, academies, settings?.privateRemindHours ?? 0) * 60] : []))
+              .filter((m) => m > 0)
+        const remind = reminders([...(settings?.beforeOn ? [settings.beforeMinutes] : []), ...family])
         out.push({
           key: `lesson:${o.groupId}:${date}:${o.time}:${o.movedFrom ?? ''}`,
           title: `${o.kind === 'trial' ? 'حصة تجريبية' : 'حصة'} ${groupTitle(g, students)}`,
           start,
           end: start + o.durationMin * 60_000,
+          ...(remind ? { remind } : {}),
         })
       }
     } else if (kind === 'alerts') {
       const { settings, academies = [], marked } = input
       const alert = (key: string, title: string, time: string) => {
         const start = zonedInstant(date, time, timeZone)
-        out.push({ key, title, start, end: start + ALERT_MS })
+        out.push({ key, title, start, end: start + ALERT_MS, remind: [0] })
       }
       const lessons = occurrencesOn(groups, date).filter((o) => !o.cancelledBy)
       if (settings?.morningOn && lessons.length && settings.morningTime < '12:00') {
-        const m = morningSummary(lessons, (id) => groupTitle(groups.find((g) => g.id === id)!, students))
+        const m = morningSummary(lessons, (id) =>
+          groupTitle(
+            groups.find((g) => g.id === id)!,
+            students,
+          ),
+        )
         const more = lessons.length > 5 ? '…' : ''
         alert(`morning:${date}`, `${m.title}: ${m.body}${more}`, settings.morningTime < QUIET_UNTIL ? QUIET_UNTIL : settings.morningTime)
       }
@@ -85,8 +108,10 @@ export function plannedEvents(
     } else {
       for (const c of commitmentsOn(commitments, date)) {
         // Without a reminder there is nothing to ring.
-        if (!commitments.find((x) => x.id === c.id)?.remindMinutes) continue
+        const minutes = commitments.find((x) => x.id === c.id)?.remindMinutes
+        if (!minutes) continue
         out.push({
+          remind: [minutes],
           key: `commit:${c.id}:${date}:${c.from}`,
           title: `${COMMITMENT_KINDS[c.kind].icon} ${c.name}`,
           start: zonedInstant(date, c.from, timeZone),
@@ -105,7 +130,9 @@ export type StoredEvent = PlannedEvent & { id: string }
 export function calendarChanges(planned: PlannedEvent[], stored: StoredEvent[], now: number): { save: PlannedEvent[]; remove: string[] } {
   const byKey = new Map(stored.map((e) => [e.key, e]))
   const keys = new Set(planned.map((e) => e.key))
-  const same = (a: PlannedEvent, b: PlannedEvent) => a.title === b.title && a.start === b.start && a.end === b.end && (a.place ?? '') === (b.place ?? '')
+  // Everything the phone shows or rings for: a changed reminder time must reach the calendar too.
+  const same = (a: PlannedEvent, b: PlannedEvent) =>
+    a.title === b.title && a.start === b.start && a.end === b.end && (a.place ?? '') === (b.place ?? '') && (a.remind ?? []).join() === (b.remind ?? []).join()
   return {
     save: planned.filter((e) => {
       const old = byKey.get(e.key)

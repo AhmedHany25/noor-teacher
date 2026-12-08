@@ -3,6 +3,7 @@ import type { Session } from '../../domain/attendance'
 import { ayahWords, type QuranText } from '../../domain/mushaf'
 import { mistakeLog, sortMistakes, type Mistake } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
+import { RULE_TEXT, isRule, noteText } from '../../domain/tajweed'
 import { longDate, toArabicDigits } from '../../lib/format'
 
 type Tab = 'lesson' | 'surah' | 'before'
@@ -67,7 +68,7 @@ export function MistakeLog({
           {withSurah ? `${surahName(m.s)} ` : 'آية '}
           {toArabicDigits(m.a)}
         </span>
-        {m.note && <small>ملاحظة: {m.note}</small>}
+        {noteText(m) && <small>{noteText(m)}</small>}
       </button>
     </li>
   )
@@ -154,6 +155,7 @@ function FixRow({ m, word, onGo, onFix }: { m: Mistake; word: string | undefined
         <span>
           {surahName(m.s)} {toArabicDigits(m.a)}
         </span>
+        {m.rule && isRule(m.rule) && <small className="log-rule">خد بالك: {RULE_TEXT[m.rule]}</small>}
       </button>
       {onFix && (
         <div className="log-fix-note">

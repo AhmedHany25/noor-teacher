@@ -69,7 +69,7 @@ describe('Notification settings', () => {
     expect(screen.getByText(/مافيهوش/)).toBeInTheDocument()
     await userEvent.type(box, ' الساعة ')
     await userEvent.click(screen.getByRole('button', { name: '+ الوقت' }))
-    expect(screen.getByText('حصة يوسف الساعة ٥:٠٠ م')).toBeInTheDocument()
+    expect(screen.getByText('حصة يوسف الساعة ٦:٣٠ م')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'حفظ النص' }))
     expect(repos.profileNow().reminderTemplate).toBe('حصة {الاسم} الساعة {الوقت}')
     await userEvent.click(screen.getByRole('button', { name: 'رجّع النص الأصلي' }))

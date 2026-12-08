@@ -8,21 +8,13 @@ import { useAcademies, useData, useGroups, useStudents } from '../../data/data'
 import { useReleaseTimes } from '../../data/useReleaseTimes'
 import { useClock } from '../../lib/clock'
 import { COUNTRIES } from '../../domain/countries'
-import {
-  PAY_MODE_LABELS,
-  STATUS_LABELS,
-  validateStudent,
-  type PayMode,
-  type Student,
-  type StudentErrors,
-  type StudentInput,
-  type StudentStatus,
-} from '../../domain/student'
+import { PAY_MODE_LABELS, STATUS_LABELS, validateStudent, type PayMode, type Student, type StudentErrors, type StudentInput, type StudentStatus } from '../../domain/student'
 
 type Draft = {
   name: string
   guardianPhone: string
   meetingLink: string
+  reminderTo: string
   timeZone: string
   academyId: string
   payMode: string
@@ -39,6 +31,7 @@ function toDraft(s?: Student): Draft {
     name: s?.name ?? '',
     guardianPhone: s?.guardianPhone ?? '',
     meetingLink: s?.meetingLink ?? '',
+    reminderTo: s?.reminderTo ?? '',
     timeZone: s?.timeZone ?? '',
     academyId: s?.academyId ?? '',
     payMode: s?.payMode ?? '',
@@ -61,6 +54,7 @@ function toInput(d: Draft): StudentInput {
     name: d.name.trim(),
     guardianPhone: opt(d.guardianPhone),
     meetingLink: opt(d.meetingLink),
+    reminderTo: opt(d.reminderTo),
     timeZone: opt(d.timeZone),
     academyId: d.academyId || null,
     payMode: (d.payMode || undefined) as PayMode | undefined,
@@ -144,6 +138,7 @@ function StudentForm({ student }: { student?: Student }) {
       status: 'left',
       guardianPhone: undefined,
       meetingLink: undefined,
+      reminderTo: undefined,
       notes: undefined,
       age: undefined,
       level: undefined,
@@ -161,15 +156,7 @@ function StudentForm({ student }: { student?: Student }) {
       </Field>
 
       <Field id="phone" label="واتساب ولي الأمر" error={errors.guardianPhone} hint="بالصيغة المحلية أو الدولية">
-        <input
-          id="phone"
-          type="tel"
-          dir="ltr"
-          inputMode="tel"
-          value={draft.guardianPhone}
-          onChange={(e) => set('guardianPhone', e.target.value)}
-          placeholder="01012345678"
-        />
+        <input id="phone" type="tel" dir="ltr" inputMode="tel" value={draft.guardianPhone} onChange={(e) => set('guardianPhone', e.target.value)} placeholder="01012345678" />
       </Field>
 
       <Field id="meetingLink" label="رابط الحلقة" error={errors.meetingLink} hint="رابط زوم أو ميت. هيظهر زرار يفتحه على طول جنب الحصة.">
@@ -181,6 +168,17 @@ function StudentForm({ student }: { student?: Student }) {
           value={draft.meetingLink}
           onChange={(e) => set('meetingLink', e.target.value)}
           placeholder="https://meet.google.com/abc-defg-hij"
+          autoComplete="off"
+        />
+      </Field>
+
+      <Field id="reminderTo" label="تذكير الحلقة يتبعت على" error={errors.reminderTo} hint="رقم واتساب، أو لينك جروب الطالب على واتساب. لو سيبته فاضي هيتبعت على رقم ولي الأمر.">
+        <input
+          id="reminderTo"
+          dir="ltr"
+          value={draft.reminderTo}
+          onChange={(e) => set('reminderTo', e.target.value)}
+          placeholder="https://chat.whatsapp.com/…"
           autoComplete="off"
         />
       </Field>
@@ -225,43 +223,43 @@ function StudentForm({ student }: { student?: Student }) {
       <details className="more" open={showMore} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
         <summary>تفاصيل إضافية</summary>
         <div className="more-body">
-      <div className="form-row">
-        <Field id="level" label="المستوى">
-          <input id="level" value={draft.level} onChange={(e) => set('level', e.target.value)} placeholder="مثل: جزء عمّ" />
-        </Field>
-        <Field id="age" label="العمر" error={errors.age}>
-          <input id="age" inputMode="numeric" value={draft.age} onChange={(e) => set('age', e.target.value)} />
-        </Field>
-      </div>
+          <div className="form-row">
+            <Field id="level" label="المستوى">
+              <input id="level" value={draft.level} onChange={(e) => set('level', e.target.value)} placeholder="مثل: جزء عمّ" />
+            </Field>
+            <Field id="age" label="العمر" error={errors.age}>
+              <input id="age" inputMode="numeric" value={draft.age} onChange={(e) => set('age', e.target.value)} />
+            </Field>
+          </div>
 
-      <fieldset className="field form-group">
-        <legend>الحساب الخاص بالطالب</legend>
-        <p className="field-hint">اتركه فارغًا ليُحسب بسعر جهة الدفع.</p>
-        <div className="form-row">
-          <Field id="payMode" label="طريقة الحساب">
-            <select id="payMode" value={draft.payMode} onChange={(e) => set('payMode', e.target.value)}>
-              <option value="">مثل جهة الدفع</option>
-              {(Object.keys(PAY_MODE_LABELS) as PayMode[]).map((m) => (
-                <option key={m} value={m}>
-                  {PAY_MODE_LABELS[m]}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field id="rate" label="السعر" error={errors.rate}>
-            <input id="rate" inputMode="decimal" value={draft.rate} onChange={(e) => set('rate', e.target.value)} />
-          </Field>
-        </div>
-        {student && (
-          <Field id="opening" label="حصص قبل التطبيق في الدفعة الحالية" hint="بتتحسب مع حصص الطالب اللي لسه ماتدفعتش.">
-            <input id="opening" type="number" inputMode="numeric" min={0} value={draft.opening} onChange={(e) => set('opening', e.target.value)} />
-          </Field>
-        )}
-      </fieldset>
+          <fieldset className="field form-group">
+            <legend>الحساب الخاص بالطالب</legend>
+            <p className="field-hint">اتركه فارغًا ليُحسب بسعر جهة الدفع.</p>
+            <div className="form-row">
+              <Field id="payMode" label="طريقة الحساب">
+                <select id="payMode" value={draft.payMode} onChange={(e) => set('payMode', e.target.value)}>
+                  <option value="">مثل جهة الدفع</option>
+                  {(Object.keys(PAY_MODE_LABELS) as PayMode[]).map((m) => (
+                    <option key={m} value={m}>
+                      {PAY_MODE_LABELS[m]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field id="rate" label="السعر" error={errors.rate}>
+                <input id="rate" inputMode="decimal" value={draft.rate} onChange={(e) => set('rate', e.target.value)} />
+              </Field>
+            </div>
+            {student && (
+              <Field id="opening" label="حصص قبل التطبيق في الدفعة الحالية" hint="بتتحسب مع حصص الطالب اللي لسه ماتدفعتش.">
+                <input id="opening" type="number" inputMode="numeric" min={0} value={draft.opening} onChange={(e) => set('opening', e.target.value)} />
+              </Field>
+            )}
+          </fieldset>
 
-      <Field id="notes" label="ملاحظات">
-        <textarea id="notes" rows={3} value={draft.notes} onChange={(e) => set('notes', e.target.value)} />
-      </Field>
+          <Field id="notes" label="ملاحظات">
+            <textarea id="notes" rows={3} value={draft.notes} onChange={(e) => set('notes', e.target.value)} />
+          </Field>
         </div>
       </details>
 
@@ -287,4 +285,3 @@ function StudentForm({ student }: { student?: Student }) {
     </form>
   )
 }
-

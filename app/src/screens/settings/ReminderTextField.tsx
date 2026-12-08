@@ -41,7 +41,9 @@ export function ReminderTextField() {
         <p className="field-hint">الحاجات اللي بين القوسين بتتغير لوحدها لكل طالب. مثلًا {'{الوقت}'} بيبقى «٥:٠٠ م بتوقيت السعودية» للطالب اللي برّه مصر.</p>
         {missing && <p className="field-error">النص مافيهوش {'{الوقت}'}، فولي الأمر مش هيعرف معاد الحصة.</p>}
         <p className="field-hint">شكل الرسالة:</p>
-        <p className="reminder-preview">{fillReminderTemplate(text, { name: 'يوسف', day: 'بكرة', time: '٥:٠٠ م', link: 'https://meet.google.com/abc-defg-hij' })}</p>
+        <p className="reminder-preview">
+          {fillReminderTemplate(text, { name: 'يوسف', day: 'بكرة', weekday: 'الثلاثاء', time: '٦:٣٠ م', link: 'https://us05web.zoom.us/j/123456789' })}
+        </p>
         <div className="form-actions">
           <button type="button" className="btn btn-primary" disabled={text === saved} onClick={() => save(text)}>
             حفظ النص

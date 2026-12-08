@@ -115,3 +115,14 @@ describe('validateStudent', () => {
     expect(validateStudent({ ...ok, age: 120 }).age).toBeDefined()
   })
 })
+
+describe('where the lesson reminder goes', () => {
+  it('prefers the group, then the chosen number, then the guardian', async () => {
+    const { reminderTarget, validateStudent } = await import('./student')
+    expect(reminderTarget({ reminderTo: 'chat.whatsapp.com/Zx9', guardianPhone: '01012345678' }, 'Africa/Cairo')).toEqual({ group: 'https://chat.whatsapp.com/Zx9' })
+    expect(reminderTarget({ reminderTo: '01122334455', guardianPhone: '01012345678' }, 'Africa/Cairo')).toEqual({ phone: '201122334455' })
+    expect(reminderTarget({ guardianPhone: '01012345678' }, 'Africa/Cairo')).toEqual({ phone: '201012345678' })
+    expect(reminderTarget({}, 'Africa/Cairo')).toBeNull()
+    expect(validateStudent({ name: 'يوسف', academyId: null, status: 'active', reminderTo: 'شات' }).reminderTo).toBeTruthy()
+  })
+})

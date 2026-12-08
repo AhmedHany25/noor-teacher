@@ -67,7 +67,10 @@ async function main() {
       user.collection('commitments').get(),
     ])
     // Student reminders the teacher already sent from the app (keys contain the lesson date).
-    const marksSnap = await user.collection('studentReminders').where('sentAt', '>=', Date.now() - 2 * 86_400_000).get()
+    const marksSnap = await user
+      .collection('studentReminders')
+      .where('sentAt', '>=', Date.now() - 2 * 86_400_000)
+      .get()
     const settings: NotifySettings = { ...DEFAULT_NOTIFY, ...(profile.data()?.notify as Partial<NotifySettings> | undefined) }
     const groups = groupsSnap.docs.map((d) => ({ ...(d.data() as Omit<Group, 'id'>), id: d.id }))
     const students = studentsSnap.docs.map((d) => ({ ...(d.data() as Omit<Student, 'id'>), id: d.id }))
@@ -92,7 +95,11 @@ async function main() {
 
     for (const r of due) sentCount += await deliver(user, tokens, r, today)
     // Notifications older than a few days leave the bell for good.
-    const old = await user.collection('notifyLog').where('at', '<', now.getTime() - NOTIFY_KEEP_DAYS * 86_400_000).limit(200).get()
+    const old = await user
+      .collection('notifyLog')
+      .where('at', '<', now.getTime() - NOTIFY_KEEP_DAYS * 86_400_000)
+      .limit(200)
+      .get()
     if (!old.empty && !DRY_RUN) {
       const batch = db.batch()
       for (const d of old.docs) batch.delete(d.ref)
@@ -104,7 +111,11 @@ async function main() {
   console.log(`${today} ${nowTime}${quiet ? ' (quiet hours)' : ''}: ${sentCount} notification(s) delivered.`)
 
   /** Keep the teacher's shared Google calendars up to date, and tell Settings how it went. */
-  async function syncCalendars(user: DocumentReference, profile: Profile | undefined, data: { groups: Group[]; students: Student[]; commitments: Commitment[]; settings: NotifySettings; academies: Academy[]; marked: Set<string> }) {
+  async function syncCalendars(
+    user: DocumentReference,
+    profile: Profile | undefined,
+    data: { groups: Group[]; students: Student[]; commitments: Commitment[]; settings: NotifySettings; academies: Academy[]; marked: Set<string> },
+  ) {
     const cal = profile?.calendar
     if (!cal?.wanted || DRY_RUN) return
     const old = profile?.calendarStatus ?? {}
@@ -114,7 +125,7 @@ async function main() {
     const ids = CALENDAR_KINDS.map((kind) => ({ kind, id: cal[kind] ?? '' })).filter((x) => validCalendarId(x.id))
     for (const { kind, id } of ids) {
       try {
-        const planned = plannedEvents(kind, { ...data, today, now: now.getTime(), timeZone: TZ })
+        const planned = plannedEvents(kind, { ...data, today, now: now.getTime(), timeZone: TZ, alertsCalendar: validCalendarId(cal.alerts ?? '') })
         token ??= await calendarToken(account)
         await syncCalendar({ calendarId: id, uid: user.id, planned, now: now.getTime(), token })
         count += planned.length
@@ -124,7 +135,12 @@ async function main() {
         console.log(`calendar ${kind}: ${problem}`)
       }
     }
-    const changed = old.email !== account.client_email || (old.problem ?? null) !== problem || (old.where ?? null) !== where || (old.count ?? 0) !== count || now.getTime() - (old.at ?? 0) > 3_600_000
+    const changed =
+      old.email !== account.client_email ||
+      (old.problem ?? null) !== problem ||
+      (old.where ?? null) !== where ||
+      (old.count ?? 0) !== count ||
+      now.getTime() - (old.at ?? 0) > 3_600_000
     if (!changed) return
     const ok = ids.length > 0 && !problem
     const status: CalendarStatus = { email: account.client_email, count, problem, where, ...(ok ? { at: now.getTime() } : old.at ? { at: old.at } : {}) }
@@ -148,9 +164,7 @@ async function main() {
       if (!x.success) console.log(`device ${i + 1}: ${x.error?.code}`)
     }
     // Forget browsers that no longer accept pushes.
-    await Promise.all(
-      res.responses.map((x, i) => (!x.success && STALE_TOKEN.has(x.error?.code ?? '') ? user.collection('devices').doc(tokens[i]).delete() : null)),
-    )
+    await Promise.all(res.responses.map((x, i) => (!x.success && STALE_TOKEN.has(x.error?.code ?? '') ? user.collection('devices').doc(tokens[i]).delete() : null)))
     // Log by key so the next run does not send it again.
     await user.collection('notifyLog').doc(r.key).set({ date, at: Date.now(), delivered: res.successCount, title: r.title, body: r.body, url: r.url })
     return res.successCount

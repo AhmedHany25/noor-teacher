@@ -1,6 +1,7 @@
 import type { AttendanceStatus } from './attendance'
 import { HOMEWORK_TEXT, RATING_TEXT, sortMistakes, type LessonNote, type Mistake } from './notes'
 import { ayahsInRange, rangeText, surahName } from './quran'
+import { RULE_TEXT, lessonRuleSummary, noteText } from './tajweed'
 
 const AR = '٠١٢٣٤٥٦٧٨٩'
 const ar = (n: number) => String(n).replace(/[0-9]/g, (d) => AR[Number(d)])
@@ -30,8 +31,13 @@ export function focusLines(mistakes: Mistake[], reviewSurahs: number[], wordOf?:
         out.push('', `📌 سورة ${surahName(m.s)}:`)
       }
       const word = m.w !== undefined ? wordOf?.(m.s, m.a, m.w) : undefined
-      const fix = m.note?.trim()
-      out.push(`${ar(++n)}. آية ${ar(m.a)}${word ? `: «${word}»` : ''}${fix ? ` ← ملاحظة: ${fix}` : ''}`)
+      const fix = noteText(m)
+      out.push(`${ar(++n)}. آية ${ar(m.a)}${word ? `: «${word}»` : ''}${fix ? ` ← ${fix}` : ''}`)
+    }
+    const rules = lessonRuleSummary(mistakes)
+    if (rules.length) {
+      out.push('')
+      for (const r of rules) out.push(`🎯 لما تراجع سورة ${surahName(r.s)} ركّز على: ${r.rules.map((x) => `${RULE_TEXT[x.rule]} (${places(x.count)})`).join('، ')}`)
     }
   }
   if (reviewSurahs.length) {

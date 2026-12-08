@@ -74,6 +74,23 @@ describe('what changes in the calendar', () => {
     expect(calendarChanges(renamed, stored, base.now)).toEqual({ save: renamed, remove: ['e1'] })
   })
 
+  it('updates an event when its reminder time changes', () => {
+    const settings = { ...DEFAULT_NOTIFY, beforeOn: true, beforeMinutes: 15 }
+    const before = plannedEvents('lessons', { ...base, settings, alertsCalendar: true })
+    expect(before[0].remind).toEqual([15])
+    const kept = before.map((e, i) => ({ ...e, id: `e${i}` }))
+    // The family reminder moves to 12 hours; with no alerts calendar the lesson itself rings then.
+    const after = plannedEvents('lessons', { ...base, settings: { ...settings, privateRemindHours: 12 } })
+    expect(after[0].remind).toEqual([15, 720])
+    expect(calendarChanges(after, kept, base.now).save).toHaveLength(2)
+    // With an alerts calendar the reminder rings there instead.
+    expect(plannedEvents('lessons', { ...base, settings: { ...settings, privateRemindHours: 12 }, alertsCalendar: true })[0].remind).toEqual([15])
+  })
+
+  it('rings commitments at their own reminder time', () => {
+    expect(plannedEvents('commitments', base)[0].remind).toEqual([30])
+  })
+
   it('never removes a lesson that already started', () => {
     expect(calendarChanges([], stored, planned[0].start).remove).toEqual(['e1'])
   })

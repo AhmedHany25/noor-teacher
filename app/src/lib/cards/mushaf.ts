@@ -2,6 +2,7 @@
  * The mini mushaf: each ayah with a mistake written out whole in the mushaf script inside a framed page,
  * the wrong words marked in place, so the student sees and memorises them where they belong.
  */
+import { noteText } from '../../domain/tajweed'
 import { sortMistakes, type Mistake } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
@@ -117,7 +118,7 @@ export function mushafCard(ctx: CanvasRenderingContext2D, input: CardInput, pain
       // Notes on this ayah's words, under it.
       ctx.font = `700 28px ${UI}`
       for (const m of list) {
-        const fix = m.note?.trim()
+        const fix = noteText(m)
         if (!fix) continue
         const word = m.w !== undefined ? wordOf?.(m.s, m.a, m.w) : undefined
         for (const line of wrap(ctx, t(`📝 ${word ? `«${word}»: ` : ''}${fix}`), R - L)) {

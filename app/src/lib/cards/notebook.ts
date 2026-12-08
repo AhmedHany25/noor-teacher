@@ -2,6 +2,7 @@
  * The notebook design: a page from a child's notebook with lined paper, a sticker with the number of
  * places, each surah on a strip of tape, the words highlighted and circled, and notes in green.
  */
+import { noteText } from '../../domain/tajweed'
 import { sortMistakes } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
@@ -153,10 +154,10 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
       }
     }
     y += LINE * 1.6
-    const fix = m.note?.trim()
+    const fix = noteText(m)
     if (fix) {
       ctx.font = `700 30px ${UI}`
-      for (const line of wrap(ctx, t(`📝 ملاحظة: ${fix}`), RIGHT - PAD - 70)) {
+      for (const line of wrap(ctx, t(`📝 ${fix}`), RIGHT - PAD - 70)) {
         if (paint) {
           ctx.fillStyle = P.good
           ctx.fillText(line, RIGHT - 70, y - 14)

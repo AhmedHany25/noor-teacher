@@ -32,7 +32,8 @@ function fakeGoogle(initial: Ev[] = []) {
 
 const now = Date.UTC(2026, 10, 27, 10)
 const lesson = (key: string, title: string): PlannedEvent => ({ key, title, start: now + 3_600_000, end: now + 5_400_000 })
-const sync = (g: ReturnType<typeof fakeGoogle>, planned: PlannedEvent[], uid = 'u1') => syncCalendar({ calendarId: 'c@group.calendar.google.com', uid, planned, now, token: 't', fetch: g.fetch })
+const sync = (g: ReturnType<typeof fakeGoogle>, planned: PlannedEvent[], uid = 'u1') =>
+  syncCalendar({ calendarId: 'c@group.calendar.google.com', uid, planned, now, token: 't', fetch: g.fetch })
 
 describe('syncing a Google calendar', () => {
   it('adds, then leaves everything alone, then updates and removes', async () => {
@@ -43,6 +44,15 @@ describe('syncing a Google calendar', () => {
     expect(g.writes).toEqual([])
     expect(await sync(g, [lesson('a', 'حصة يوسف أحمد')])).toEqual({ saved: 1, removed: 1 })
     expect(g.live()).toEqual(['حصة يوسف أحمد'])
+  })
+
+  it('sends the reminder times and updates the event when they change', async () => {
+    const g = fakeGoogle()
+    await sync(g, [{ ...lesson('a', 'حصة يوسف'), remind: [15] }])
+    g.writes.length = 0
+    expect(await sync(g, [{ ...lesson('a', 'حصة يوسف'), remind: [15] }])).toEqual({ saved: 0, removed: 0 })
+    expect(await sync(g, [{ ...lesson('a', 'حصة يوسف'), remind: [15, 720] }])).toEqual({ saved: 1, removed: 0 })
+    expect(g.writes).toEqual(['PUT'])
   })
 
   it('brings back a lesson that was cancelled and restored', async () => {

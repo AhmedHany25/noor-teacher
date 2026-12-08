@@ -52,20 +52,23 @@ describe('studentRemindersFor', () => {
 })
 
 describe('studentReminderMessage', () => {
-  it("adds the student's lesson link, and drops the link line when there is none", () => {
-    const base = { name: 'يوسف', date: FRI, time: '17:00', today: FRI, teacherTz: 'Africa/Cairo' }
-    expect(studentReminderMessage({ ...base, link: 'meet.google.com/abc' })).toContain('رابط الحلقة: https://meet.google.com/abc')
-    const without = studentReminderMessage(base)
-    expect(without).not.toContain('رابط')
-    expect(without.split('\n')).toHaveLength(3)
+  it("writes the reminder in the teacher's format, with the weekday and the Zoom link", () => {
+    const base = { name: 'زين', date: '2026-12-08', time: '18:30', today: '2026-12-07', teacherTz: 'Africa/Cairo' }
+    expect(studentReminderMessage({ ...base, link: 'https://us05web.zoom.us/j/81394866596' })).toBe(
+      ['🔔 السلام عليكم ورحمة الله وبركاته', 'نُذكركم بموعدنا الثلاثاء الساعة ٦:٣٠ م', '', 'Join Zoom Meeting', 'https://us05web.zoom.us/j/81394866596', '', 'ط/زين ✅'].join('\n'),
+    )
   })
 
-  it("writes the family a reminder with the student's local time", () => {
-    expect(studentReminderMessage({ name: 'يوسف', date: FRI, time: '17:00', today: FRI, teacherTz: 'Africa/Cairo', studentTz: 'Asia/Riyadh' })).toBe(
-      ['السلام عليكم ورحمة الله وبركاته', 'تذكير بحصة يوسف اليوم الساعة ٦:٠٠ م بتوقيت السعودية بإذن الله.', 'في انتظاركم 🌿'].join('\n'),
-    )
-    expect(studentReminderMessage({ name: 'عمر', date: '2026-11-28', time: '09:30', today: FRI, teacherTz: 'Africa/Cairo' })).toContain(
-      'تذكير بحصة عمر بكرة الساعة ٩:٣٠ ص بإذن الله.',
+  it('drops the link and its heading when there is no link', () => {
+    const without = studentReminderMessage({ name: 'يوسف', date: FRI, time: '17:00', today: FRI, teacherTz: 'Africa/Cairo' })
+    expect(without).toBe(['🔔 السلام عليكم ورحمة الله وبركاته', 'نُذكركم بموعدنا الجمعة الساعة ٥:٠٠ م', '', 'ط/يوسف ✅'].join('\n'))
+    const old = ['السلام عليكم', 'رابط الحلقة: {الرابط}', 'في انتظاركم'].join('\n')
+    expect(studentReminderMessage({ name: 'يوسف', date: FRI, time: '17:00', today: FRI, teacherTz: 'Africa/Cairo', template: old })).toBe('السلام عليكم\nفي انتظاركم')
+  })
+
+  it("uses the student's local time", () => {
+    expect(studentReminderMessage({ name: 'يوسف', date: FRI, time: '17:00', today: FRI, teacherTz: 'Africa/Cairo', studentTz: 'Asia/Riyadh' })).toContain(
+      'الساعة ٦:٠٠ م بتوقيت السعودية',
     )
   })
 })

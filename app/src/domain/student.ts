@@ -11,6 +11,8 @@ export type Student = {
   guardianPhone?: string
   /** The student's online lesson link (Zoom, Meet, …). */
   meetingLink?: string
+  /** Where lesson reminders go: a WhatsApp number or a WhatsApp group link. Empty = the guardian's number. */
+  reminderTo?: string
   timeZone?: string // empty = same as the teacher
   academyId: string | null // null = private student
   payMode?: PayMode // overrides the academy's mode
@@ -76,8 +78,7 @@ export function whatsappNumber(raw: string, studentTz: string | undefined, teach
   }
   const dial = (countryOf(studentTz) ?? countryOf(teacherTz))?.dialCode ?? ''
   if (digits.startsWith('0')) digits = dial + digits.slice(1)
-  else if (dial && !digits.startsWith(dial) && !COUNTRIES.some((c) => digits.startsWith(c.dialCode) && digits.length >= 11))
-    digits = dial + digits
+  else if (dial && !digits.startsWith(dial) && !COUNTRIES.some((c) => digits.startsWith(c.dialCode) && digits.length >= 11)) digits = dial + digits
   return digits.length >= 8 ? digits : null
 }
 
@@ -97,9 +98,7 @@ export function normalizeArabic(s: string): string {
 
 export function filterStudents(list: Student[], f: { status: StudentStatus; query: string }): Student[] {
   const q = normalizeArabic(f.query)
-  return list
-    .filter((s) => s.status === f.status && (!q || normalizeArabic(s.name).includes(q)))
-    .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+  return list.filter((s) => s.status === f.status && (!q || normalizeArabic(s.name).includes(q))).sort((a, b) => a.name.localeCompare(b.name, 'ar'))
 }
 
 /** A usable https link from what the teacher pasted («meet.google.com/abc» works too), or null. */
@@ -116,6 +115,20 @@ export function meetingUrl(raw: string | undefined): string | null {
   }
 }
 
+/** A WhatsApp group invite link («chat.whatsapp.com/…»), made https, or null. */
+export function whatsappGroupUrl(raw: string | undefined): string | null {
+  const m = raw?.trim().match(/(?:https?:\/\/)?chat\.whatsapp\.com\/([A-Za-z0-9]+)/i)
+  return m ? `https://chat.whatsapp.com/${m[1]}` : null
+}
+
+/** Where the student's lesson reminder is sent: their group, a chosen number, or the guardian's number. */
+export function reminderTarget(s: Pick<Student, 'reminderTo' | 'guardianPhone' | 'timeZone'>, teacherTz: string): { group: string } | { phone: string } | null {
+  const group = whatsappGroupUrl(s.reminderTo)
+  if (group) return { group }
+  const phone = (s.reminderTo?.trim() && whatsappNumber(s.reminderTo, s.timeZone, teacherTz)) || (s.guardianPhone ? whatsappNumber(s.guardianPhone, s.timeZone, teacherTz) : null)
+  return phone ? { phone } : null
+}
+
 /** The link to open for a lesson: the first of its students that has one. */
 export function lessonLink(studentIds: string[], students: Student[]): string | null {
   for (const id of studentIds) {
@@ -130,11 +143,11 @@ export type StudentErrors = Partial<Record<keyof StudentInput, string>>
 export function validateStudent(input: StudentInput): StudentErrors {
   const e: StudentErrors = {}
   if (!input.name.trim()) e.name = 'اكتب اسم الطالب.'
-  if (input.guardianPhone?.trim() && !whatsappNumber(input.guardianPhone, input.timeZone, 'Africa/Cairo'))
-    e.guardianPhone = 'الرقم قصير. اكتبه كاملًا، مثل 01012345678.'
+  if (input.guardianPhone?.trim() && !whatsappNumber(input.guardianPhone, input.timeZone, 'Africa/Cairo')) e.guardianPhone = 'الرقم قصير. اكتبه كاملًا، مثل 01012345678.'
+  if (input.reminderTo?.trim() && !whatsappGroupUrl(input.reminderTo) && !whatsappNumber(input.reminderTo, input.timeZone, 'Africa/Cairo'))
+    e.reminderTo = 'اكتب رقم واتساب كامل، أو الصق لينك الجروب (chat.whatsapp.com/…).'
   if (input.meetingLink?.trim() && !meetingUrl(input.meetingLink)) e.meetingLink = 'الرابط ده مش مظبوط. انسخه كامل من زوم أو ميت.'
   if (input.rate !== undefined && !(Number.isFinite(input.rate) && input.rate >= 0)) e.rate = 'السعر لازم يكون رقمًا موجبًا.'
-  if (input.age !== undefined && !(Number.isInteger(input.age) && input.age >= 3 && input.age <= 99))
-    e.age = 'العمر بين ٣ و٩٩ سنة.'
+  if (input.age !== undefined && !(Number.isInteger(input.age) && input.age >= 3 && input.age <= 99)) e.age = 'العمر بين ٣ و٩٩ سنة.'
   return e
 }

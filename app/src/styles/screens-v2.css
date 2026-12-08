@@ -1915,3 +1915,78 @@
   font-size: 1.5rem;
   font-weight: 800;
 }
+
+/* The student's teaching mushaf: tajweed rules in their colours. */
+.rule-brushes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.rule-brush {
+  border-color: var(--rule);
+  color: var(--rule);
+  padding: 0.25rem 0.75rem;
+}
+
+.rule-brush[aria-checked="true"] {
+  background: var(--rule);
+  color: #fff;
+}
+
+.qw.w-rule {
+  color: var(--rule);
+  box-shadow: inset 0 -0.13em 0 var(--rule);
+  border-radius: 0;
+}
+
+.qw.is-marked.mk-rule {
+  background: var(--rule);
+  color: #fff;
+}
+
+.rule-focus ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rule-focus li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rule-chip {
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  background: var(--rule);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
+.rule-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.rule-place {
+  padding: 0.1rem 0.5rem;
+  border: 1.5px solid var(--rule);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rule);
+  font-family: 'Amiri Quran', serif;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+
+.rule-focus {
+  margin-bottom: 0.6rem;
+}

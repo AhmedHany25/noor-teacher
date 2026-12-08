@@ -2,6 +2,7 @@
  * The star certificate: praise first («أحسنت يا …») in a gold frame with a medal, then the places to
  * focus on as gentle cards. Meant to encourage, especially after a lesson with few mistakes.
  */
+import { noteText } from '../../domain/tajweed'
 import { sortMistakes } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
@@ -103,7 +104,7 @@ export function stars(ctx: CanvasRenderingContext2D, input: CardInput, paint: bo
   // Each place as a soft card: the word, where it is, and the note.
   for (const m of mistakes) {
     const word = m.w !== undefined ? wordOf?.(m.s, m.a, m.w) : undefined
-    const fix = m.note?.trim()
+    const fix = noteText(m)
     ctx.font = `700 28px ${UI}`
     const noteLines = fix ? wrap(ctx, t(`📝 ${fix}`), W - PAD * 2 - 80) : []
     const h = 118 + noteLines.length * 42

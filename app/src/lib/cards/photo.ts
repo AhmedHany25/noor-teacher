@@ -2,6 +2,7 @@
  * The teacher's own picture as the background (made in Canva, a photo, anything), with the mistakes
  * written on it at the top, middle or bottom, on a light panel so they read on any picture.
  */
+import { noteText } from '../../domain/tajweed'
 import { sortMistakes } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
@@ -69,7 +70,7 @@ function writing(ctx: CanvasRenderingContext2D, input: CardInput, top: number, p
       }
     }
     y += 64
-    const fix = m.note?.trim()
+    const fix = noteText(m)
     if (fix) {
       ctx.font = `700 26px ${UI}`
       for (const line of wrap(ctx, t(`📝 ${fix}`), R - L)) {

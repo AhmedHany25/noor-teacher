@@ -1,3 +1,4 @@
+import type { TajweedRule } from './tajweed'
 import type { Session } from './attendance'
 import { guessDirection, nextStart, type Position, type Range } from './quran'
 
@@ -6,7 +7,15 @@ export type HomeworkStatus = 'done' | 'partial' | 'no'
 export type MistakeType = 'hifz' | 'tajweed' | 'pronunciation'
 
 /** A place in the Quran the student got wrong in this lesson; `w` = word index in the ayah (from the mushaf). */
-export type Mistake = { s: number; a: number; w?: number; type: MistakeType; note?: string }
+export type Mistake = {
+  s: number
+  a: number
+  w?: number
+  type: MistakeType
+  note?: string
+  /** A tajweed rule to watch on this word («خد بالك، هنا غنة»); shown in that rule's colour. */
+  rule?: TajweedRule
+}
 
 /** One game played in the lesson: answers judged right, right with help, and wrong. */
 export type GameResult = {
@@ -108,12 +117,17 @@ export function wordMistakeCounts(sessions: Session[], studentId: string, skipSe
   return m
 }
 
-/** Toggle a word mistake in a lesson's list: same word and type removes it, another type replaces it. */
-export function toggleWordMistake(list: Mistake[], m: Required<Pick<Mistake, 's' | 'a' | 'w' | 'type'>>): Mistake[] {
+/**
+ * Toggle a word mistake in a lesson's list: the same word with the same type and rule removes it;
+ * another type or rule replaces it (keeping its note).
+ */
+export function toggleWordMistake(list: Mistake[], m: Required<Pick<Mistake, 's' | 'a' | 'w' | 'type'>> & Pick<Mistake, 'rule'>): Mistake[] {
   const same = (x: Mistake) => x.s === m.s && x.a === m.a && x.w === m.w
   const existing = list.find(same)
   const rest = list.filter((x) => !same(x))
-  return existing?.type === m.type ? rest : [...rest, m]
+  if (existing && existing.type === m.type && (existing.rule ?? undefined) === (m.rule ?? undefined)) return rest
+  const next: Mistake = { s: m.s, a: m.a, w: m.w, type: m.type, ...(m.rule ? { rule: m.rule } : {}), ...(existing?.note ? { note: existing.note } : {}) }
+  return [...rest, next]
 }
 
 /** Ayahs with mistakes in two or more lessons, most frequent first. */
@@ -149,8 +163,6 @@ export function mistakeLog(sessions: Session[], studentId: string, opts: { surah
 
 /** Mistakes in the student's last lesson before `date` that they attended, or undefined when there is none. */
 export function previousMistakeCount(sessions: Session[], studentId: string, date: string): number | undefined {
-  const last = sessions
-    .filter((x) => x.date < date && x.attendance[studentId]?.status === 'p')
-    .sort((a, b) => b.date.localeCompare(a.date))[0]
+  const last = sessions.filter((x) => x.date < date && x.attendance[studentId]?.status === 'p').sort((a, b) => b.date.localeCompare(a.date))[0]
   return last ? (last.notes?.[studentId]?.mistakes?.length ?? 0) : undefined
 }

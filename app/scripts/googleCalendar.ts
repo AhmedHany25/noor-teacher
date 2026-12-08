@@ -20,6 +20,7 @@ type ApiEvent = {
   location?: string
   start?: { dateTime?: string }
   end?: { dateTime?: string }
+  reminders?: { useDefault?: boolean; overrides?: { method?: string; minutes?: number }[] }
   extendedProperties?: { private?: Record<string, string> }
 }
 
@@ -35,6 +36,13 @@ export function problemOf(status: number, body: string): CalendarProblem {
 
 /** The same lesson always gets the same id, so two runs can never add it twice. */
 export const eventId = (uid: string, key: string) => createHash('sha256').update(`${uid}|${key}`).digest('hex')
+
+/** The event's own reminders, sorted, or nothing when it follows the calendar's default. */
+export function storedReminders(e: Pick<ApiEvent, 'reminders'>): { remind?: number[] } {
+  if (!e.reminders || e.reminders.useDefault !== false) return {}
+  const remind = (e.reminders.overrides ?? []).map((o) => o.minutes ?? 0).sort((a, b) => a - b)
+  return { remind }
+}
 
 export async function calendarToken(serviceAccount: { client_email: string; private_key: string }): Promise<string> {
   const jwt = new JWT({ email: serviceAccount.client_email, key: serviceAccount.private_key, scopes: ['https://www.googleapis.com/auth/calendar.events'] })
@@ -82,6 +90,7 @@ export async function syncCalendar(input: {
         start: Date.parse(e.start?.dateTime ?? ''),
         end: Date.parse(e.end?.dateTime ?? ''),
         ...(e.location ? { place: e.location } : {}),
+        ...storedReminders(e),
       })
     }
     page = data.nextPageToken ?? ''
@@ -97,6 +106,7 @@ export async function syncCalendar(input: {
       end: { dateTime: new Date(e.end).toISOString(), timeZone: 'Africa/Cairo' },
       status: 'confirmed',
       ...(e.place ? { location: e.place } : {}),
+      reminders: e.remind ? { useDefault: false, overrides: e.remind.map((minutes) => ({ method: 'popup', minutes })) } : { useDefault: true },
       extendedProperties: { private: { noorUid: uid, noorKey: e.key } },
     }
     // Google keeps the id of a deleted event: inserting it again says 409, updating brings it back.

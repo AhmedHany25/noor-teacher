@@ -2,14 +2,14 @@ import { useAcademies, useData, useGroups, useProfile, useReminderMarks, useStud
 import { DEFAULT_TIME_ZONE } from '../domain/countries'
 import { time12 } from '../domain/schedule'
 import { studentReminderMessage, studentRemindersFor } from '../domain/studentReminders'
-import { whatsappNumber } from '../domain/student'
+import { reminderTarget } from '../domain/student'
 import { useClock } from '../lib/clock'
 import { toArabicDigits } from '../lib/format'
 import { Avatar } from './Avatar'
 
 /** Today's reminders to families (academies that require them), each one tap to WhatsApp. */
 export function StudentRemindersCard() {
-  const { repos } = useData()
+  const { repos, notify } = useData()
   const { today, nowTime, timeZone } = useClock()
   const { items: groups } = useGroups()
   const { items: students } = useStudents()
@@ -41,8 +41,18 @@ export function StudentRemindersCard() {
           const s = students.find((x) => x.id === r.studentId)!
           const sent = marks.some((m) => m.id === r.key)
           const due = r.dueTime <= nowTime
-          const phone = s.guardianPhone ? whatsappNumber(s.guardianPhone, s.timeZone, DEFAULT_TIME_ZONE) : null
-          const text = studentReminderMessage({ name: s.name, date: r.date, time: r.time, today, teacherTz: timeZone, studentTz: s.timeZone, link: s.meetingLink, template: profile.reminderTemplate ?? undefined })
+          const to = reminderTarget(s, DEFAULT_TIME_ZONE)
+          const group = to && 'group' in to ? to.group : null
+          const text = studentReminderMessage({
+            name: s.name,
+            date: r.date,
+            time: r.time,
+            today,
+            teacherTz: timeZone,
+            studentTz: s.timeZone,
+            link: s.meetingLink,
+            template: profile.reminderTemplate ?? undefined,
+          })
           return (
             <li key={r.key} className={sent ? 'reminder is-sent' : due ? 'reminder is-due' : 'reminder'}>
               <Avatar name={s.name} size="sm" />
@@ -58,13 +68,20 @@ export function StudentRemindersCard() {
               ) : (
                 <a
                   className="btn btn-quiet btn-wa"
-                  href={`https://wa.me/${phone ?? ''}?text=${encodeURIComponent(text)}`}
+                  // A group can't take ready text from a link: the message is copied, then pasted there.
+                  href={group ?? `https://wa.me/${to && 'phone' in to ? to.phone : ''}?text=${encodeURIComponent(text)}`}
                   target="_blank"
                   rel="noreferrer"
-                  aria-label={`ذكّر ${s.name}`}
-                  onClick={() => repos.reminderMarks.put(r.key, { sentAt: Date.now() })}
+                  aria-label={`ذكّر ${s.name}${group ? ' في الجروب' : ''}`}
+                  onClick={() => {
+                    repos.reminderMarks.put(r.key, { sentAt: Date.now() })
+                    if (group) {
+                      void navigator.clipboard?.writeText(text).catch(() => {})
+                      notify('اتنسخت الرسالة، الصقها في الجروب')
+                    }
+                  }}
                 >
-                  ذكّر
+                  {group ? 'ذكّر في الجروب' : 'ذكّر'}
                 </a>
               )}
             </li>

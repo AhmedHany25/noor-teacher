@@ -1,3 +1,4 @@
+import { noteText } from '../domain/tajweed'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useData } from '../data/data'
@@ -253,7 +254,7 @@ function MistakesField({
                 <span>
                   {surahName(m.s)} {toArabicDigits(m.a)}
                   {m.w !== undefined && quran && <span className="mistake-word"> «{ayahWords(quran, m.s, m.a)[m.w]?.text}»</span>}
-                  {m.note && <span className="mistake-note"> · ملاحظة: {m.note}</span>}
+                  {noteText(m) && <span className="mistake-note"> · {noteText(m)}</span>}
                 </span>
                 {repeated(m) && <span className="tag tag-warn">متكررة</span>}
                 <button type="button" className="link-btn" aria-label="حذف الخطأ" onClick={() => onChange(mistakes.filter((_, j) => j !== i))}>
