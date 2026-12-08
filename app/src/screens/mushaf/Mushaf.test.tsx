@@ -42,14 +42,13 @@ describe('Mushaf', () => {
     await userEvent.click(within(text).getAllByRole('button')[2])
     expect(repos.sessions.all()[0].notes?.s1?.mistakes).toEqual([{ s: 112, a: 1, w: 2, type: 'hifz' }])
 
-    await userEvent.click(screen.getByRole('radio', { name: 'تجويد' }))
+    expect(screen.queryByRole('radio', { name: 'تجويد' })).not.toBeInTheDocument()
     await userEvent.click(within(screen.getByRole('article')).getAllByRole('button')[5])
     expect(repos.sessions.all()[0].notes?.s1?.mistakes).toHaveLength(2)
     expect(screen.getByRole('radiogroup', { name: 'نوع الغلطة' })).toHaveTextContent('غلطات حصة النهارده: ٢')
 
-    await userEvent.click(screen.getByRole('radio', { name: 'حفظ' }))
     await userEvent.click(within(screen.getByRole('article')).getAllByRole('button')[2])
-    expect(repos.sessions.all()[0].notes?.s1?.mistakes).toEqual([{ s: 112, a: 2, w: 1, type: 'tajweed' }])
+    expect(repos.sessions.all()[0].notes?.s1?.mistakes).toEqual([{ s: 112, a: 2, w: 1, type: 'hifz' }])
   })
 
   it('shows the surah mistakes from earlier lessons, marks a whole surah to review and keeps the right reading', async () => {
@@ -66,13 +65,14 @@ describe('Mushaf', () => {
     expect(repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes?.s1?.reviewSurahs).toEqual([112])
 
     await userEvent.click(within(log).getByRole('tab', { name: 'الحصة دي (١)' }))
-    const fix = within(log).getByRole('combobox', { name: /^الصح في/ })
+    const fix = within(log).getByRole('textbox', { name: /^ملاحظة على/ })
+    await userEvent.click(fix)
+    await userEvent.click(within(log).getByRole('button', { name: 'قلقلة' }))
+    expect(repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes?.s1).toMatchObject({ mistakes: [{ s: 112, a: 1, w: 2, note: 'قلقلة' }], reviewSurahs: [112] })
+    await userEvent.clear(fix)
     await userEvent.type(fix, 'بالضم')
     fix.blur()
-    expect(repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes?.s1).toMatchObject({
-      mistakes: [{ s: 112, a: 1, w: 2, type: 'pronunciation', note: 'بالضم' }],
-      reviewSurahs: [112],
-    })
+    expect(repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes?.s1?.mistakes?.[0].note).toBe('بالضم')
   })
 
   it('keeps a red line under an old mistake until the teacher clears it', async () => {
@@ -85,7 +85,7 @@ describe('Mushaf', () => {
     expect(repos.students.all()[0].clearedWords).toEqual({ '112:1:2': '2026-11-27' })
     expect(within(screen.getByRole('article')).getAllByRole('button')[2]).not.toHaveClass('w-c1')
     expect(repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes).toBeUndefined()
-    await userEvent.click(screen.getByRole('radio', { name: 'حفظ' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'غلطة' }))
   })
 
   it("marks straight away during today's lesson, recording the student present", async () => {

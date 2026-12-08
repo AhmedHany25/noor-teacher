@@ -7,7 +7,7 @@ import type { Session } from '../../domain/attendance'
 import { findLessonTarget, noteWrite } from '../../domain/lessonTarget'
 import { basmala, hasBasmalaHeading, type QuranText } from '../../domain/mushaf'
 import { JUZ_STARTS, SURAH_PAGE, juzOf, letterBudget, pageStarts, surahUnits, type Unit } from '../../domain/mushafPages'
-import { MISTAKE_TEXT, mistakeCounts, toggleWordMistake, wordMistakeCounts, type Mistake, type MistakeType } from '../../domain/notes'
+import { mistakeCounts, toggleWordMistake, wordMistakeCounts, type Mistake } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { MistakeLog } from './MistakeLog'
 import { SURAHS } from '../../domain/surahs'
@@ -18,14 +18,16 @@ import { useQuran } from '../../lib/quranText'
 const SIZES = [20, 23, 26, 30, 34, 40] // px
 const PREFS_KEY = 'noor-mushaf'
 
-/** A mistake kind, or the eraser that takes the red line off an old mistake the student fixed. */
-type Brush = MistakeType | 'clear'
+/** Mark a mistake, or the eraser that takes the red line off an old mistake the student fixed. */
+type Brush = 'hifz' | 'clear'
 type Prefs = { size: number; brush: Brush; s: number; a: number }
 
 function loadPrefs(): Prefs {
   const fallback: Prefs = { size: window.innerWidth < 520 ? 1 : 2, brush: 'hifz', s: 1, a: 1 }
   try {
-    return { ...fallback, ...(JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>) }
+    const saved = { ...fallback, ...(JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>) }
+    // Mistakes have one kind now; older saved kinds (تجويد، نطق) mark a plain mistake.
+    return { ...saved, brush: saved.brush === 'clear' ? 'clear' : 'hifz' }
   } catch {
     return fallback
   }
@@ -166,7 +168,7 @@ export function MushafScreen() {
           marking
             ? prefs.brush === 'clear'
               ? `${student!.name}: دوسة على كلمة عليها خط أحمر = اتصلحت، والخط يتشال`
-              : `${student!.name}: دوسة على الكلمة = غلطة ${MISTAKE_TEXT[prefs.brush]}`
+              : `${student!.name}: دوسة على الكلمة = غلطة`
             : student
               ? `الكلمات اللي غلط فيها ${student.name} قبل كده تحتها خط أحمر`
               : undefined
@@ -223,11 +225,9 @@ export function MushafScreen() {
 
       {marking ? (
         <div className="mushaf-brush card" role="radiogroup" aria-label="نوع الغلطة">
-          {(Object.keys(MISTAKE_TEXT) as MistakeType[]).map((k) => (
-            <button key={k} type="button" role="radio" aria-checked={prefs.brush === k} className={`brush mk-${k}`} onClick={() => setPrefs({ brush: k })}>
-              {MISTAKE_TEXT[k]}
-            </button>
-          ))}
+          <button type="button" role="radio" aria-checked={prefs.brush === 'hifz'} className="brush mk-hifz" onClick={() => setPrefs({ brush: 'hifz' })}>
+            غلطة
+          </button>
           <button type="button" role="radio" aria-checked={prefs.brush === 'clear'} className="brush brush-clear" onClick={() => setPrefs({ brush: 'clear' })}>
             ✓ اتصلحت
           </button>

@@ -125,16 +125,15 @@ describe('Mistakes', () => {
     const add = within(card).getByRole('group', { name: 'إضافة خطأ' })
     await userEvent.selectOptions(within(add).getByLabelText('سورة الخطأ'), '78')
     await userEvent.type(within(add).getByLabelText('آية الخطأ'), '12')
-    await userEvent.click(within(add).getByRole('radio', { name: 'تجويد' }))
     await userEvent.click(within(add).getByRole('button', { name: 'إضافة' }))
 
     const list = within(card).getByRole('list', { name: 'أخطاء الحصة' })
     expect(list).toHaveTextContent('النبأ ١٢')
-    expect(list).toHaveTextContent('تجويد')
+    expect(list).not.toHaveTextContent('تجويد')
     expect(list).toHaveTextContent('متكررة')
 
     await userEvent.click(within(card).getByRole('button', { name: 'حفظ الملاحظات' }))
-    expect(repos.sessions.all().find((s) => s.id === `g1_${FRI}`)?.notes?.s1.mistakes).toEqual([{ s: 78, a: 12, type: 'tajweed' }])
+    expect(repos.sessions.all().find((s) => s.id === `g1_${FRI}`)?.notes?.s1.mistakes).toEqual([{ s: 78, a: 12, type: 'hifz' }])
   })
 })
 

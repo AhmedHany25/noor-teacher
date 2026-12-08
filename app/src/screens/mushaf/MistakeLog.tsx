@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Session } from '../../domain/attendance'
 import { ayahWords, type QuranText } from '../../domain/mushaf'
-import { MISTAKE_TEXT, mistakeLog, sortMistakes, type Mistake } from '../../domain/notes'
+import { mistakeLog, sortMistakes, type Mistake } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { longDate, toArabicDigits } from '../../lib/format'
 
@@ -125,34 +125,10 @@ export function MistakeLog({
       {tab === 'lesson' &&
         (lessonMistakes.length ? (
           <>
-            <p className="field-hint">اكتب الصح جنب الكلمة لو حابب، وهيظهر في رسالة ولي الأمر والصورة.</p>
-            <datalist id="fix-hints">
-              {FIX_HINTS.map((h) => (
-                <option key={h} value={h} />
-              ))}
-            </datalist>
+            <p className="field-hint">لو حابب، اختار ملاحظة جاهزة أو اكتب بنفسك. هتظهر في رسالة ولي الأمر والصورة.</p>
             <ul className="log-fixes">
               {sortMistakes(lessonMistakes).map((m) => (
-                <li key={`${m.s}:${m.a}:${m.w}`} className={`mk-${m.type}`}>
-                  <button type="button" className="log-fix-word" onClick={() => onGo(m.s, m.a)}>
-                    <b>{word(m) ?? `آية ${toArabicDigits(m.a)}`}</b>
-                    <span>
-                      {surahName(m.s)} {toArabicDigits(m.a)} · {MISTAKE_TEXT[m.type]}
-                    </span>
-                  </button>
-                  {onFix && (
-                    <input
-                      type="text"
-                      list="fix-hints"
-                      aria-label={`الصح في ${word(m) ?? `آية ${toArabicDigits(m.a)}`}`}
-                      placeholder={m.type === 'tajweed' ? 'الحكم الصح، مثلًا غنة' : m.type === 'pronunciation' ? 'النطق الصح، مثلًا بالضم' : 'ملاحظة (اختياري)'}
-                      defaultValue={m.note ?? ''}
-                      onBlur={(e) => {
-                        if (e.target.value.trim() !== (m.note ?? '')) onFix(m, e.target.value.trim())
-                      }}
-                    />
-                  )}
-                </li>
+                <FixRow key={`${m.s}:${m.a}:${m.w}`} m={m} word={word(m)} onGo={onGo} onFix={onFix} />
               ))}
             </ul>
           </>
@@ -160,5 +136,62 @@ export function MistakeLog({
           <p className="field-hint">لسه مفيش غلطات في الحصة دي. دوس على الكلمة في المصحف عشان تسجّلها.</p>
         ))}
     </section>
+  )
+}
+
+/** One of this lesson's mistakes: the word, then an optional note picked from the list or typed. */
+function FixRow({ m, word, onGo, onFix }: { m: Mistake; word: string | undefined; onGo: (s: number, a: number) => void; onFix: ((m: Mistake, note: string) => void) | undefined }) {
+  const [text, setText] = useState(m.note ?? '')
+  const [open, setOpen] = useState(false)
+  const label = word ?? `آية ${toArabicDigits(m.a)}`
+  const save = (v: string) => {
+    if (v.trim() !== (m.note ?? '')) onFix?.(m, v.trim())
+  }
+  return (
+    <li className="mk-hifz">
+      <button type="button" className="log-fix-word" onClick={() => onGo(m.s, m.a)}>
+        <b>{label}</b>
+        <span>
+          {surahName(m.s)} {toArabicDigits(m.a)}
+        </span>
+      </button>
+      {onFix && (
+        <div className="log-fix-note">
+          <input
+            type="text"
+            aria-label={`ملاحظة على ${label}`}
+            placeholder="ملاحظة (اختياري)"
+            value={text}
+            onFocus={() => setOpen(true)}
+            onChange={(e) => setText(e.target.value)}
+            onBlur={() => {
+              save(text)
+              setOpen(false)
+            }}
+          />
+          {open && (
+            <div className="fix-picks" role="group" aria-label={`ملاحظات جاهزة لـ${label}`}>
+              {FIX_HINTS.map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  className="fix-pick"
+                  aria-pressed={text === h}
+                  // Keep the input from losing the value before the tap lands.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setText(h)
+                    save(h)
+                    setOpen(false)
+                  }}
+                >
+                  {h}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </li>
   )
 }

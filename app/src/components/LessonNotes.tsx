@@ -2,19 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useData } from '../data/data'
 import type { Session } from '../domain/attendance'
-import {
-  HOMEWORK_TEXT,
-  MISTAKE_TEXT,
-  RATING_TEXT,
-  mistakeCounts,
-  previousHomework,
-  suggestedStart,
-  type HomeworkStatus,
-  type LessonNote,
-  type Mistake,
-  type MistakeType,
-  type Rating,
-} from '../domain/notes'
+import { HOMEWORK_TEXT, RATING_TEXT, mistakeCounts, previousHomework, suggestedStart, type HomeworkStatus, type LessonNote, type Mistake, type Rating } from '../domain/notes'
 import { ayahCount, surahName, validRange, type Position, type Range } from '../domain/quran'
 import { SURAHS } from '../domain/surahs'
 import { ayahWords } from '../domain/mushaf'
@@ -107,7 +95,10 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
   const [error, setError] = useState('')
   const [mistakes, setMistakes] = useState<Mistake[]>(saved?.mistakes ?? [])
   // Mistakes on each ayah in other lessons, to flag repeats.
-  const before = mistakeCounts(sessions.filter((x) => x.id !== session.id), student.id)
+  const before = mistakeCounts(
+    sessions.filter((x) => x.id !== session.id),
+    student.id,
+  )
 
   function save() {
     const m = rangeOf(mem)
@@ -167,14 +158,9 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
         </button>
       )}
 
-      <MushafLink session={session} studentId={student.id} draft={mem.fs ? mem : rev ?? mem} />
+      <MushafLink session={session} studentId={student.id} draft={mem.fs ? mem : (rev ?? mem)} />
 
-      <MistakesField
-        mistakes={mistakes}
-        onChange={setMistakes}
-        defaultSurah={mem.fs || (rev?.fs ?? '')}
-        repeated={(m) => (before.get(`${m.s}:${m.a}`) ?? 0) > 0}
-      />
+      <MistakesField mistakes={mistakes} onChange={setMistakes} defaultSurah={mem.fs || (rev?.fs ?? '')} repeated={(m) => (before.get(`${m.s}:${m.a}`) ?? 0) > 0} />
 
       <fieldset className="field">
         <legend>التقييم</legend>
@@ -241,7 +227,6 @@ function MistakesField({
 }) {
   const [surah, setSurah] = useState(defaultSurah)
   const [ayah, setAyah] = useState('')
-  const [type, setType] = useState<MistakeType>('hifz')
   const [error, setError] = useState('')
   const { quran } = useQuran()
   const s = Number(surah || defaultSurah)
@@ -253,7 +238,7 @@ function MistakesField({
       return
     }
     setError('')
-    onChange([...mistakes, { s, a, type }])
+    onChange([...mistakes, { s, a, type: 'hifz' }])
     setAyah('')
   }
 
@@ -269,7 +254,6 @@ function MistakesField({
                   {surahName(m.s)} {toArabicDigits(m.a)}
                   {m.w !== undefined && quran && <span className="mistake-word"> «{ayahWords(quran, m.s, m.a)[m.w]?.text}»</span>}
                 </span>
-                <span className="mistake-type">{MISTAKE_TEXT[m.type]}</span>
                 {repeated(m) && <span className="tag tag-warn">متكررة</span>}
                 <button type="button" className="link-btn" aria-label="حذف الخطأ" onClick={() => onChange(mistakes.filter((_, j) => j !== i))}>
                   ×
@@ -278,7 +262,7 @@ function MistakesField({
             ))}
           </ul>
         )}
-          <div className="range-row mistake-row">
+        <div className="range-row mistake-row">
           <select aria-label="سورة الخطأ" value={surah || defaultSurah} onChange={(e) => setSurah(e.target.value)}>
             <option value="">اختر السورة</option>
             {SURAH_OPTIONS}
@@ -286,14 +270,6 @@ function MistakesField({
           <input aria-label="آية الخطأ" type="number" inputMode="numeric" min={1} placeholder="آية" value={ayah} onChange={(e) => setAyah(e.target.value)} />
         </div>
         <div className="mistake-row2">
-          <div className="segmented">
-            {(Object.keys(MISTAKE_TEXT) as MistakeType[]).map((k) => (
-              <label key={k} className="segment">
-                <input type="radio" checked={type === k} onChange={() => setType(k)} />
-                <span>{MISTAKE_TEXT[k]}</span>
-              </label>
-            ))}
-          </div>
           <button type="button" className="btn btn-quiet" onClick={add}>
             إضافة
           </button>
