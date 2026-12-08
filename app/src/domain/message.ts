@@ -23,7 +23,7 @@ export function focusLines(mistakes: Mistake[], reviewSurahs: number[], wordOf?:
       }
       const word = m.w !== undefined ? wordOf?.(m.s, m.a, m.w) : undefined
       const fix = m.note?.trim()
-      out.push(`${ar(++n)}. آية ${ar(m.a)}${word ? `: «${word}»` : ''}${fix ? ` ← الصحيح: ${fix}` : ''}`)
+      out.push(`${ar(++n)}. آية ${ar(m.a)}${word ? `: «${word}»` : ''}${fix ? ` ← ملاحظة: ${fix}` : ''}`)
     }
   }
   if (reviewSurahs.length) {

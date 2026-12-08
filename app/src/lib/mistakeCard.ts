@@ -210,7 +210,7 @@ function layout(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean,
     const fix = m.note?.trim()
     if (fix) {
       ctx.font = `700 30px ${UI}`
-      for (const line of wrap(ctx, `✔ الصح: ${fix}`, RIGHT - PAD - 70)) {
+      for (const line of wrap(ctx, `📝 ملاحظة: ${fix}`, RIGHT - PAD - 70)) {
         if (paint) {
           ctx.fillStyle = '#1f9a6a'
           ctx.fillText(line, RIGHT - 70, y - 14)

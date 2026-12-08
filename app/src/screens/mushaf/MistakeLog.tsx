@@ -67,7 +67,7 @@ export function MistakeLog({
           {withSurah ? `${surahName(m.s)} ` : 'آية '}
           {toArabicDigits(m.a)}
         </span>
-        {m.note && <small>الصح: {m.note}</small>}
+        {m.note && <small>ملاحظة: {m.note}</small>}
       </button>
     </li>
   )

@@ -59,7 +59,7 @@ describe('Mushaf', () => {
     const log = screen.getByRole('region', { name: 'سجل الأخطاء' })
     expect(within(log).getByRole('tab', { name: 'السورة دي قبل كده (١)' })).toHaveAttribute('aria-selected', 'true')
     expect(log).toHaveTextContent('آية ٣')
-    expect(log).toHaveTextContent('الصح: قلقلة')
+    expect(log).toHaveTextContent('ملاحظة: قلقلة')
 
     await userEvent.click(screen.getByRole('button', { name: /سورة الإخلاص كلها تحتاج مراجعة/ }))
     expect(repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes?.s1?.reviewSurahs).toEqual([112])
