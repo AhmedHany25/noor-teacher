@@ -18,7 +18,9 @@ import { useQuran } from '../../lib/quranText'
 const SIZES = [20, 23, 26, 30, 34, 40] // px
 const PREFS_KEY = 'noor-mushaf'
 
-type Prefs = { size: number; brush: MistakeType; s: number; a: number }
+/** A mistake kind, or the eraser that takes the red line off an old mistake the student fixed. */
+type Brush = MistakeType | 'clear'
+type Prefs = { size: number; brush: Brush; s: number; a: number }
 
 function loadPrefs(): Prefs {
   const fallback: Prefs = { size: window.innerWidth < 520 ? 1 : 2, brush: 'hifz', s: 1, a: 1 }
@@ -94,7 +96,7 @@ export function MushafScreen() {
   const marking = !!target
 
   const lessonMistakes: Mistake[] = useMemo(() => (student ? (session?.notes?.[student.id]?.mistakes ?? []) : []), [student, session])
-  const wordCounts = useMemo(() => (student ? wordMistakeCounts(sessions, student.id, session?.id) : new Map<string, number>()), [sessions, student, session])
+  const wordCounts = useMemo(() => (student ? wordMistakeCounts(sessions, student.id, session?.id, student.clearedWords) : new Map<string, number>()), [sessions, student, session])
   const ayahCounts = useMemo(
     () =>
       student
@@ -130,6 +132,14 @@ export function MushafScreen() {
   }
 
   function tapWord(a: number, w: number) {
+    if (prefs.brush === 'clear') {
+      if (!student) return
+      const key = `${s}:${a}:${w}`
+      if (!wordCounts.get(key)) return notify('الكلمة دي مفيهاش خط أحمر')
+      repos.students.patch(student.id, { clearedWords: { ...student.clearedWords, [key]: today } })
+      notify('اتشال الخط. لو غلط فيها تاني هيرجع')
+      return
+    }
     saveMarks(toggleWordMistake(lessonMistakes, { s, a, w, type: prefs.brush }), reviewSurahs)
   }
 
@@ -152,7 +162,15 @@ export function MushafScreen() {
     <div className="mushaf-screen">
       <PageHeader
         title="المصحف"
-        subtitle={marking ? `${student!.name}: دوسة على الكلمة = غلطة ${MISTAKE_TEXT[prefs.brush]}` : student ? `أخطاء ${student.name} القديمة ملوّنة` : undefined}
+        subtitle={
+          marking
+            ? prefs.brush === 'clear'
+              ? `${student!.name}: دوسة على كلمة عليها خط أحمر = اتصلحت، والخط يتشال`
+              : `${student!.name}: دوسة على الكلمة = غلطة ${MISTAKE_TEXT[prefs.brush]}`
+            : student
+              ? `الكلمات اللي غلط فيها ${student.name} قبل كده تحتها خط أحمر`
+              : undefined
+        }
         action={
           back && (
             <Link to={back} className="btn btn-ghost-light">
@@ -210,6 +228,9 @@ export function MushafScreen() {
               {MISTAKE_TEXT[k]}
             </button>
           ))}
+          <button type="button" role="radio" aria-checked={prefs.brush === 'clear'} className="brush brush-clear" onClick={() => setPrefs({ brush: 'clear' })}>
+            ✓ اتصلحت
+          </button>
           <button type="button" className="brush brush-review" aria-pressed={reviewSurahs.includes(s)} onClick={toggleReview}>
             🔁 سورة {surahName(s)} كلها تحتاج مراجعة
           </button>

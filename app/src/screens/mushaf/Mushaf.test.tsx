@@ -36,11 +36,7 @@ const NOW = new Date(2026, 10, 27, 18, 0)
 
 describe('Mushaf', () => {
   it('records a mistake with one tap using the chosen kind, and removes it with a second tap', async () => {
-    const { repos } = renderApp(
-      '/mushaf?session=g_2026-11-27&student=s1&s=112&a=1&to=4',
-      { students: [yusuf], groups: [group], sessions: [lesson('2026-11-27')] },
-      { now: NOW },
-    )
+    const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112&a=1&to=4', { students: [yusuf], groups: [group], sessions: [lesson('2026-11-27')] }, { now: NOW })
     const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
     expect(within(text).getAllByRole('button')).toHaveLength(15) // al-Ikhlas: 4 + 2 + 4 + 5 words
     await userEvent.click(within(text).getAllByRole('button')[2])
@@ -73,7 +69,23 @@ describe('Mushaf', () => {
     const fix = within(log).getByRole('combobox', { name: /^الصح في/ })
     await userEvent.type(fix, 'بالضم')
     fix.blur()
-    expect(repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes?.s1).toMatchObject({ mistakes: [{ s: 112, a: 1, w: 2, type: 'pronunciation', note: 'بالضم' }], reviewSurahs: [112] })
+    expect(repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes?.s1).toMatchObject({
+      mistakes: [{ s: 112, a: 1, w: 2, type: 'pronunciation', note: 'بالضم' }],
+      reviewSurahs: [112],
+    })
+  })
+
+  it('keeps a red line under an old mistake until the teacher clears it', async () => {
+    const old = lesson('2026-11-20', { notes: { s1: { mistakes: [{ s: 112, a: 1, w: 2, type: 'hifz' }] } } })
+    const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [old, lesson('2026-11-27')] }, { now: NOW })
+    const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
+    expect(within(text).getAllByRole('button')[2]).toHaveClass('w-c1')
+    await userEvent.click(screen.getByRole('radio', { name: '✓ اتصلحت' }))
+    await userEvent.click(within(text).getAllByRole('button')[2])
+    expect(repos.students.all()[0].clearedWords).toEqual({ '112:1:2': '2026-11-27' })
+    expect(within(screen.getByRole('article')).getAllByRole('button')[2]).not.toHaveClass('w-c1')
+    expect(repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes).toBeUndefined()
+    await userEvent.click(screen.getByRole('radio', { name: 'حفظ' }))
   })
 
   it("marks straight away during today's lesson, recording the student present", async () => {

@@ -63,6 +63,9 @@ describe('word mistakes', () => {
     expect(wordMistakeCounts(list, 's1').get('78:5:2')).toBe(2)
     expect(wordMistakeCounts(list, 's1', 'g_2026-11-08').get('78:5:2')).toBe(1)
     expect(wordMistakeCounts(list, 's1').size).toBe(1)
+    // Cleared by the teacher after the last of them: no line until a new mistake there.
+    expect(wordMistakeCounts(list, 's1', undefined, { '78:5:2': '2026-12-31' }).size).toBe(0)
+    expect(wordMistakeCounts(list, 's1', undefined, { '78:5:2': '2026-11-01' }).get('78:5:2')).toBe(1)
   })
 
   it('toggles a word: same type removes it, another type replaces it', () => {

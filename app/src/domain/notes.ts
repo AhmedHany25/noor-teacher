@@ -90,14 +90,18 @@ export function mistakeCounts(sessions: Session[], studentId: string): Map<strin
   return m
 }
 
-/** How many lessons had a mistake on each word, for this student. Key: "s:a:w". Optionally skip one session. */
-export function wordMistakeCounts(sessions: Session[], studentId: string, skipSessionId?: string): Map<string, number> {
+/**
+ * How many lessons had a mistake on each word, for this student. Key: "s:a:w". Optionally skip one session.
+ * Words the teacher cleared only count lessons after the day they were cleared.
+ */
+export function wordMistakeCounts(sessions: Session[], studentId: string, skipSessionId?: string, cleared: Record<string, string> = {}): Map<string, number> {
   const m = new Map<string, number>()
   for (const s of sessions) {
     if (s.id === skipSessionId) continue
     for (const x of s.notes?.[studentId]?.mistakes ?? []) {
       if (x.w === undefined) continue
       const k = `${x.s}:${x.a}:${x.w}`
+      if (cleared[k] && s.date <= cleared[k]) continue
       m.set(k, (m.get(k) ?? 0) + 1)
     }
   }

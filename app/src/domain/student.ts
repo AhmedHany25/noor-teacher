@@ -30,6 +30,8 @@ export type Student = {
   deletedAt?: number
   /** When each monthly report was sent to the parent: month (YYYY-MM) → ms since epoch. */
   reportsSent?: Record<string, number>
+  /** Old word mistakes the teacher marked as fixed: "s:a:w" → day cleared. A new mistake there after that day shows again. */
+  clearedWords?: Record<string, string>
 }
 
 /** The editable part of a student (what the form produces). */
