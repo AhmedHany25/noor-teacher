@@ -1480,7 +1480,6 @@
 /* Old mistakes: a red line under the word until the teacher clears it; thicker when repeated. */
 .w-c1 { box-shadow: inset 0 -0.13em 0 #ff5a52; border-radius: 0; }
 .w-c3 { box-shadow: inset 0 -0.18em 0 #ff5a52; background: rgba(255, 90, 82, 0.16); border-radius: 6px 6px 0 0; }
-.brush-clear[aria-checked="true"] { background: #1f9a6a; border-color: #1f9a6a; color: #fff; }
 .qw.is-marked { color: #fff; }
 .qw.is-marked.mk-hifz { background: #d64541; }
 .qw.is-marked.mk-tajweed { background: #e8961e; }

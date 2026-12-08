@@ -45,7 +45,7 @@ describe('Mushaf', () => {
     expect(screen.queryByRole('radio', { name: 'تجويد' })).not.toBeInTheDocument()
     await userEvent.click(within(screen.getByRole('article')).getAllByRole('button')[5])
     expect(repos.sessions.all()[0].notes?.s1?.mistakes).toHaveLength(2)
-    expect(screen.getByRole('radiogroup', { name: 'نوع الغلطة' })).toHaveTextContent('غلطات حصة النهارده: ٢')
+    expect(screen.getByRole('group', { name: 'غلطات الحصة' })).toHaveTextContent('غلطات حصة النهارده: ٢')
 
     await userEvent.click(within(screen.getByRole('article')).getAllByRole('button')[2])
     expect(repos.sessions.all()[0].notes?.s1?.mistakes).toEqual([{ s: 112, a: 2, w: 1, type: 'hifz' }])
@@ -80,12 +80,14 @@ describe('Mushaf', () => {
     const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [old, lesson('2026-11-27')] }, { now: NOW })
     const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
     expect(within(text).getAllByRole('button')[2]).toHaveClass('w-c1')
-    await userEvent.click(screen.getByRole('radio', { name: '✓ اتصلحت' }))
+    expect(screen.queryByRole('radio', { name: '✓ اتصلحت' })).not.toBeInTheDocument()
+    // First tap: a mistake again today. Second tap: taken off, and the old red line with it.
     await userEvent.click(within(text).getAllByRole('button')[2])
+    expect(repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes?.s1?.mistakes).toHaveLength(1)
+    await userEvent.click(within(screen.getByRole('article')).getAllByRole('button')[2])
     expect(repos.students.all()[0].clearedWords).toEqual({ '112:1:2': '2026-11-27' })
     expect(within(screen.getByRole('article')).getAllByRole('button')[2]).not.toHaveClass('w-c1')
-    expect(repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes).toBeUndefined()
-    await userEvent.click(screen.getByRole('radio', { name: 'غلطة' }))
+    expect(repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes?.s1?.mistakes).toBeUndefined()
   })
 
   it("marks straight away during today's lesson, recording the student present", async () => {
@@ -107,7 +109,7 @@ describe('Mushaf', () => {
       { now: NOW },
     )
     const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
-    expect(screen.getByRole('radiogroup', { name: 'نوع الغلطة' })).toHaveTextContent('غلطات حصة الاثنين، ٢٣ نوفمبر')
+    expect(screen.getByRole('group', { name: 'غلطات الحصة' })).toHaveTextContent('غلطات حصة الاثنين، ٢٣ نوفمبر')
     await userEvent.click(within(text).getAllByRole('button')[1])
     expect(repos.sessions.all()[0].notes?.s1?.mistakes).toEqual([{ s: 112, a: 1, w: 1, type: 'hifz' }])
   })
