@@ -43,6 +43,8 @@ export type LessonNote = {
   /** Whole surahs that need reviewing again, not just certain words. */
   reviewSurahs?: number[]
   games?: GameResult[]
+  /** The lesson's passage in the mushaf: it opens there and the rest is dimmed. */
+  passage?: { s: number; from: number; to: number }
 }
 
 export const RATING_TEXT: Record<Rating, string> = {

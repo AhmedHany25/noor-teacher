@@ -1,5 +1,5 @@
 import '@fontsource/amiri-quran/arabic-400.css'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type TouchEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
 import { useData, useGroups, useProfile, useSessions, useStudents } from '../../data/data'
@@ -11,6 +11,7 @@ import { mistakeCounts, toggleWordMistake, wordMistakeCounts, type Mistake } fro
 import { surahName } from '../../domain/quran'
 import { MistakeLog } from './MistakeLog'
 import { RuleFocusBox } from './RuleFocusBox'
+import { PassageField, WordNotes } from './MushafTools'
 import { markOf, noteKinds, wordMarks, type NoteKind } from '../../domain/tajweed'
 import { SURAHS } from '../../domain/surahs'
 import { useClock } from '../../lib/clock'
@@ -79,11 +80,6 @@ export function MushafScreen() {
       return next
     })
 
-  const hasS = !!params.get('s')
-  const s = Math.min(114, Math.max(1, Number(params.get('s')) || prefs.s))
-  const atEnd = params.get('a') === 'last'
-  const from = Number(params.get('a')) || (hasS ? 0 : prefs.a)
-  const to = Number(params.get('to')) || 0
   const studentId = params.get('student') ?? ''
   const student = students.find((x) => x.id === studentId)
 
@@ -94,6 +90,20 @@ export function MushafScreen() {
   )
   const session: Session | undefined = target?.session
   const marking = !!target
+
+  // The lesson's passage opens by itself unless another place was asked for; outside it is dimmed.
+  const passage = student ? session?.notes?.[student.id]?.passage : undefined
+  const hasS = !!params.get('s')
+  const usePassage = !!passage && (!hasS || (Number(params.get('s')) === passage.s && !params.get('a')))
+  const s = usePassage ? passage!.s : Math.min(114, Math.max(1, Number(params.get('s')) || prefs.s))
+  const atEnd = params.get('a') === 'last'
+  const from = usePassage ? passage!.from : Number(params.get('a')) || (hasS ? 0 : prefs.a)
+  const to = usePassage ? passage!.to : Number(params.get('to')) || 0
+  const dimOutside = passage?.s === s
+  /** Long press on a word: the ready notes beside it. */
+  const [pop, setPop] = useState<{ a: number; w: number; x: number; y: number }>()
+  /** Full-screen recitation: the mushaf alone. */
+  const [focus, setFocus] = useState(false)
 
   const lessonMistakes: Mistake[] = useMemo(() => (student ? (session?.notes?.[student.id]?.mistakes ?? []) : []), [student, session])
   const wordCounts = useMemo(() => (student ? wordMistakeCounts(sessions, student.id, session?.id, student.clearedWords) : new Map<string, number>()), [sessions, student, session])
@@ -155,6 +165,56 @@ export function MushafScreen() {
     }
   }
 
+  /** From a long press: marks the word (if not marked yet) with this ready note, or changes its note. */
+  function noteWord(a: number, w: number, text: string | null) {
+    const same = (x: Mistake) => x.s === s && x.a === a && x.w === w
+    const existing = lessonMistakes.find(same)
+    if (text === null) {
+      if (existing) tapWord(a, w)
+    } else {
+      const m: Mistake = { ...(existing ?? { s, a, w, type: 'hifz' as const }), ...(text ? { note: text } : {}) }
+      if (!text) delete m.note
+      saveMarks([...lessonMistakes.filter((x) => !same(x)), m], reviewSurahs)
+    }
+    setPop(undefined)
+  }
+
+  /** Saves (or clears) the lesson's passage for the student. */
+  function savePassage(p: { s: number; from: number; to: number } | undefined) {
+    if (!student || !target) return
+    const { passage: _p, ...rest } = session?.notes?.[student.id] ?? {}
+    const write = noteWrite(target, student.id, { ...rest, ...(p ? { passage: p } : {}) }, groups, Date.now())
+    if (!write) return
+    if (write.kind === 'patch') repos.sessions.patch(write.id, write.fields)
+    else repos.sessions.put(write.id, write.value)
+    if (p) setParam({ s: String(p.s), a: undefined, to: undefined })
+  }
+
+  function toggleFocus(on: boolean) {
+    setFocus(on)
+    setPop(undefined)
+    try {
+      if (on) void document.documentElement.requestFullscreen?.().catch(() => {})
+      else if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    } catch {
+      // Full screen is a bonus: the page still hides everything else.
+    }
+  }
+
+  // Leaving the browser's full screen (Back, Esc) leaves recitation mode too.
+  useEffect(() => {
+    const onChange = () => {
+      if (!document.fullscreenElement) setFocus(false)
+    }
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+
+  useEffect(() => {
+    document.body.classList.toggle('mushaf-focus', focus)
+    return () => document.body.classList.remove('mushaf-focus')
+  }, [focus])
+
   function toggleReview() {
     saveMarks(lessonMistakes, reviewSurahs.includes(s) ? reviewSurahs.filter((x) => x !== s) : [...reviewSurahs, s])
   }
@@ -169,6 +229,74 @@ export function MushafScreen() {
 
   const back = session ? `/lessons/${session.groupId}/${session.date}` : undefined
   const choices = students.filter((x) => x.status === 'active' || x.id === studentId).sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+
+  const pages = quran ? (
+    <Pages
+      key={`${s}-${from}-${atEnd}-${focus}`}
+      quran={quran}
+      s={s}
+      from={from}
+      to={to}
+      dim={dimOutside}
+      tall={focus}
+      atEnd={atEnd}
+      fontPx={SIZES[prefs.size]}
+      marking={marking}
+      lessonMistakes={lessonMistakes}
+      wordCounts={wordCounts}
+      oldMarks={oldMarks}
+      kinds={kinds}
+      ayahCounts={ayahCounts}
+      onTap={tapWord}
+      onLong={(a, w, x, y) => setPop({ a, w, x, y })}
+      onSurah={(n, last) => setParam({ s: String(n), a: last ? 'last' : undefined, to: undefined })}
+      onSeen={(a) => {
+        if (prefs.s !== s || prefs.a !== a) setPrefs({ s, a })
+      }}
+    />
+  ) : null
+
+  const popover = pop && (
+    <WordNotes
+      pop={pop}
+      kinds={kinds}
+      marked={lessonMistakes.find((m) => m.s === s && m.a === pop.a && m.w === pop.w)}
+      onPick={(text) => noteWord(pop.a, pop.w, text)}
+      onClose={() => setPop(undefined)}
+    />
+  )
+
+  if (focus) {
+    return (
+      <div className="mushaf-screen is-focus">
+        <div className="focus-bar">
+          <button type="button" className="btn btn-quiet" onClick={() => toggleFocus(false)}>
+            خروج من التسميع
+          </button>
+          {student && (
+            <span>
+              {student.name}
+              {marking && ` · غلطات: ${toArabicDigits(lessonMistakes.length)}`}
+            </span>
+          )}
+          <span className="mushaf-size">
+            <button type="button" className="icon-btn" aria-label="تصغير الخط" disabled={prefs.size === 0} onClick={() => setPrefs({ size: prefs.size - 1 })}>
+              أ-
+            </button>
+            <button type="button" className="icon-btn" aria-label="تكبير الخط" disabled={prefs.size === SIZES.length - 1} onClick={() => setPrefs({ size: prefs.size + 1 })}>
+              أ+
+            </button>
+          </span>
+        </div>
+        {pages ?? (
+          <p className="mushaf-loading" role="status">
+            جارٍ تحميل المصحف…
+          </p>
+        )}
+        {popover}
+      </div>
+    )
+  }
 
   return (
     <div className="mushaf-screen">
@@ -229,6 +357,9 @@ export function MushafScreen() {
             أ+
           </button>
         </span>
+        <button type="button" className="btn btn-primary mushaf-focus-btn" onClick={() => toggleFocus(true)}>
+          📖 وضع التسميع
+        </button>
       </div>
 
       {marking ? (
@@ -236,6 +367,7 @@ export function MushafScreen() {
           <button type="button" className="brush brush-review" aria-pressed={reviewSurahs.includes(s)} onClick={toggleReview}>
             🔁 سورة {surahName(s)} كلها تحتاج مراجعة
           </button>
+          <PassageField key={`${passage?.s}-${passage?.from}-${passage?.to}-${s}`} s={s} passage={passage} onSave={savePassage} />
           <span className="brush-count">
             {target?.today ? 'غلطات حصة النهارده' : `غلطات حصة ${session ? longDate(session.date) : ''}`}: <b>{toArabicDigits(lessonMistakes.length)}</b>
           </span>
@@ -276,27 +408,9 @@ export function MushafScreen() {
           جارٍ تحميل المصحف…
         </p>
       ) : (
-        <Pages
-          key={`${s}-${from}-${atEnd}`}
-          quran={quran}
-          s={s}
-          from={from}
-          to={to}
-          atEnd={atEnd}
-          fontPx={SIZES[prefs.size]}
-          marking={marking}
-          lessonMistakes={lessonMistakes}
-          wordCounts={wordCounts}
-          oldMarks={oldMarks}
-          kinds={kinds}
-          ayahCounts={ayahCounts}
-          onTap={tapWord}
-          onSurah={(n, last) => setParam({ s: String(n), a: last ? 'last' : undefined, to: undefined })}
-          onSeen={(a) => {
-            if (prefs.s !== s || prefs.a !== a) setPrefs({ s, a })
-          }}
-        />
+        pages
       )}
+      {popover}
 
       <p className="mushaf-source">
         نص المصحف من{' '}
@@ -313,6 +427,8 @@ function Pages({
   s,
   from,
   to,
+  dim,
+  tall,
   atEnd,
   fontPx,
   marking,
@@ -322,6 +438,7 @@ function Pages({
   kinds,
   ayahCounts,
   onTap,
+  onLong,
   onSurah,
   onSeen,
 }: {
@@ -329,6 +446,10 @@ function Pages({
   s: number
   from: number
   to: number
+  /** Dim the words outside from–to (the lesson's passage). */
+  dim: boolean
+  /** Recitation mode: the page takes more of the screen. */
+  tall?: boolean
   atEnd: boolean
   fontPx: number
   marking: boolean
@@ -338,12 +459,13 @@ function Pages({
   kinds: NoteKind[]
   ayahCounts: Map<string, number>
   onTap: (a: number, w: number) => void
+  onLong: (a: number, w: number, x: number, y: number) => void
   onSurah: (s: number, last: boolean) => void
   onSeen: (a: number) => void
 }) {
   const { ref, width } = useWidth()
   const units = useMemo(() => surahUnits(quran, s), [quran, s])
-  const lines = Math.min(15, Math.max(6, Math.floor((window.innerHeight * 0.62) / (fontPx * 2.3))))
+  const lines = Math.min(15, Math.max(6, Math.floor((window.innerHeight * (tall ? 0.78 : 0.62)) / (fontPx * 2.3))))
   const starts = useMemo(() => pageStarts(units, letterBudget(width - 32, fontPx, lines)), [units, width, fontPx, lines])
   // The first word on screen; pages are recomputed around it when the font or width changes.
   const [anchor, setAnchor] = useState(() =>
@@ -362,6 +484,38 @@ function Pages({
   const end = starts[page + 1] ?? units.length
   const first = units[starts[page]]
   const touch = useRef<{ x: number; y: number }>(undefined)
+  // Long press on a word (while marking) opens its ready notes; the click that follows is ignored.
+  const press = useRef<{ timer: number; x: number; y: number; fired: boolean }>(undefined)
+  function onPointerDown(e: PointerEvent<HTMLElement>) {
+    if (!marking) return
+    const b = (e.target as HTMLElement).closest<HTMLElement>('button.qw')
+    if (!b) return
+    const { clientX: x, clientY: y } = e
+    const timer = window.setTimeout(() => {
+      if (!press.current) return
+      press.current.fired = true
+      const r = b.getBoundingClientRect()
+      onLong(Number(b.dataset.a), Number(b.dataset.w), r.left + r.width / 2, r.bottom)
+    }, 450)
+    press.current = { timer, x, y, fired: false }
+  }
+  function endPress() {
+    if (press.current && !press.current.fired) {
+      clearTimeout(press.current.timer)
+      press.current = undefined
+    }
+  }
+  function onPointerMove(e: PointerEvent<HTMLElement>) {
+    const p = press.current
+    if (p && !p.fired && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) endPress()
+  }
+  function onClickCapture(e: MouseEvent<HTMLElement>) {
+    if (press.current?.fired) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    press.current = undefined
+  }
   const firstA = first?.a ?? 1
 
   useEffect(() => {
@@ -422,13 +576,23 @@ function Pages({
               {hasBasmalaHeading(s) && <p className="mushaf-basmala">{basmala(quran, s)}</p>}
             </div>
           )}
-          <p className="mushaf-text">
+          <p
+            className="mushaf-text"
+            onPointerDown={onPointerDown}
+            onPointerUp={endPress}
+            onPointerCancel={endPress}
+            onPointerLeave={endPress}
+            onPointerMove={onPointerMove}
+            onClickCapture={onClickCapture}
+            onContextMenu={(e) => marking && e.preventDefault()}
+          >
             {units.slice(starts[page], end).map((u) => (
               <UnitView
                 key={'end' in u ? `e${u.a}` : `${u.a}:${u.w}`}
                 u={u}
                 s={s}
                 inRange={from > 0 && u.a >= from && u.a <= (to || from)}
+                dim={dim}
                 marking={marking}
                 marked={'end' in u ? undefined : lessonMistakes.find((m) => m.s === s && m.a === u.a && m.w === u.w)}
                 count={'end' in u ? (ayahCounts.get(`${s}:${u.a}`) ?? 0) : (wordCounts.get(`${s}:${u.a}:${u.w}`) ?? 0)}
@@ -471,6 +635,7 @@ function UnitView({
   u,
   s,
   inRange,
+  dim,
   marking,
   marked,
   count,
@@ -480,6 +645,7 @@ function UnitView({
   u: Unit
   s: number
   inRange: boolean
+  dim: boolean
   marking: boolean
   marked?: Mistake
   count: number
@@ -501,7 +667,7 @@ function UnitView({
     'qw',
     count >= 2 ? 'w-c3' : count === 1 ? 'w-c1' : '',
     marked ? (rule ? 'is-marked mk-rule' : `is-marked mk-${marked.type}`) : rule ? 'w-rule' : '',
-    inRange ? 'in-range' : '',
+    inRange ? 'in-range' : dim ? 'out-range' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -509,7 +675,7 @@ function UnitView({
   return (
     <>
       {marking ? (
-        <button type="button" className={cls} style={style} onClick={() => onTap(u.a, u.w)} aria-pressed={!!marked} title={rule?.text}>
+        <button type="button" className={cls} style={style} data-a={u.a} data-w={u.w} onClick={() => onTap(u.a, u.w)} aria-pressed={!!marked} title={rule?.text}>
           {u.word.text}
         </button>
       ) : (

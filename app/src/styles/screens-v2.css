@@ -2080,3 +2080,94 @@
   gap: 0.5rem;
 }
 .design-color[aria-checked="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* The lesson's passage: the rest of the page is dimmed. */
+.qw.out-range {
+  opacity: 0.35;
+}
+
+.passage-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.passage-field input {
+  width: 4.2rem;
+  padding: 0.2rem 0.4rem;
+}
+
+/* Long press on a word: its ready notes in a small box beside it. */
+.word-notes-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  border: none;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.word-notes {
+  position: fixed;
+  z-index: 61;
+  display: grid;
+  gap: 0.5rem;
+  max-height: 330px;
+  overflow: auto;
+  padding: 0.7rem;
+}
+
+.word-notes-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.word-notes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* Recitation mode: the mushaf alone, nothing else on screen. */
+body.mushaf-focus .nav,
+body.mushaf-focus .topbar,
+body.mushaf-focus .bell {
+  display: none !important;
+}
+
+body.mushaf-focus .shell-main {
+  padding: 0.5rem !important;
+  margin: 0 !important;
+  max-width: none !important;
+}
+
+.mushaf-screen.is-focus {
+  min-height: 100vh;
+}
+
+.focus-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 14px;
+  background: var(--surface);
+  font-weight: 700;
+}
+
+.mushaf-focus-btn {
+  margin-inline-start: auto;
+}
+
+body.mushaf-focus .shell {
+  display: block !important;
+}

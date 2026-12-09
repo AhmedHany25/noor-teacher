@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Session } from '../../domain/attendance'
@@ -149,6 +149,57 @@ describe('Mushaf', () => {
     expect(repos.profileNow().noteKinds).toEqual([{ text: 'الوقف هنا', color: '#1f9d55' }])
     expect(repos.sessions.all()[0].notes?.s1?.mistakes?.[0].note).toBe('الوقف هنا')
     expect(screen.getByRole('region', { name: 'تنبيهات يوسف في سورة الإخلاص' })).toHaveTextContent('الوقف هنا (١)')
+  })
+
+  it('long press on a word shows the ready notes and marks it with one', async () => {
+    const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [lesson('2026-11-27')] }, { now: NOW })
+    const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const word = within(text).getAllByRole('button')[2]
+    fireEvent.pointerDown(word, { clientX: 10, clientY: 10 })
+    act(() => vi.advanceTimersByTime(500))
+    fireEvent.pointerUp(word)
+    fireEvent.click(word) // the click after a long press does nothing
+    vi.useRealTimers()
+    const box = screen.getByRole('dialog', { name: 'ملاحظة الكلمة' })
+    expect(repos.sessions.all()[0].notes?.s1?.mistakes).toBeUndefined()
+    await userEvent.click(within(box).getByRole('button', { name: 'إدغام' }))
+    expect(repos.sessions.all()[0].notes?.s1?.mistakes).toEqual([{ s: 112, a: 1, w: 2, type: 'hifz', note: 'إدغام' }])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('article').querySelectorAll('.mk-rule')).toHaveLength(1)
+  })
+
+  it('opens on the lesson passage and dims the rest', async () => {
+    const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [lesson('2026-11-27')] }, { now: NOW })
+    await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
+    const field = screen.getByRole('group', { name: 'مقطع الحصة' })
+    await userEvent.type(within(field).getByRole('spinbutton', { name: 'من آية' }), '2')
+    await userEvent.type(within(field).getByRole('spinbutton', { name: 'إلى آية' }), '3')
+    await userEvent.click(within(field).getByRole('button', { name: 'حدّد' }))
+    expect(repos.sessions.all()[0].notes?.s1?.passage).toEqual({ s: 112, from: 2, to: 3 })
+    const text = screen.getByRole('article', { name: 'نص سورة الإخلاص' })
+    expect(text.querySelectorAll('.out-range')).toHaveLength(9) // ayahs 1 and 4: 4 + 5 words
+    expect(text.querySelectorAll('.in-range')).toHaveLength(6)
+  })
+
+  it('opens straight on a saved passage, even in another surah', async () => {
+    const today = lesson('2026-11-27', { notes: { s1: { passage: { s: 112, from: 1, to: 2 } } } })
+    renderApp('/mushaf?session=g_2026-11-27&student=s1', { students: [yusuf], groups: [group], sessions: [today] }, { now: NOW })
+    expect(await screen.findByRole('article', { name: 'نص سورة الإخلاص' })).toBeInTheDocument()
+  })
+
+  it('recitation mode shows the mushaf alone, and comes back', async () => {
+    renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [lesson('2026-11-27')] }, { now: NOW })
+    await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
+    await userEvent.click(screen.getByRole('button', { name: '📖 وضع التسميع' }))
+    expect(document.body).toHaveClass('mushaf-focus')
+    expect(screen.queryByRole('region', { name: 'سجل الأخطاء' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'السورة' })).not.toBeInTheDocument()
+    await userEvent.click(within(screen.getByRole('article')).getAllByRole('button')[0])
+    expect(screen.getByText(/غلطات: ١/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'خروج من التسميع' }))
+    expect(document.body).not.toHaveClass('mushaf-focus')
+    expect(screen.getByRole('combobox', { name: 'السورة' })).toBeInTheDocument()
   })
 
   it("keeps the colours of earlier lessons in the student's mushaf", async () => {
