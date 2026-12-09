@@ -25,7 +25,10 @@ describe('game plan', () => {
       ses('2026-11-08', {
         memorized: { from: { s: 78, a: 11 }, to: { s: 78, a: 20 } },
         reviewed: { from: { s: 112, a: 1 }, to: { s: 114, a: 6 } },
-        mistakes: [{ s: 78, a: 4, type: 'hifz' }, { s: 78, a: 15, type: 'tajweed' }],
+        mistakes: [
+          { s: 78, a: 4, type: 'hifz' },
+          { s: 78, a: 15, type: 'tajweed' },
+        ],
       }),
     ]
     expect(planFor('يوسف أحمد', sessions, 's1')).toEqual({
@@ -76,7 +79,11 @@ describe('games', () => {
     expect(rounds).toHaveLength(5)
     for (const r of rounds) {
       expect([...r.shuffled].sort()).toEqual([...r.words].sort())
-      expect(r.words).toEqual(ayahWords(q, r.s, r.a).map((w) => w.text).slice(0, 8))
+      expect(r.words).toEqual(
+        ayahWords(q, r.s, r.a)
+          .map((w) => w.text)
+          .slice(0, 8),
+      )
     }
   })
 

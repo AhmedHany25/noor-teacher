@@ -48,7 +48,8 @@ describe('Student file', () => {
 
     const card = screen.getByRole('region', { name: 'تقييم يوسف' })
     expect(within(card).getByRole('meter', { name: 'حضر ٢ من ٣ حصة' })).toHaveAttribute('aria-valuenow', '67')
-    expect(within(card).getByRole('meter', { name: '٢ غلطة في ٢ حصة' })).toHaveAttribute('aria-valuenow', '90')
+    expect(within(card).getByRole('meter', { name: 'جيد جدًا · ٢ غلطة في ٢ حصة' })).toHaveAttribute('aria-valuenow', '85')
+    expect(card).toHaveTextContent('المعدل التراكمي: ٨٥٪ (جيد جدًا) من ٢ حصة')
     expect(card).toHaveTextContent('٣٠٠ جنيه عن ٣ حصة')
     expect(card).not.toHaveTextContent('آية')
 

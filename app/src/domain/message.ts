@@ -1,7 +1,7 @@
 import type { AttendanceStatus } from './attendance'
 import { HOMEWORK_TEXT, RATING_TEXT, sortMistakes, type LessonNote, type Mistake } from './notes'
 import { ayahsInRange, rangeText, surahName } from './quran'
-import { RULE_TEXT, lessonRuleSummary, noteText } from './tajweed'
+import { lessonFocusSummary, noteKinds, noteText, type NoteKind } from './tajweed'
 
 const AR = '٠١٢٣٤٥٦٧٨٩'
 const ar = (n: number) => String(n).replace(/[0-9]/g, (d) => AR[Number(d)])
@@ -18,7 +18,12 @@ export function compareText(previous: number | undefined, now: number): string |
 }
 
 /** The places to work on: the total first, then each surah with its places, then whole surahs to review. */
-export function focusLines(mistakes: Mistake[], reviewSurahs: number[], wordOf?: (s: number, a: number, w: number) => string | undefined): string[] {
+export function focusLines(
+  mistakes: Mistake[],
+  reviewSurahs: number[],
+  wordOf?: (s: number, a: number, w: number) => string | undefined,
+  kinds: NoteKind[] = noteKinds(undefined),
+): string[] {
   if (!mistakes.length && !reviewSurahs.length) return []
   const out: string[] = []
   if (mistakes.length) {
@@ -34,10 +39,10 @@ export function focusLines(mistakes: Mistake[], reviewSurahs: number[], wordOf?:
       const fix = noteText(m)
       out.push(`${ar(++n)}. آية ${ar(m.a)}${word ? `: «${word}»` : ''}${fix ? ` ← ${fix}` : ''}`)
     }
-    const rules = lessonRuleSummary(mistakes)
-    if (rules.length) {
+    const focus = lessonFocusSummary(mistakes, kinds)
+    if (focus.length) {
       out.push('')
-      for (const r of rules) out.push(`🎯 لما تراجع سورة ${surahName(r.s)} ركّز على: ${r.rules.map((x) => `${RULE_TEXT[x.rule]} (${places(x.count)})`).join('، ')}`)
+      for (const r of focus) out.push(`🎯 لما تراجع سورة ${surahName(r.s)} ركّز على: ${r.notes.map((x) => `${x.text} (${places(x.count)})`).join('، ')}`)
     }
   }
   if (reviewSurahs.length) {
@@ -57,8 +62,10 @@ export function parentMessage(input: {
   wordOf?: (s: number, a: number, w: number) => string | undefined
   /** Mistakes in the student's previous lesson, to show the change. */
   previous?: number
+  /** The ready notes with their colours (the teacher's own included), for «ركّز على». */
+  kinds?: NoteKind[]
 }): string {
-  const { name, dateText, status, note, wordOf, previous } = input
+  const { name, dateText, status, note, wordOf, previous, kinds } = input
   const head = ['السلام عليكم ورحمة الله وبركاته', `تقرير حصة ${name}، ${dateText}`, '']
 
   if (status === 'a') {
@@ -76,7 +83,7 @@ export function parentMessage(input: {
   const after: string[] = []
   if (note?.homework) after.push(`🏠 الواجب للحصة الجاية: ${note.homework}`)
   if (note?.note) after.push(`💬 ملاحظة: ${note.note}`)
-  const focus = focusLines(note?.mistakes ?? [], note?.reviewSurahs ?? [], wordOf)
+  const focus = focusLines(note?.mistakes ?? [], note?.reviewSurahs ?? [], wordOf, kinds)
   const change = note?.mistakes?.length ? compareText(previous, note.mistakes.length) : undefined
   if (change) focus.push('', `📊 ${change}`)
   if (focus.length) lines.push('', ...focus, ...(after.length ? [''] : []))

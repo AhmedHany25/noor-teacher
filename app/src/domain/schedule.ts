@@ -5,9 +5,7 @@ export type CancelledBy = 'student' | 'teacher'
 export type Slot = { weekday: Weekday; time: string } // time = "HH:mm"
 
 export type GroupException =
-  | { type: 'cancel'; by: CancelledBy }
-  | { type: 'move'; toDate: string; toTime: string }
-  | { type: 'extra'; time: string; kind: LessonKind; makeupFor?: string }
+  { type: 'cancel'; by: CancelledBy } | { type: 'move'; toDate: string; toTime: string } | { type: 'extra'; time: string; kind: LessonKind; makeupFor?: string }
 
 export type Group = {
   id: string
@@ -70,8 +68,7 @@ export function occurrencesOn(groups: Group[], date: string): Occurrence[] {
     if (g.archived) continue
     const base = { groupId: g.id, date, durationMin: g.durationMin }
     const ex = g.exceptions[date]
-    const scheduled =
-      g.startDate <= date && (!g.endDate || date <= g.endDate) && !g.pausedMonths.includes(month)
+    const scheduled = g.startDate <= date && (!g.endDate || date <= g.endDate) && !g.pausedMonths.includes(month)
 
     if (scheduled && ex?.type !== 'move') {
       for (const s of g.slots) {
@@ -120,9 +117,7 @@ export function zonedInstant(date: string, time: string, timeZone: string): numb
 /** The teacher's lesson time expressed on the student's clock, as "HH:mm". */
 export function studentLocalTime(date: string, time: string, teacherTz: string, studentTz: string): string {
   const instant = zonedInstant(date, time, teacherTz)
-  return new Intl.DateTimeFormat('en-GB', { timeZone: studentTz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
-    new Date(instant),
-  )
+  return new Intl.DateTimeFormat('en-GB', { timeZone: studentTz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(instant))
 }
 
 /** "17:00" → "٥:٠٠ م" */

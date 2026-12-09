@@ -125,31 +125,34 @@ describe('Mushaf', () => {
     expect(await screen.findByRole('article', { name: 'نص سورة الفاتحة' })).toBeInTheDocument()
   })
 
-  it('marks words to watch in a tajweed colour and gathers them for the surah', async () => {
-    const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [lesson('2026-11-27')] }, { now: NOW })
-    const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
-    await userEvent.click(screen.getByRole('radio', { name: 'غنة' }))
-    await userEvent.click(within(text).getAllByRole('button')[2])
-    await userEvent.click(within(screen.getByRole('article')).getAllByRole('button')[3])
-    await userEvent.click(screen.getByRole('radio', { name: 'إدغام' }))
-    await userEvent.click(within(screen.getByRole('article')).getAllByRole('button')[5])
-    expect(repos.sessions.all()[0].notes?.s1?.mistakes?.map((m) => m.rule)).toEqual(['ghunna', 'ghunna', 'idgham'])
-    expect(screen.getByRole('article').querySelectorAll('.mk-rule')).toHaveLength(3)
+  it('colours a word by the note picked for its mistake, and gathers the notes for the surah', async () => {
+    const today = lesson('2026-11-27', { notes: { s1: { mistakes: [{ s: 112, a: 1, w: 2, type: 'hifz' }] } } })
+    const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [today] }, { now: NOW })
+    await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
+    expect(screen.queryByRole('radio', { name: 'غنة' })).not.toBeInTheDocument()
+    expect(screen.getByRole('article').querySelectorAll('.mk-rule')).toHaveLength(0)
 
+    const log = screen.getByRole('region', { name: 'سجل الأخطاء' })
+    await userEvent.click(within(log).getByRole('tab', { name: 'الحصة دي (١)' }))
+    await userEvent.click(within(log).getByRole('textbox', { name: /^ملاحظة على/ }))
+    await userEvent.click(within(log).getByRole('button', { name: 'غنة بمقدار حركتين' }))
+    expect(screen.getByRole('article').querySelectorAll('.mk-rule')).toHaveLength(1)
     const focus = screen.getByRole('region', { name: 'تنبيهات يوسف في سورة الإخلاص' })
     expect(focus).toHaveTextContent('لما تراجع سورة الإخلاص ركّز على')
-    expect(focus).toHaveTextContent('غنة (٢)')
-    expect(focus).toHaveTextContent('إدغام (١)')
+    expect(focus).toHaveTextContent('غنة بمقدار حركتين (١)')
 
-    // The same word with another colour switches it; the same colour again takes it off.
-    await userEvent.click(within(screen.getByRole('article')).getAllByRole('button')[2])
-    expect(repos.sessions.all()[0].notes?.s1?.mistakes?.find((m) => m.a === 1 && m.w === 2)?.rule).toBe('idgham')
-    await userEvent.click(within(screen.getByRole('article')).getAllByRole('button')[2])
-    expect(repos.sessions.all()[0].notes?.s1?.mistakes).toHaveLength(2)
+    // A note of the teacher's own, saved with a colour on the spot.
+    const fix = within(log).getByRole('textbox', { name: /^ملاحظة على/ })
+    await userEvent.clear(fix)
+    await userEvent.type(fix, 'الوقف هنا')
+    await userEvent.click(within(log).getByRole('group', { name: 'احفظها ملاحظة جاهزة بلون' }).querySelector('button')!)
+    expect(repos.profileNow().noteKinds).toEqual([{ text: 'الوقف هنا', color: '#1f9d55' }])
+    expect(repos.sessions.all()[0].notes?.s1?.mistakes?.[0].note).toBe('الوقف هنا')
+    expect(screen.getByRole('region', { name: 'تنبيهات يوسف في سورة الإخلاص' })).toHaveTextContent('الوقف هنا (١)')
   })
 
   it("keeps the colours of earlier lessons in the student's mushaf", async () => {
-    const before = lesson('2026-11-20', { notes: { s1: { mistakes: [{ s: 112, a: 2, w: 0, type: 'hifz', rule: 'qalqala' }] } } })
+    const before = lesson('2026-11-20', { notes: { s1: { mistakes: [{ s: 112, a: 2, w: 0, type: 'hifz', note: 'قلقلة' }] } } })
     renderApp('/mushaf?student=s1&s=112', { students: [yusuf], groups: [group], sessions: [before] }, { now: NOW })
     const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
     expect(text.querySelectorAll('.w-rule')).toHaveLength(1)

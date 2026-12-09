@@ -1,10 +1,10 @@
 import type { CSSProperties } from 'react'
 import { ayahWords, type QuranText } from '../../domain/mushaf'
 import { surahName } from '../../domain/quran'
-import { RULES, surahFocus, type TajweedRule } from '../../domain/tajweed'
+import { surahFocus, type NoteKind } from '../../domain/tajweed'
 import { toArabicDigits } from '../../lib/format'
 
-/** The student's rule marks in this surah, gathered by rule: what to focus on when reviewing it. */
+/** The student's noted words in this surah, gathered by note: what to focus on when reviewing it. */
 export function RuleFocusBox({
   quran,
   name,
@@ -15,7 +15,7 @@ export function RuleFocusBox({
   quran: QuranText | null | undefined
   name: string
   surah: number
-  marks: Map<string, TajweedRule>
+  marks: Map<string, NoteKind>
   onGo: (a: number) => void
 }) {
   const focus = surahFocus(marks, surah)
@@ -25,23 +25,20 @@ export function RuleFocusBox({
     <section className="card rule-focus" aria-label={`تنبيهات ${name} في سورة ${surahName(surah)}`}>
       <h2 className="lesson-section-title">لما تراجع سورة {surahName(surah)} ركّز على</h2>
       <ul>
-        {focus.map((f) => {
-          const r = RULES.find((x) => x.id === f.rule)!
-          return (
-            <li key={f.rule} style={{ '--rule': r.color } as CSSProperties}>
-              <span className="rule-chip">
-                {r.label} ({toArabicDigits(f.places.length)})
-              </span>
-              <span className="rule-places">
-                {f.places.map((p) => (
-                  <button key={`${p.a}:${p.w}`} type="button" className="rule-place" onClick={() => onGo(p.a)}>
-                    {word(p.a, p.w) ?? `آية ${toArabicDigits(p.a)}`}
-                  </button>
-                ))}
-              </span>
-            </li>
-          )
-        })}
+        {focus.map((f) => (
+          <li key={f.kind.text} style={{ '--rule': f.kind.color } as CSSProperties}>
+            <span className="rule-chip">
+              {f.kind.text} ({toArabicDigits(f.places.length)})
+            </span>
+            <span className="rule-places">
+              {f.places.map((p) => (
+                <button key={`${p.a}:${p.w}`} type="button" className="rule-place" onClick={() => onGo(p.a)}>
+                  {word(p.a, p.w) ?? `آية ${toArabicDigits(p.a)}`}
+                </button>
+              ))}
+            </span>
+          </li>
+        ))}
       </ul>
     </section>
   )

@@ -65,7 +65,10 @@ export function studentProgress(sessions: Session[], studentId: string, month: s
   return {
     totalAyat: memorized.reduce((n, r) => n + ayahsInRange(r), 0),
     lastPosition: memorized.at(-1)?.to,
-    month: summarizeMonth(mine.filter((s) => s.date.startsWith(month)), studentId),
+    month: summarizeMonth(
+      mine.filter((s) => s.date.startsWith(month)),
+      studentId,
+    ),
     repeated: repeatedMistakes(mine, studentId),
     recent: [...mine].sort((a, b) => b.date.localeCompare(a.date)),
   }
@@ -86,8 +89,13 @@ export function monthlyReport(input: { name: string; monthText: string; summary:
   if (m.ayat) lines.push(`📖 الحفظ الجديد: ${ar(m.ayat)} آية${m.covered ? ` (${rangeText(m.covered)})` : ''}`)
   if (m.reviews) lines.push(`🔁 المراجعة: ${ar(m.reviews)} ${m.reviews === 1 ? 'مرة' : m.reviews <= 10 ? 'مرات' : 'مرة'}`)
   if (m.topRating) lines.push(`⭐ أغلب التقييمات: ${RATING_TEXT[m.topRating]}`)
-  if (repeated.length) lines.push(`⚠️ مواضع تحتاج مراجعة: ${repeated.slice(0, 4).map((r) => `${surahName(r.s)} ${ar(r.a)}`).join('، ')}`)
+  if (repeated.length)
+    lines.push(
+      `⚠️ مواضع تحتاج مراجعة: ${repeated
+        .slice(0, 4)
+        .map((r) => `${surahName(r.s)} ${ar(r.a)}`)
+        .join('، ')}`,
+    )
   lines.push('', `بارك الله في ${name} وجزاكم خيرًا على المتابعة 🌿`)
   return lines.join('\n')
 }
-

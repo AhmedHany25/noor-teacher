@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { MonthNav, RatingBar } from '../../components/RatingBar'
 import { PageHeader } from '../../components/PageHeader'
 import { useSessions, useStudents } from '../../data/data'
-import { attendanceRating, levelHistory, levelRating, progressOf, rank } from '../../domain/ratings'
+import { attendanceRating, cumulativeLevel, gradeOf, levelHistory, levelRating, progressOf, rank } from '../../domain/ratings'
 import { monthLabel } from '../../domain/schedule'
 import { useClock } from '../../lib/clock'
 import { toArabicDigits } from '../../lib/format'
@@ -37,13 +37,13 @@ export function RatingsScreen() {
   const level = rank(
     people.flatMap((s) => {
       const r = levelRating(sessions, s.id, month)
-      return r ? [{ id: s.id, name: s.name, value: r.pct, detail: `${toArabicDigits(r.mistakes)} غلطة في ${toArabicDigits(r.lessons)} حصة` }] : []
+      return r ? [{ id: s.id, name: s.name, value: r.pct, detail: `${gradeOf(r.pct)} · ${toArabicDigits(r.mistakes)} غلطة في ${toArabicDigits(r.lessons)} حصة` }] : []
     }),
   )
   const progress = people
     .flatMap((s) => {
       const p = progressOf(sessions, s.id, month)
-      return p ? [{ s, p, history: levelHistory(sessions, s.id, month) }] : []
+      return p ? [{ s, p, history: levelHistory(sessions, s.id, month), total: cumulativeLevel(sessions, s.id, month)! }] : []
     })
     .sort((a, b) => b.p.change - a.p.change || a.s.name.localeCompare(b.s.name, 'ar'))
 
@@ -67,7 +67,7 @@ export function RatingsScreen() {
         {tab !== 'progress' && (
           <>
             <p className="field-hint">
-              {tab === 'attendance' ? 'الأكتر حضورًا الأول. من الحضور والغياب المتسجل.' : 'الأقل أخطاء الأول. من الأخطاء اللي اتعلّم عليها في المصحف في الحصص اللي حضرها.'}
+              {tab === 'attendance' ? 'الأكتر حضورًا الأول. من الحضور والغياب المتسجل.' : 'الأعلى معدلًا الأول. درجة كل حصة: نصها من تقييمك للحصة ونصها من الأخطاء (كل غلطة بـ ١٠).'}
             </p>
             {rows.length === 0 ? (
               <p className="field-hint">مفيش حصص متسجلة في الشهر ده.</p>
@@ -94,7 +94,7 @@ export function RatingsScreen() {
             <p className="field-hint">مفيش حصص متسجلة لسه.</p>
           ) : (
             <ul className="progress-list" aria-label="تطور الطلاب">
-              {progress.map(({ s, p, history }) => (
+              {progress.map(({ s, p, history, total }) => (
                 <li key={s.id} className="progress-row">
                   <div className="progress-head">
                     <Link to={`/students/${s.id}`} className="rank-name">
@@ -104,6 +104,13 @@ export function RatingsScreen() {
                       {p.change > 0 ? `+${toArabicDigits(p.change)}٪` : p.change < 0 ? `−${toArabicDigits(-p.change)}٪` : 'زي ما هو'}
                     </span>
                   </div>
+                  <p className="progress-total">
+                    المعدل التراكمي:{' '}
+                    <b>
+                      {toArabicDigits(total.pct)}٪ ({gradeOf(total.pct)})
+                    </b>{' '}
+                    من {toArabicDigits(total.lessons)} حصة
+                  </p>
                   <p className="progress-text">
                     أول ما استلمته ({monthLabel(p.first.month)}): <b>{toArabicDigits(p.first.pct)}٪</b>
                     <br />

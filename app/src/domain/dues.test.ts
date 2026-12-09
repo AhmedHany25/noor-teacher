@@ -166,18 +166,13 @@ describe('balances and cycle', () => {
     academies: [furqan],
     groups: [group('g1', ['s1'])],
     baseCurrency: 'جنيه',
-    sessions: [
-      ses('g1', '2026-10-02', { s1: P }),
-      ses('g1', '2026-10-09', { s1: P }),
-      ses('g1', '2026-11-06', { s1: P }),
-    ],
+    sessions: [ses('g1', '2026-10-02', { s1: P }), ses('g1', '2026-10-09', { s1: P }), ses('g1', '2026-11-06', { s1: P })],
   }
   const paid: Payment = { id: 'p1', payerKey: 'a1', amount: 80, currency: 'ريال', date: '2026-10-31', resetsCycle: true }
 
   it('outstanding = everything earned minus everything received', () => {
     expect(balances(input, [paid]).get('a1')).toEqual({ earned: 120, received: 80, outstanding: 40 })
   })
-
 })
 
 describe('what is still unpaid, in lessons', () => {
@@ -187,11 +182,7 @@ describe('what is still unpaid, in lessons', () => {
     students: [stu('s1'), stu('s2')],
     academies: [furqan],
     groups: [g],
-    sessions: [
-      ses('g1', '2026-10-30', { s1: P }),
-      ses('g1', '2026-11-06', { s1: P, s2: P }),
-      ses('g1', '2026-11-13', { s1: P }),
-    ],
+    sessions: [ses('g1', '2026-10-30', { s1: P }), ses('g1', '2026-11-06', { s1: P, s2: P }), ses('g1', '2026-11-13', { s1: P })],
     baseCurrency: 'جنيه',
   }
 
@@ -218,7 +209,10 @@ describe('what is still unpaid, in lessons', () => {
     expect(payerBatch('a1', base, payments).lines.map((l) => [l.studentId, l.lessons, l.since])).toEqual([['s1', 2, '2026-11-06']])
     // New lessons simply add to what is left.
     const later = { ...base, sessions: [...base.sessions, ses('g1', '2026-12-04', { s1: P, s2: P })] }
-    expect(payerBatch('a1', later, payments).lines.map((l) => [l.studentId, l.lessons])).toEqual([['s1', 3], ['s2', 1]])
+    expect(payerBatch('a1', later, payments).lines.map((l) => [l.studentId, l.lessons])).toEqual([
+      ['s1', 3],
+      ['s2', 1],
+    ])
   })
 
   it('money on account lowers what is owed without settling lessons', () => {

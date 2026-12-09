@@ -106,7 +106,13 @@ function playOrder(plan: GamePlan, rng: Rng): Ayah[] {
     all.filter((x) => plan.m.some(([s, a]) => s === x.s && a === x.a)),
     rng,
   )
-  return [...weak, ...shuffle(all.filter((x) => !weak.includes(x)), rng)]
+  return [
+    ...weak,
+    ...shuffle(
+      all.filter((x) => !weak.includes(x)),
+      rng,
+    ),
+  ]
 }
 
 const textOf = (q: QuranText, s: number, a: number) => ayahWords(q, s, a).map((w) => w.text)

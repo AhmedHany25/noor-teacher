@@ -44,14 +44,17 @@ describe('date helpers', () => {
 
 describe('occurrencesOn', () => {
   it('returns a weekly lesson on its weekday at its time', () => {
-    expect(occurrencesOn([g({})], FRI)).toEqual([
-      { groupId: 'g1', date: FRI, time: '17:00', durationMin: 30, kind: 'regular' },
-    ])
+    expect(occurrencesOn([g({})], FRI)).toEqual([{ groupId: 'g1', date: FRI, time: '17:00', durationMin: 30, kind: 'regular' }])
     expect(occurrencesOn([g({})], SAT)).toEqual([])
   })
 
   it('supports a different time per day', () => {
-    const group = g({ slots: [{ weekday: 5, time: '17:00' }, { weekday: 6, time: '09:30' }] })
+    const group = g({
+      slots: [
+        { weekday: 5, time: '17:00' },
+        { weekday: 6, time: '09:30' },
+      ],
+    })
     expect(occurrencesOn([group], SAT)[0].time).toBe('09:30')
   })
 
@@ -68,24 +71,18 @@ describe('occurrencesOn', () => {
 
   it('keeps a cancelled lesson visible, marked with who cancelled it', () => {
     const group = g({ exceptions: { [FRI]: { type: 'cancel', by: 'teacher' } } })
-    expect(occurrencesOn([group], FRI)).toEqual([
-      { groupId: 'g1', date: FRI, time: '17:00', durationMin: 30, kind: 'regular', cancelledBy: 'teacher' },
-    ])
+    expect(occurrencesOn([group], FRI)).toEqual([{ groupId: 'g1', date: FRI, time: '17:00', durationMin: 30, kind: 'regular', cancelledBy: 'teacher' }])
   })
 
   it('moves a lesson to another day and time', () => {
     const group = g({ exceptions: { [FRI]: { type: 'move', toDate: SAT, toTime: '20:00' } } })
     expect(occurrencesOn([group], FRI)).toEqual([])
-    expect(occurrencesOn([group], SAT)).toEqual([
-      { groupId: 'g1', date: SAT, time: '20:00', durationMin: 30, kind: 'regular', movedFrom: FRI },
-    ])
+    expect(occurrencesOn([group], SAT)).toEqual([{ groupId: 'g1', date: SAT, time: '20:00', durationMin: 30, kind: 'regular', movedFrom: FRI }])
   })
 
   it('adds an extra lesson such as a makeup', () => {
     const group = g({ exceptions: { [SAT]: { type: 'extra', time: '18:00', kind: 'makeup', makeupFor: '2026-11-20' } } })
-    expect(occurrencesOn([group], SAT)).toEqual([
-      { groupId: 'g1', date: SAT, time: '18:00', durationMin: 30, kind: 'makeup', makeupFor: '2026-11-20' },
-    ])
+    expect(occurrencesOn([group], SAT)).toEqual([{ groupId: 'g1', date: SAT, time: '18:00', durationMin: 30, kind: 'makeup', makeupFor: '2026-11-20' }])
   })
 
   it('sorts lessons from several groups by time', () => {
@@ -159,15 +156,7 @@ describe('calendar helpers', () => {
   it('starts weeks on Saturday', () => {
     expect(weekStart('2026-11-27')).toBe('2026-11-21') // Friday → previous Saturday
     expect(weekStart('2026-11-28')).toBe('2026-11-28') // Saturday itself
-    expect(weekDates('2026-11-27')).toEqual([
-      '2026-11-21',
-      '2026-11-22',
-      '2026-11-23',
-      '2026-11-24',
-      '2026-11-25',
-      '2026-11-26',
-      '2026-11-27',
-    ])
+    expect(weekDates('2026-11-27')).toEqual(['2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27'])
   })
 
   it('builds whole weeks covering a month', () => {

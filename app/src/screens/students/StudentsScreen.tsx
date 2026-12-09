@@ -64,33 +64,17 @@ export function StudentsScreen() {
         <>
           <div className="tabs" role="tablist" aria-label="حالة الطالب">
             {STATUSES.map((s) => (
-              <button
-                key={s}
-                role="tab"
-                aria-selected={status === s}
-                className="tab"
-                onClick={() => setStatus(s)}
-              >
+              <button key={s} role="tab" aria-selected={status === s} className="tab" onClick={() => setStatus(s)}>
                 {STATUS_LABELS[s]}
                 <span className="tab-count">{toArabicDigits(counts[s])}</span>
               </button>
             ))}
           </div>
 
-          <input
-            type="search"
-            className="search"
-            placeholder="ابحث بالاسم"
-            aria-label="ابحث بالاسم"
-            autoFocus={find}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <input type="search" className="search" placeholder="ابحث بالاسم" aria-label="ابحث بالاسم" autoFocus={find} value={query} onChange={(e) => setQuery(e.target.value)} />
 
           {shown.length === 0 ? (
-            <p className="list-empty">
-              {query ? 'لا يوجد طالب بهذا الاسم.' : `لا يوجد طلاب في «${STATUS_LABELS[status]}».`}
-            </p>
+            <p className="list-empty">{query ? 'لا يوجد طالب بهذا الاسم.' : `لا يوجد طلاب في «${STATUS_LABELS[status]}».`}</p>
           ) : (
             <ul className="stu-list" aria-label="قائمة الطلاب">
               {shown.map((s) => {
@@ -108,13 +92,7 @@ export function StudentsScreen() {
                       </span>
                     </Link>
                     {wa && (
-                      <a
-                        className="stu-wa"
-                        href={`https://wa.me/${wa}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label={`واتساب ولي أمر ${s.name}`}
-                      >
+                      <a className="stu-wa" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" aria-label={`واتساب ولي أمر ${s.name}`}>
                         <WhatsAppIcon />
                       </a>
                     )}

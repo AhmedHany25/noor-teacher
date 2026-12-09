@@ -1,4 +1,5 @@
 import { PageHeader } from '../../components/PageHeader'
+import { NoteKindsSection } from './NoteKindsSection'
 import { useState, type ChangeEvent } from 'react'
 import { useAuth } from '../../auth/auth'
 import { useAllStudents, useAcademies, useCardDesigns, useData, useGroups, usePayments, useSessions, useStudents } from '../../data/data'
@@ -63,6 +64,7 @@ export function SettingsScreen() {
       <NotificationsSection push={pushApi} />
       <CalendarSection />
       <AppearanceSection />
+      <NoteKindsSection />
       <CardDesignsSection />
       <ImportSection />
       <BackupSection />

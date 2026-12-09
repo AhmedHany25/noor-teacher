@@ -19,10 +19,7 @@ const g = (id: string, sid: string, weekday: 0 | 1 | 2 | 3 | 4 | 5 | 6, over: Pa
   archived: false,
   ...over,
 })
-const groups = [
-  g('fri', 's1', 5, { exceptions: { '2026-11-20': { type: 'cancel', by: 'student' } } }),
-  g('wed', 's2', 3),
-]
+const groups = [g('fri', 's1', 5, { exceptions: { '2026-11-20': { type: 'cancel', by: 'student' } } }), g('wed', 's2', 3)]
 const sessions: Session[] = [
   { id: 'fri_2026-11-27', groupId: 'fri', date: '2026-11-27', time: '17:00', kind: 'regular', attendance: { s1: { status: 'p', billable: true } }, updatedAt: 1 },
   { id: 'wed_2026-11-25', groupId: 'wed', date: '2026-11-25', time: '17:00', kind: 'regular', attendance: { s2: { status: 'a', billable: true } }, updatedAt: 1 },

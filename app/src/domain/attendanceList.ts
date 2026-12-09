@@ -45,13 +45,7 @@ export function presetRange(preset: Preset, today: string, custom?: { from: stri
  * Every lesson between two dates with its recorded state, newest day first and each day in time order.
  * Unrecorded lessons that have not started yet (after `now`) are «upcoming», not «none».
  */
-export function lessonsInRange(
-  groups: Group[],
-  sessions: Session[],
-  from: string,
-  to: string,
-  now?: { today: string; time: string },
-): ListedLesson[] {
+export function lessonsInRange(groups: Group[], sessions: Session[], from: string, to: string, now?: { today: string; time: string }): ListedLesson[] {
   const byId = new Map(sessions.map((s) => [s.id, s]))
   const out: ListedLesson[] = []
   for (let d = to; d >= from; d = addDays(d, -1)) {

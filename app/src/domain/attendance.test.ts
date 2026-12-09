@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  cancelLesson,
-  defaultBillable,
-  moveLesson,
-  quickRecord,
-  restoreLesson,
-  sessionId,
-  unrecordedLessons,
-  type Session,
-} from './attendance'
+import { cancelLesson, defaultBillable, moveLesson, quickRecord, restoreLesson, sessionId, unrecordedLessons, type Session } from './attendance'
 import type { Group } from './schedule'
 
 const group = (over: Partial<Group> = {}): Group => ({

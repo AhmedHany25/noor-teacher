@@ -22,7 +22,13 @@ function perCurrency(items: { currency: string; amount: number }[]) {
 export function teacherMonth(input: DuesInput & { payments: Payment[]; month: string }): TeacherMonth {
   const held = input.sessions.filter((s: Session) => s.date.startsWith(input.month) && Object.values(s.attendance).some((a) => a.status === 'p'))
   const minutes = held.reduce((n, s) => n + (s.actualDurationMin ?? input.groups.find((g) => g.id === s.groupId)?.durationMin ?? 0), 0)
-  const attended = new Set(held.flatMap((s) => Object.entries(s.attendance).filter(([, a]) => a.status === 'p').map(([id]) => id)))
+  const attended = new Set(
+    held.flatMap((s) =>
+      Object.entries(s.attendance)
+        .filter(([, a]) => a.status === 'p')
+        .map(([id]) => id),
+    ),
+  )
   const payers = monthDues(input)
   return {
     lessons: held.length,

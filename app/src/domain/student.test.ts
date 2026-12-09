@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  filterStudents,
-  lessonLink,
-  meetingUrl,
-  normalizeArabic,
-  validateStudent,
-  whatsappNumber,
-  type Student,
-  type StudentInput,
-} from './student'
+import { filterStudents, lessonLink, meetingUrl, normalizeArabic, validateStudent, whatsappNumber, type Student, type StudentInput } from './student'
 
 describe('lesson links', () => {
   it('accepts pasted links with or without https, and rejects junk', () => {
@@ -74,12 +65,7 @@ const s = (over: Partial<Student>): Student => ({
 })
 
 describe('filterStudents', () => {
-  const list = [
-    s({ name: 'يوسف أحمد' }),
-    s({ name: 'إبراهيم', status: 'paused' }),
-    s({ name: 'آدم', status: 'left' }),
-    s({ name: 'أمينة' }),
-  ]
+  const list = [s({ name: 'يوسف أحمد' }), s({ name: 'إبراهيم', status: 'paused' }), s({ name: 'آدم', status: 'left' }), s({ name: 'أمينة' })]
 
   it('keeps only the requested status, sorted by Arabic name', () => {
     expect(filterStudents(list, { status: 'active', query: '' }).map((x) => x.name)).toEqual(['أمينة', 'يوسف أحمد'])

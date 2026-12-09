@@ -1,8 +1,10 @@
 /**
- * Monthly ratings of each student: attendance (from recorded attendance) and level (from the mistakes
- * marked in the mushaf), ranked across students, and each student's level month by month.
+ * Monthly ratings of each student: attendance (from recorded attendance) and level (each lesson scored
+ * from the teacher's rating and the mistakes marked in the mushaf, averaged like a school grade),
+ * ranked across students, and each student's level month by month and overall.
  */
 import type { Session } from './attendance'
+import type { LessonNote, Rating } from './notes'
 
 export type AttendanceRating = { present: number; recorded: number; pct: number }
 export type LevelRating = { lessons: number; mistakes: number; pct: number }
@@ -22,29 +24,50 @@ export function attendanceRating(sessions: Session[], studentId: string, month: 
   return recorded ? { present, recorded, pct: Math.round((present / recorded) * 100) } : undefined
 }
 
-/** How many level points one mistake per lesson takes off. Temporary until the way of measuring is agreed. */
+/** Each lesson's rating as a score, like a mark at school. */
+export const RATING_SCORE: Record<Rating, number> = { excellent: 100, very_good: 85, good: 70, needs_review: 50 }
+
+/** How many points one mistake takes off the lesson's mistakes score. */
 export const POINTS_PER_MISTAKE = 10
 
 /**
- * The level for a number of mistakes over some attended lessons: 100% with no mistakes, and
- * POINTS_PER_MISTAKE less for each mistake per lesson on average, never below 0.
- * The one place to change when the way of measuring the level is decided.
+ * One attended lesson's score out of 100: half from the rating the teacher gave, half from the
+ * mistakes (100 with none, POINTS_PER_MISTAKE less for each); from the mistakes alone when not rated.
  */
-export function levelPct(mistakes: number, lessons: number): number {
-  if (!lessons) return 0
-  return Math.max(0, Math.round(100 - (mistakes / lessons) * POINTS_PER_MISTAKE))
+export function lessonScore(note: Pick<LessonNote, 'rating' | 'mistakes'> | undefined): number {
+  const fromMistakes = Math.max(0, 100 - (note?.mistakes?.length ?? 0) * POINTS_PER_MISTAKE)
+  const rating = note?.rating ? RATING_SCORE[note.rating] : undefined
+  return rating === undefined ? fromMistakes : Math.round((rating + fromMistakes) / 2)
 }
 
-/** The student's level in a month, from the lessons they attended; undefined when they attended none. */
-export function levelRating(sessions: Session[], studentId: string, month: string): LevelRating | undefined {
+/** The grade for an average, as at school. */
+export function gradeOf(pct: number): string {
+  return pct >= 90 ? 'ممتاز' : pct >= 80 ? 'جيد جدًا' : pct >= 65 ? 'جيد' : pct >= 50 ? 'مقبول' : 'ضعيف'
+}
+
+/** The average score of the student's attended lessons that `pick` keeps; undefined with none. */
+function average(sessions: Session[], studentId: string, pick: (s: Session) => boolean): LevelRating | undefined {
   let lessons = 0
   let mistakes = 0
+  let total = 0
   for (const s of sessions) {
-    if (s.attendance[studentId]?.status !== 'p' || !inMonth(s, month)) continue
+    if (s.attendance[studentId]?.status !== 'p' || !pick(s)) continue
+    const note = s.notes?.[studentId]
     lessons++
-    mistakes += s.notes?.[studentId]?.mistakes?.length ?? 0
+    mistakes += note?.mistakes?.length ?? 0
+    total += lessonScore(note)
   }
-  return lessons ? { lessons, mistakes, pct: levelPct(mistakes, lessons) } : undefined
+  return lessons ? { lessons, mistakes, pct: Math.round(total / lessons) } : undefined
+}
+
+/** The student's level in a month: the average of that month's lessons. */
+export function levelRating(sessions: Session[], studentId: string, month: string): LevelRating | undefined {
+  return average(sessions, studentId, (s) => inMonth(s, month))
+}
+
+/** The cumulative level, like a grade point average: every lesson from the first one to the end of `until`. */
+export function cumulativeLevel(sessions: Session[], studentId: string, until: string): LevelRating | undefined {
+  return average(sessions, studentId, (s) => s.date.slice(0, 7) <= until)
 }
 
 /** Months ("YYYY-MM") with attended lessons for the student, oldest first. */

@@ -25,11 +25,7 @@ describe('Students list', () => {
   it('lists active students by name with their payer, and counts per status', () => {
     renderApp('/students', {
       academies: [academy],
-      students: [
-        stu({ name: 'يوسف', academyId: 'a1' }),
-        stu({ name: 'آمنة' }),
-        stu({ name: 'عمر', status: 'paused' }),
-      ],
+      students: [stu({ name: 'يوسف', academyId: 'a1' }), stu({ name: 'آمنة' }), stu({ name: 'عمر', status: 'paused' })],
     })
     const list = screen.getByRole('list', { name: 'قائمة الطلاب' })
     const items = within(list).getAllByRole('listitem')
@@ -53,10 +49,7 @@ describe('Students list', () => {
 
   it('links to WhatsApp with the international number', () => {
     renderApp('/students', { students: [stu({ name: 'يوسف', guardianPhone: '01012345678' })] })
-    expect(screen.getByRole('link', { name: 'واتساب ولي أمر يوسف' })).toHaveAttribute(
-      'href',
-      'https://wa.me/201012345678',
-    )
+    expect(screen.getByRole('link', { name: 'واتساب ولي أمر يوسف' })).toHaveAttribute('href', 'https://wa.me/201012345678')
   })
 })
 
@@ -70,9 +63,7 @@ describe('Student form', () => {
     await userEvent.selectOptions(screen.getByLabelText('جهة الدفع'), 'a1')
     await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
 
-    expect(repos.students.all()).toMatchObject([
-      { name: 'يوسف محمود', guardianPhone: '01012345678', meetingLink: 'meet.google.com/abc', academyId: 'a1', status: 'active' },
-    ])
+    expect(repos.students.all()).toMatchObject([{ name: 'يوسف محمود', guardianPhone: '01012345678', meetingLink: 'meet.google.com/abc', academyId: 'a1', status: 'active' }])
     expect(screen.getByRole('heading', { level: 1, name: 'الطلاب' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('تم حفظ الطالب')
   })

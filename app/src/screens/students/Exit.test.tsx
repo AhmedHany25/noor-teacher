@@ -38,7 +38,11 @@ describe('a student who stops', () => {
 
   it('is deleted: gone from the lists, the time is free, and the money is unchanged', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const { repos } = renderApp('/students/x/edit', { students: [s('x', 'يوسف', { guardianPhone: '0101' })], academies: [academy], groups: [g('g1', ['x'])], sessions: [lesson] }, { now: NOW })
+    const { repos } = renderApp(
+      '/students/x/edit',
+      { students: [s('x', 'يوسف', { guardianPhone: '0101' })], academies: [academy], groups: [g('g1', ['x'])], sessions: [lesson] },
+      { now: NOW },
+    )
     await userEvent.click(screen.getByRole('button', { name: 'حذف الطالب' }))
     expect(screen.getByText('أضف أول طالب')).toBeInTheDocument()
     expect(repos.students.all()[0].guardianPhone).toBeUndefined()

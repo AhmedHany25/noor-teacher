@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AttendanceStatus, Session } from './attendance'
-import { attendanceRating, levelHistory, levelPct, levelRating, progressOf, rank } from './ratings'
+import { attendanceRating, cumulativeLevel, gradeOf, lessonScore, levelHistory, levelRating, progressOf, rank } from './ratings'
 
 const ses = (date: string, status: AttendanceStatus, mistakes = 0): Session => ({
   id: date,
@@ -21,11 +21,20 @@ describe('ratings', () => {
     expect(attendanceRating(list, 's1', '2026-10')).toBeUndefined()
   })
 
-  it('rates the level from mistakes per attended lesson', () => {
-    expect(levelPct(0, 3)).toBe(100)
-    expect(levelPct(8, 2)).toBe(60)
-    expect(levelPct(30, 1)).toBe(0)
+  it('scores each lesson from the rating and the mistakes', () => {
+    expect(lessonScore({ mistakes: [] })).toBe(100)
+    expect(lessonScore({ rating: 'very_good', mistakes: Array(4).fill({ s: 1, a: 1, type: 'hifz' }) })).toBe(73) // (85 + 60) / 2
+    expect(lessonScore({ rating: 'good', mistakes: Array(5).fill({ s: 1, a: 1, type: 'hifz' }) })).toBe(60) // (70 + 50) / 2
+    expect(lessonScore({ mistakes: Array(12).fill({ s: 1, a: 1, type: 'hifz' }) })).toBe(0)
+    // November: 40 and 80 → 60.
     expect(levelRating(list, 's1', '2026-11')).toEqual({ lessons: 2, mistakes: 8, pct: 60 })
+  })
+
+  it('averages every lesson so far, like a grade point average', () => {
+    // 40, 80, 90, 100 → 77.5
+    expect(cumulativeLevel(list, 's1', '2026-12')).toEqual({ lessons: 4, mistakes: 9, pct: 78 })
+    expect(cumulativeLevel(list, 's1', '2026-11')?.pct).toBe(60)
+    expect([95, 85, 70, 55, 30].map(gradeOf)).toEqual(['ممتاز', 'جيد جدًا', 'جيد', 'مقبول', 'ضعيف'])
   })
 
   it('follows the level from the first month to now', () => {

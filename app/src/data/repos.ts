@@ -1,3 +1,4 @@
+import type { NoteKind } from '../domain/tajweed'
 import type { Academy, AcademyInput } from '../domain/academy'
 import type { Session, SessionInput } from '../domain/attendance'
 import type { CalendarSettings, CalendarStatus } from '../domain/calendarSync'
@@ -50,6 +51,8 @@ export type Profile = {
   calendarStatus?: CalendarStatus
   /** The teacher's own WhatsApp reminder to families; null = the default. */
   reminderTemplate?: string | null
+  /** The teacher's own ready notes for mistakes, each with the colour it gives the word in the mushaf. */
+  noteKinds?: NoteKind[]
   /** The ready-made games content was loaded once (so deleted items do not come back). */
   gameSeeded?: boolean
 }

@@ -40,7 +40,7 @@ describe('Ratings', () => {
     const level = screen.getByRole('list', { name: 'ترتيب المستوى' })
     // زياد: no mistakes; يوسف: 1 in 2 lessons; عمر: 5 in 1.
     expect(names(level)).toEqual(['زياد', 'يوسف', 'عمر'])
-    expect(within(level).getByRole('meter', { name: '٥ غلطة في ١ حصة' })).toHaveAttribute('aria-valuenow', '50')
+    expect(within(level).getByRole('meter', { name: 'مقبول · ٥ غلطة في ١ حصة' })).toHaveAttribute('aria-valuenow', '50')
   })
 
   it('shows each student from the first month to now', async () => {

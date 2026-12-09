@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { useCardDesigns, useData, useSessions } from '../data/data'
+import { useCardDesigns, useData, useProfile, useSessions } from '../data/data'
 import type { Session } from '../domain/attendance'
 import { DEFAULT_TIME_ZONE } from '../domain/countries'
 import { compareText, parentMessage } from '../domain/message'
 import { previousMistakeCount } from '../domain/notes'
+import { noteKinds } from '../domain/tajweed'
 import { ayahWords } from '../domain/mushaf'
 import { whatsappNumber, type Student } from '../domain/student'
 import { longDate, toArabicDigits } from '../lib/format'
@@ -22,7 +23,8 @@ export function ParentMessage({ session, student }: { session: Session; student:
   const wordOf = quran ? (s: number, a: number, w: number) => ayahWords(quran, s, a)[w]?.text : undefined
   const { items: sessions } = useSessions()
   const previous = previousMistakeCount(sessions, student.id, session.date)
-  const generated = parentMessage({ name: student.name, dateText: longDate(session.date), status, note, wordOf, previous })
+  const { profile } = useProfile()
+  const generated = parentMessage({ name: student.name, dateText: longDate(session.date), status, note, wordOf, previous, kinds: noteKinds(profile.noteKinds) })
   const hasMarks = status === 'p' && !!(note?.mistakes?.length || note?.reviewSurahs?.length)
   const [card, setCard] = useState<{ url: string; file: File } | null>(null)
   const [cardError, setCardError] = useState('')

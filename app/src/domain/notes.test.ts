@@ -43,11 +43,7 @@ describe('suggestedStart', () => {
 
 describe('previousHomework', () => {
   it('finds the most recent homework given before this lesson', () => {
-    const history = [
-      ses('2026-11-06', { homework: 'حفظ النبأ ١–١٠' }),
-      ses('2026-11-09', { rating: 'good' }),
-      ses('2026-11-13', { homework: 'مراجعة النبأ' }),
-    ]
+    const history = [ses('2026-11-06', { homework: 'حفظ النبأ ١–١٠' }), ses('2026-11-09', { rating: 'good' }), ses('2026-11-13', { homework: 'مراجعة النبأ' })]
     expect(previousHomework(history, 's1', '2026-11-13')).toEqual({ date: '2026-11-06', text: 'حفظ النبأ ١–١٠' })
     expect(previousHomework(history, 's1', '2026-11-20')).toEqual({ date: '2026-11-13', text: 'مراجعة النبأ' })
     expect(previousHomework(history, 's1', '2026-11-06')).toBeUndefined()
@@ -57,7 +53,12 @@ describe('previousHomework', () => {
 describe('word mistakes', () => {
   it('counts lessons with a mistake on each word, optionally skipping the current lesson', () => {
     const list = [
-      ses('2026-11-01', { mistakes: [{ s: 78, a: 5, w: 2, type: 'hifz' }, { s: 78, a: 6, type: 'hifz' }] }),
+      ses('2026-11-01', {
+        mistakes: [
+          { s: 78, a: 5, w: 2, type: 'hifz' },
+          { s: 78, a: 6, type: 'hifz' },
+        ],
+      }),
       ses('2026-11-08', { mistakes: [{ s: 78, a: 5, w: 2, type: 'tajweed' }] }),
     ]
     expect(wordMistakeCounts(list, 's1').get('78:5:2')).toBe(2)

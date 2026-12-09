@@ -1,77 +1,123 @@
 /**
- * Attention marks for the student's own teaching mushaf: a word marked with a tajweed rule gets that
- * rule's colour («خد بالك، هنا غنة»), and the marks of a surah are gathered into what to focus on
- * when reviewing it.
+ * The student's own teaching mushaf. A mistake is a tap on the word; the note the teacher picks for
+ * it («غنة بمقدار حركتين», «إدغام», …) gives the word its colour, and the noted words of a surah are
+ * gathered into what to focus on when reviewing it. Ready notes come with colours; the teacher can add
+ * their own, each with a colour.
  */
 import type { Session } from './attendance'
 import { sortMistakes, type Mistake } from './notes'
 
-export type TajweedRule = 'ghunna' | 'idgham' | 'ikhfa' | 'iqlab' | 'qalqala' | 'madd' | 'tafkhim'
+/** A ready note and the colour it gives the word. */
+export type NoteKind = { text: string; color: string }
 
-export const RULES: { id: TajweedRule; label: string; color: string }[] = [
-  { id: 'ghunna', label: 'غنة', color: '#1f9d55' },
-  { id: 'idgham', label: 'إدغام', color: '#2563eb' },
-  { id: 'ikhfa', label: 'إخفاء', color: '#9333ea' },
-  { id: 'iqlab', label: 'إقلاب', color: '#0891b2' },
-  { id: 'qalqala', label: 'قلقلة', color: '#ea580c' },
-  { id: 'madd', label: 'مد', color: '#db2777' },
-  { id: 'tafkhim', label: 'تفخيم', color: '#92400e' },
+/** The colour of a mistake with no ready note: the plain red mistake. */
+export const MISTAKE_COLOR = '#d64541'
+
+export const BUILTIN_NOTES: NoteKind[] = [
+  { text: 'غنة بمقدار حركتين', color: '#1f9d55' },
+  { text: 'مد بمقدار ٤ أو ٥ حركات', color: '#ec4899' },
+  { text: 'مد بمقدار ٦ حركات', color: '#c026d3' },
+  { text: 'إخفاء', color: '#9333ea' },
+  { text: 'إدغام', color: '#2563eb' },
+  { text: 'إظهار', color: '#b7791f' },
+  { text: 'إقلاب', color: '#0891b2' },
+  { text: 'قلقلة', color: '#ea580c' },
+  { text: 'تفخيم', color: '#b45309' },
+  { text: 'ترقيق', color: '#64748b' },
+  { text: 'بالفتح', color: '#e11d48' },
+  { text: 'بالضم', color: '#e11d48' },
+  { text: 'بالكسر', color: '#e11d48' },
+  { text: 'بالسكون', color: '#e11d48' },
+  { text: 'بالشدة', color: '#e11d48' },
 ]
 
-export const RULE_TEXT = Object.fromEntries(RULES.map((r) => [r.id, r.label])) as Record<TajweedRule, string>
-export const isRule = (x: unknown): x is TajweedRule => RULES.some((r) => r.id === x)
+/** Colours offered for the teacher's own notes. */
+export const NOTE_COLORS = ['#1f9d55', '#2563eb', '#9333ea', '#0891b2', '#ea580c', '#db2777', '#b45309', '#b7791f', '#64748b', '#e11d48']
 
-/** What to show under a mistake: the rule first («خد بالك: غنة»), then the teacher's note. */
+/** The ready notes: the teacher's own first (they win over a built-in with the same words), then the built-ins. */
+export function noteKinds(own: NoteKind[] | undefined): NoteKind[] {
+  const mine = (own ?? []).filter((k) => k.text.trim())
+  return [...mine, ...BUILTIN_NOTES.filter((b) => !mine.some((m) => m.text.trim() === b.text))]
+}
+
+/** Older marks made with a rule brush (a short while in December 2026) keep their colour and name. */
+const LEGACY_RULES: Record<string, NoteKind> = {
+  ghunna: { text: 'غنة', color: '#1f9d55' },
+  idgham: { text: 'إدغام', color: '#2563eb' },
+  ikhfa: { text: 'إخفاء', color: '#9333ea' },
+  iqlab: { text: 'إقلاب', color: '#0891b2' },
+  qalqala: { text: 'قلقلة', color: '#ea580c' },
+  madd: { text: 'مد', color: '#db2777' },
+  tafkhim: { text: 'تفخيم', color: '#b45309' },
+}
+
+/** The colour and the name of what to watch on a mistake, from its note when that is a ready note. */
+export function markOf(m: Pick<Mistake, 'note' | 'rule'>, kinds: NoteKind[]): NoteKind | undefined {
+  const note = m.note?.trim()
+  const kind = note ? kinds.find((k) => k.text.trim() === note) : undefined
+  if (kind) return kind
+  return m.rule ? LEGACY_RULES[m.rule] : undefined
+}
+
+/** What to show under a mistake: an old rule mark («خد بالك: غنة»), then the teacher's note. */
 export function noteText(m: Pick<Mistake, 'rule' | 'note'>): string | undefined {
   const note = m.note?.trim()
-  const parts = [m.rule && isRule(m.rule) ? `خد بالك: ${RULE_TEXT[m.rule]}` : '', note ? `ملاحظة: ${note}` : ''].filter(Boolean)
+  const rule = m.rule ? LEGACY_RULES[m.rule] : undefined
+  const parts = [rule ? `خد بالك: ${rule.text}` : '', note ? `ملاحظة: ${note}` : ''].filter(Boolean)
   return parts.length ? parts.join(' · ') : undefined
 }
 
 /**
- * The latest rule marked on each word for this student (key "s:a:w"), skipping one lesson if asked.
- * Words the teacher cleared keep only marks made after that day.
+ * What to watch on each word for this student (key "s:a:w"): the latest lesson's ready note there,
+ * skipping one lesson if asked. Words the teacher cleared keep only marks made after that day.
  */
-export function wordRules(sessions: Session[], studentId: string, skipSessionId?: string, cleared: Record<string, string> = {}): Map<string, TajweedRule> {
-  const out = new Map<string, { rule: TajweedRule; date: string }>()
+export function wordMarks(sessions: Session[], studentId: string, kinds: NoteKind[], skipSessionId?: string, cleared: Record<string, string> = {}): Map<string, NoteKind> {
+  const out = new Map<string, { kind: NoteKind; date: string }>()
   for (const s of sessions) {
     if (s.id === skipSessionId) continue
     for (const m of s.notes?.[studentId]?.mistakes ?? []) {
-      if (m.w === undefined || !m.rule || !isRule(m.rule)) continue
+      if (m.w === undefined) continue
+      const kind = markOf(m, kinds)
+      if (!kind) continue
       const k = `${m.s}:${m.a}:${m.w}`
       if (cleared[k] && s.date <= cleared[k]) continue
       const old = out.get(k)
-      if (!old || old.date <= s.date) out.set(k, { rule: m.rule, date: s.date })
+      if (!old || old.date <= s.date) out.set(k, { kind, date: s.date })
     }
   }
-  return new Map([...out].map(([k, v]) => [k, v.rule]))
+  return new Map([...out].map(([k, v]) => [k, v.kind]))
 }
 
-/** One rule's places in a surah, in mushaf order. */
-export type RuleFocus = { rule: TajweedRule; places: { a: number; w: number }[] }
+/** One note's places in a surah, in mushaf order. */
+export type NoteFocus = { kind: NoteKind; places: { a: number; w: number }[] }
 
-/** A surah's marked words grouped by rule, in the order of RULES; each word once. */
-export function surahFocus(marks: Map<string, TajweedRule>, surah: number): RuleFocus[] {
-  const by = new Map<TajweedRule, { a: number; w: number }[]>()
-  for (const [k, rule] of marks) {
+/** A surah's marked words grouped by note, most places first; each word once. */
+export function surahFocus(marks: Map<string, NoteKind>, surah: number): NoteFocus[] {
+  const by = new Map<string, NoteFocus>()
+  for (const [k, kind] of marks) {
     const [s, a, w] = k.split(':').map(Number)
     if (s !== surah) continue
-    by.set(rule, [...(by.get(rule) ?? []), { a, w }])
+    const row = by.get(kind.text) ?? { kind, places: [] }
+    row.places.push({ a, w })
+    by.set(kind.text, row)
   }
-  return RULES.filter((r) => by.has(r.id)).map((r) => ({ rule: r.id, places: by.get(r.id)!.sort((x, y) => x.a - y.a || x.w - y.w) }))
+  return [...by.values()]
+    .map((f) => ({ ...f, places: f.places.sort((x, y) => x.a - y.a || x.w - y.w) }))
+    .sort((x, y) => y.places.length - x.places.length || x.places[0].a - y.places[0].a)
 }
 
-/** A lesson's rule marks by surah, for the message: «سورة النبأ: غنة (٢)، إدغام (١)». */
-export function lessonRuleSummary(mistakes: Mistake[]): { s: number; rules: { rule: TajweedRule; count: number }[] }[] {
-  const out: { s: number; rules: { rule: TajweedRule; count: number }[] }[] = []
+/** A lesson's ready notes by surah, for the message: «سورة النبأ: غنة بمقدار حركتين (٢)، إدغام (١)». */
+export function lessonFocusSummary(mistakes: Mistake[], kinds: NoteKind[]): { s: number; notes: { text: string; count: number }[] }[] {
+  const out: { s: number; notes: { text: string; count: number }[] }[] = []
   for (const m of sortMistakes(mistakes)) {
-    if (!m.rule || !isRule(m.rule)) continue
+    const kind = markOf(m, kinds)
+    if (!kind) continue
     let row = out.find((x) => x.s === m.s)
-    if (!row) out.push((row = { s: m.s, rules: [] }))
-    const r = row.rules.find((x) => x.rule === m.rule)
-    if (r) r.count++
-    else row.rules.push({ rule: m.rule, count: 1 })
+    if (!row) out.push((row = { s: m.s, notes: [] }))
+    const n = row.notes.find((x) => x.text === kind.text)
+    if (n) n.count++
+    else row.notes.push({ text: kind.text, count: 1 })
   }
-  for (const row of out) row.rules.sort((x, y) => RULES.findIndex((r) => r.id === x.rule) - RULES.findIndex((r) => r.id === y.rule))
+  for (const row of out) row.notes.sort((x, y) => y.count - x.count)
   return out
 }

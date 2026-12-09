@@ -10,7 +10,7 @@ import { encodePlan, planFor } from '../../domain/games'
 import { RATING_TEXT, previousHomework } from '../../domain/notes'
 import { studentProgress } from '../../domain/progress'
 import { rangeText, surahName } from '../../domain/quran'
-import { attendanceRating, levelRating, progressOf } from '../../domain/ratings'
+import { attendanceRating, cumulativeLevel, gradeOf, levelRating, progressOf } from '../../domain/ratings'
 import { monthLabel, scheduleText } from '../../domain/schedule'
 import { STATUS_LABELS, whatsappNumber, type Student } from '../../domain/student'
 import { groupEnded } from '../../domain/studentExit'
@@ -159,6 +159,7 @@ function StudentRatings({ student, month, max, onMonth, input }: { student: Stud
   const att = attendanceRating(input.sessions, student.id, month)
   const level = levelRating(input.sessions, student.id, month)
   const prog = progressOf(input.sessions, student.id, month)
+  const total = cumulativeLevel(input.sessions, student.id, month)
   const dues = studentMonthDues(student, input, month)
   return (
     <section className="card student-ratings" aria-label={`تقييم ${student.name}`}>
@@ -175,7 +176,16 @@ function StudentRatings({ student, month, max, onMonth, input }: { student: Stud
         <h3>المستوى</h3>
         {level ? (
           <>
-            <RatingBar pct={level.pct} label={`${toArabicDigits(level.mistakes)} غلطة في ${toArabicDigits(level.lessons)} حصة`} />
+            <RatingBar pct={level.pct} label={`${gradeOf(level.pct)} · ${toArabicDigits(level.mistakes)} غلطة في ${toArabicDigits(level.lessons)} حصة`} />
+            {total && (
+              <p className="progress-total">
+                المعدل التراكمي:{' '}
+                <b>
+                  {toArabicDigits(total.pct)}٪ ({gradeOf(total.pct)})
+                </b>{' '}
+                من {toArabicDigits(total.lessons)} حصة
+              </p>
+            )}
             {prog && prog.first.month !== prog.last.month && (
               <p className="field-hint">
                 أول ما استلمته ({monthLabel(prog.first.month)}) كان {toArabicDigits(prog.first.pct)}٪، ودلوقتي {toArabicDigits(prog.last.pct)}٪ (

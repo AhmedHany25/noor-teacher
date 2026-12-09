@@ -2,7 +2,7 @@ import '@fontsource/amiri-quran/arabic-400.css'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
-import { useData, useGroups, useSessions, useStudents } from '../../data/data'
+import { useData, useGroups, useProfile, useSessions, useStudents } from '../../data/data'
 import type { Session } from '../../domain/attendance'
 import { findLessonTarget, noteWrite } from '../../domain/lessonTarget'
 import { basmala, hasBasmalaHeading, type QuranText } from '../../domain/mushaf'
@@ -11,7 +11,7 @@ import { mistakeCounts, toggleWordMistake, wordMistakeCounts, type Mistake } fro
 import { surahName } from '../../domain/quran'
 import { MistakeLog } from './MistakeLog'
 import { RuleFocusBox } from './RuleFocusBox'
-import { RULES, wordRules, type TajweedRule } from '../../domain/tajweed'
+import { markOf, noteKinds, wordMarks, type NoteKind } from '../../domain/tajweed'
 import { SURAHS } from '../../domain/surahs'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
@@ -97,11 +97,14 @@ export function MushafScreen() {
 
   const lessonMistakes: Mistake[] = useMemo(() => (student ? (session?.notes?.[student.id]?.mistakes ?? []) : []), [student, session])
   const wordCounts = useMemo(() => (student ? wordMistakeCounts(sessions, student.id, session?.id, student.clearedWords) : new Map<string, number>()), [sessions, student, session])
-  // Rule colours from earlier lessons (this lesson's own marks show filled in), and from all lessons for the summary.
-  const oldRules = useMemo(() => (student ? wordRules(sessions, student.id, session?.id, student.clearedWords) : new Map<string, TajweedRule>()), [sessions, student, session])
-  const allRules = useMemo(() => (student ? wordRules(sessions, student.id, undefined, student.clearedWords) : new Map<string, TajweedRule>()), [sessions, student])
-  /** What a tap marks: a plain mistake, or a word to watch for a tajweed rule. */
-  const [brush, setBrush] = useState<TajweedRule | ''>('')
+  // A mistake's ready note colours its word: earlier lessons' colours stay (this lesson's show filled in).
+  const { profile } = useProfile()
+  const kinds = useMemo(() => noteKinds(profile.noteKinds), [profile.noteKinds])
+  const oldMarks = useMemo(
+    () => (student ? wordMarks(sessions, student.id, kinds, session?.id, student.clearedWords) : new Map<string, NoteKind>()),
+    [sessions, student, session, kinds],
+  )
+  const allMarks = useMemo(() => (student ? wordMarks(sessions, student.id, kinds, undefined, student.clearedWords) : new Map<string, NoteKind>()), [sessions, student, kinds])
   const ayahCounts = useMemo(
     () =>
       student
@@ -142,13 +145,13 @@ export function MushafScreen() {
    */
   function tapWord(a: number, w: number) {
     if (!student) return
-    const next = toggleWordMistake(lessonMistakes, { s, a, w, type: 'hifz', ...(brush ? { rule: brush } : {}) })
+    const next = toggleWordMistake(lessonMistakes, { s, a, w, type: 'hifz' })
     const removed = next.length < lessonMistakes.length
     saveMarks(next, reviewSurahs)
     const key = `${s}:${a}:${w}`
-    if (removed && (wordCounts.get(key) || oldRules.get(key))) {
+    if (removed && (wordCounts.get(key) || oldMarks.get(key))) {
       repos.students.patch(student.id, { clearedWords: { ...student.clearedWords, [key]: today } })
-      notify(oldRules.get(key) ? 'اتشال التنبيه واللون' : 'اتشالت الغلطة والخط الأحمر')
+      notify(oldMarks.get(key) ? 'اتشالت الغلطة ولونها' : 'اتشالت الغلطة والخط الأحمر')
     }
   }
 
@@ -173,9 +176,9 @@ export function MushafScreen() {
         title="المصحف"
         subtitle={
           marking
-            ? `مصحف ${student!.name}: اختار اللون ودوس على الكلمة، ودوسة تانية تشيلها`
+            ? `مصحف ${student!.name}: دوسة على الكلمة = غلطة، والملاحظة بتلوّنها، ودوسة تانية تشيلها`
             : student
-              ? `مصحف ${student.name}: غلطاته القديمة تحتها خط أحمر، والتنبيهات بألوانها`
+              ? `مصحف ${student.name}: غلطاته القديمة تحتها خط بلون ملاحظتها`
               : undefined
         }
         action={
@@ -230,31 +233,6 @@ export function MushafScreen() {
 
       {marking ? (
         <div className="mushaf-brush card" role="group" aria-label="غلطات الحصة">
-          <div className="rule-brushes" role="radiogroup" aria-label="الدوسة على الكلمة تعلّم">
-            <button
-              type="button"
-              role="radio"
-              className="brush rule-brush"
-              aria-checked={brush === ''}
-              style={{ '--rule': '#d64541' } as CSSProperties}
-              onClick={() => setBrush('')}
-            >
-              غلطة
-            </button>
-            {RULES.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                role="radio"
-                className="brush rule-brush"
-                aria-checked={brush === r.id}
-                style={{ '--rule': r.color } as CSSProperties}
-                onClick={() => setBrush(r.id)}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
           <button type="button" className="brush brush-review" aria-pressed={reviewSurahs.includes(s)} onClick={toggleReview}>
             🔁 سورة {surahName(s)} كلها تحتاج مراجعة
           </button>
@@ -279,10 +257,15 @@ export function MushafScreen() {
           lessonMistakes={lessonMistakes}
           onGo={(ns, na) => setParam({ s: String(ns), a: String(na), to: undefined })}
           onFix={marking ? fixMistake : undefined}
+          kinds={kinds}
+          onAddKind={(k) => {
+            repos.profile.patch({ noteKinds: [...(profile.noteKinds ?? []).filter((x) => x.text !== k.text), k] })
+            notify(`اتحفظت «${k.text}» ملاحظة جاهزة`)
+          }}
         />
       )}
 
-      {student && <RuleFocusBox quran={quran} name={student.name} surah={s} marks={allRules} onGo={(na) => setParam({ a: String(na), to: undefined })} />}
+      {student && <RuleFocusBox quran={quran} name={student.name} surah={s} marks={allMarks} onGo={(na) => setParam({ a: String(na), to: undefined })} />}
 
       {failed ? (
         <section className="empty card">
@@ -304,7 +287,8 @@ export function MushafScreen() {
           marking={marking}
           lessonMistakes={lessonMistakes}
           wordCounts={wordCounts}
-          oldRules={oldRules}
+          oldMarks={oldMarks}
+          kinds={kinds}
           ayahCounts={ayahCounts}
           onTap={tapWord}
           onSurah={(n, last) => setParam({ s: String(n), a: last ? 'last' : undefined, to: undefined })}
@@ -334,7 +318,8 @@ function Pages({
   marking,
   lessonMistakes,
   wordCounts,
-  oldRules,
+  oldMarks,
+  kinds,
   ayahCounts,
   onTap,
   onSurah,
@@ -349,7 +334,8 @@ function Pages({
   marking: boolean
   lessonMistakes: Mistake[]
   wordCounts: Map<string, number>
-  oldRules: Map<string, TajweedRule>
+  oldMarks: Map<string, NoteKind>
+  kinds: NoteKind[]
   ayahCounts: Map<string, number>
   onTap: (a: number, w: number) => void
   onSurah: (s: number, last: boolean) => void
@@ -446,7 +432,14 @@ function Pages({
                 marking={marking}
                 marked={'end' in u ? undefined : lessonMistakes.find((m) => m.s === s && m.a === u.a && m.w === u.w)}
                 count={'end' in u ? (ayahCounts.get(`${s}:${u.a}`) ?? 0) : (wordCounts.get(`${s}:${u.a}:${u.w}`) ?? 0)}
-                oldRule={'end' in u ? undefined : oldRules.get(`${s}:${u.a}:${u.w}`)}
+                mark={
+                  'end' in u
+                    ? undefined
+                    : (() => {
+                        const now = lessonMistakes.find((m) => m.s === s && m.a === u.a && m.w === u.w)
+                        return now ? markOf(now, kinds) : oldMarks.get(`${s}:${u.a}:${u.w}`)
+                      })()
+                }
                 onTap={onTap}
               />
             ))}
@@ -481,7 +474,7 @@ function UnitView({
   marking,
   marked,
   count,
-  oldRule,
+  mark,
   onTap,
 }: {
   u: Unit
@@ -490,7 +483,7 @@ function UnitView({
   marking: boolean
   marked?: Mistake
   count: number
-  oldRule?: TajweedRule
+  mark?: NoteKind
   onTap: (a: number, w: number) => void
 }) {
   if ('end' in u) {
@@ -502,8 +495,8 @@ function UnitView({
       </>
     )
   }
-  // A rule (marked now, or kept from earlier lessons) colours the word in that rule's colour.
-  const rule = RULES.find((r) => r.id === (marked ? marked.rule : oldRule))
+  // A ready note (picked now, or kept from earlier lessons) colours the word in that note's colour.
+  const rule = mark
   const cls = [
     'qw',
     count >= 2 ? 'w-c3' : count === 1 ? 'w-c1' : '',
@@ -516,11 +509,11 @@ function UnitView({
   return (
     <>
       {marking ? (
-        <button type="button" className={cls} style={style} onClick={() => onTap(u.a, u.w)} aria-pressed={!!marked} title={rule?.label}>
+        <button type="button" className={cls} style={style} onClick={() => onTap(u.a, u.w)} aria-pressed={!!marked} title={rule?.text}>
           {u.word.text}
         </button>
       ) : (
-        <span className={cls} style={style} title={rule?.label}>
+        <span className={cls} style={style} title={rule?.text}>
           {u.word.text}
         </span>
       )}

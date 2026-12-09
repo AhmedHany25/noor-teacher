@@ -129,3 +129,20 @@ describe('Appearance', () => {
     localStorage.clear()
   })
 })
+
+describe('Ready notes and their colours', () => {
+  it('adds a note with a colour, recolours a ready one and removes the own one', async () => {
+    const { repos } = renderApp('/settings')
+    const box = screen.getByRole('region', { name: 'الملاحظات الجاهزة وألوانها' })
+    await userEvent.type(within(box).getByRole('textbox', { name: 'ملاحظة جديدة' }), 'الوقف هنا')
+    await userEvent.click(within(box).getByRole('radio', { name: 'لون #2563eb' }))
+    await userEvent.click(within(box).getByRole('button', { name: 'إضافة' }))
+    expect(repos.profileNow().noteKinds).toEqual([{ text: 'الوقف هنا', color: '#2563eb' }])
+
+    fireEvent.change(within(box).getByLabelText('لون «إدغام»'), { target: { value: '#ff0000' } })
+    expect(repos.profileNow().noteKinds).toContainEqual({ text: 'إدغام', color: '#ff0000' })
+
+    await userEvent.click(within(box).getByRole('button', { name: 'امسح «الوقف هنا»' }))
+    expect(repos.profileNow().noteKinds).toEqual([{ text: 'إدغام', color: '#ff0000' }])
+  })
+})

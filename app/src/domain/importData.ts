@@ -17,9 +17,7 @@ export type BackupData = {
 
 export type ImportSummary = { students: number; academies: number; groups: number; sessions: number; payments: number }
 
-export type ParseResult =
-  | { ok: true; source: 'old' | 'new'; data: BackupData; summary: ImportSummary }
-  | { ok: false; error: string }
+export type ParseResult = { ok: true; source: 'old' | 'new'; data: BackupData; summary: ImportSummary } | { ok: false; error: string }
 
 const APP = 'noor-teacher-app'
 
@@ -132,9 +130,7 @@ function convertOld(db: OldDb, baseCurrency: string): BackupData {
   const academies: Academy[] = (db.academies ?? [])
     .filter((a) => a && a.id)
     .map((a) => {
-      const rules = oldStudents
-        .filter((s) => s.academy === a.id)
-        .map((s) => ({ mode: asMode(s.mode), rate: asNum(s.rate) ?? 0 }))
+      const rules = oldStudents.filter((s) => s.academy === a.id).map((s) => ({ mode: asMode(s.mode), rate: asNum(s.rate) ?? 0 }))
       const common = mode(rules) ?? { mode: 'session' as PayMode, rate: 0 }
       return { id: a.id, name: a.name || 'أكاديمية', currency, payMode: common.mode, rate: common.rate, archived: !!a.arch }
     })
@@ -173,9 +169,7 @@ function convertOld(db: OldDb, baseCurrency: string): BackupData {
     const durationMin = asNum(g.dur) ?? 30
     const baseTime = isTime(g.time) ? g.time : '17:00'
     const once = g.repeat !== 'weekly'
-    const days: Weekday[] = once
-      ? [weekdayOf(g.date)]
-      : (g.days?.length ? g.days.map((d) => Number(d) as Weekday) : [weekdayOf(g.date)])
+    const days: Weekday[] = once ? [weekdayOf(g.date)] : g.days?.length ? g.days.map((d) => Number(d) as Weekday) : [weekdayOf(g.date)]
     const slots: Slot[] = days.map((d) => ({ weekday: d, time: isTime(g.times?.[d]) ? g.times![d] : baseTime }))
     const timeOn = (date: string) => slots.find((s) => s.weekday === weekdayOf(date))?.time ?? baseTime
 
@@ -237,7 +231,9 @@ function convertOld(db: OldDb, baseCurrency: string): BackupData {
   // Months the old site marked "paid": record them as received payments of that month's dues.
   const payments: Payment[] = []
   for (const a of db.academies ?? []) {
-    for (const month of Object.keys(a.paid ?? {}).filter((m) => /^\d{4}-\d{2}$/.test(m)).sort()) {
+    for (const month of Object.keys(a.paid ?? {})
+      .filter((m) => /^\d{4}-\d{2}$/.test(m))
+      .sort()) {
       const due = monthDues({ students, academies, groups, sessions, baseCurrency: currency, month }).find((p) => p.key === a.id)
       if (!due?.total) continue
       payments.push({

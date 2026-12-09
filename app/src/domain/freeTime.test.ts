@@ -15,7 +15,10 @@ const g = (id: string, slots: Group['slots'], durationMin = 60, over: Partial<Gr
 })
 
 const groups = [
-  g('a', [{ weekday: 6, time: '15:00' }, { weekday: 2, time: '18:00' }]), // Sat 3–4 pm, Tue 6–7 pm
+  g('a', [
+    { weekday: 6, time: '15:00' },
+    { weekday: 2, time: '18:00' },
+  ]), // Sat 3–4 pm, Tue 6–7 pm
   g('b', [{ weekday: 6, time: '15:30' }], 60), // overlaps on Saturday: 3:30–4:30
   g('c', [{ weekday: 6, time: '20:00' }], 30),
   g('old', [{ weekday: 0, time: '15:00' }], 60, { endDate: '2026-10-01' }),

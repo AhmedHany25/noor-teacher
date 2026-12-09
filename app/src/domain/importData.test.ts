@@ -132,9 +132,7 @@ describe('parseBackup: old site format', () => {
 
   it("records a month marked paid as a received payment equal to that month's dues", () => {
     // October for A1: 02 present + 16 paid cancellation + 30 paid absence = 3 lessons × 40.
-    expect(d.payments).toEqual([
-      { id: 'old-A1-2026-10', payerKey: 'A1', amount: 120, currency: 'ريال', date: '2026-10-31', resetsCycle: true, note: 'من الموقع القديم' },
-    ])
+    expect(d.payments).toEqual([{ id: 'old-A1-2026-10', payerKey: 'A1', amount: 120, currency: 'ريال', date: '2026-10-31', resetsCycle: true, note: 'من الموقع القديم' }])
   })
 
   it('keeps plans, progress and marks as legacy data', () => {

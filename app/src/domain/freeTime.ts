@@ -46,14 +46,7 @@ const overlaps = (a: Interval, b: Interval) => a.from < b.to && b.from < a.to
  * The weekly picture: for each day (Saturday first), the lessons and weekly commitments, what clashes,
  * and the free gaps of at least `minGap` minutes within that day's working hours.
  */
-export function weekSchedule(input: {
-  groups: Group[]
-  commitments?: Commitment[]
-  today: string
-  work: Span
-  workDays?: WorkDays
-  minGap?: number
-}): DayPlan[] {
+export function weekSchedule(input: { groups: Group[]; commitments?: Commitment[]; today: string; work: Span; workDays?: WorkDays; minGap?: number }): DayPlan[] {
   const { today, work, workDays = {}, minGap = 30 } = input
   const active = input.groups.filter((g) => !g.archived && !g.trial && (!g.endDate || g.endDate > today))
   const commitments = weeklyCommitments(input.commitments ?? [], today)
@@ -73,8 +66,7 @@ export function weekSchedule(input: {
     }
     items.sort((a, b) => a.from - b.from || a.to - b.to)
     // Two things at the same time: a lesson over a commitment, or two lessons.
-    for (let i = 0; i < items.length; i++)
-      for (let j = i + 1; j < items.length; j++) if (overlaps(items[i], items[j])) items[i].clash = items[j].clash = true
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) if (overlaps(items[i], items[j])) items[i].clash = items[j].clash = true
 
     const dayWork = weekday in workDays ? workDays[weekday] : work
     const busy = merge(items)
@@ -112,17 +104,10 @@ export function weekPlan(groups: Group[], today: string, work: Span, minGap = 30
 }
 
 /** What a weekly time on `weekday` would clash with: lessons of other groups and commitments. */
-export function clashesWith(
-  plan: DayPlan[],
-  weekday: Weekday,
-  span: Interval,
-  skip?: { groupId?: string; commitmentId?: string },
-): WeekItem[] {
+export function clashesWith(plan: DayPlan[], weekday: Weekday, span: Interval, skip?: { groupId?: string; commitmentId?: string }): WeekItem[] {
   const day = plan.find((d) => d.weekday === weekday)
   if (!day) return []
-  return day.items.filter(
-    (x) => overlaps(x, span) && !(x.type === 'lesson' && x.groupId === skip?.groupId) && !(x.type === 'commitment' && x.id === skip?.commitmentId),
-  )
+  return day.items.filter((x) => overlaps(x, span) && !(x.type === 'lesson' && x.groupId === skip?.groupId) && !(x.type === 'commitment' && x.id === skip?.commitmentId))
 }
 
 /** «٢:٠٠ م – ٥:٠٠ م». */
@@ -143,13 +128,7 @@ export function freeTimeText(plan: DayPlan[]): string {
     if (!d.free.length) return `*${WEEKDAY_NAMES[d.weekday]}*: مفيش وقت فاضي`
     return [`*${WEEKDAY_NAMES[d.weekday]}*`, ...d.free.map((f) => `▫️ من ${time12(hhmm(f.from))} لـ ${time12(hhmm(f.to === 1440 ? 0 : f.to))}`)].join('\n')
   })
-  return [
-    '🗓️ *مواعيدي الفاضية*',
-    '_بتوقيت مصر_',
-    '',
-    days.join('\n\n'),
-    ...(total ? ['', `المجموع: ${hoursWord(total)} في الأسبوع`] : []),
-  ].join('\n')
+  return ['🗓️ *مواعيدي الفاضية*', '_بتوقيت مصر_', '', days.join('\n\n'), ...(total ? ['', `المجموع: ${hoursWord(total)} في الأسبوع`] : [])].join('\n')
 }
 
 /** «٥ العصر», «٧:٣٠ بالليل»: how people say a time, not how a clock shows it. */

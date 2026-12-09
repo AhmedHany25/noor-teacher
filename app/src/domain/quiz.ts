@@ -68,7 +68,10 @@ const where = (s: number, a?: number) => (a ? `${surahName(s)} ${ar(a)}` : surah
 
 /** Two distinct wrong options (or fewer if impossible), different from the answer. */
 function pickWrong(candidates: string[], answer: string, rng: Rng, n = 2): string[] {
-  return shuffle([...new Set(candidates)].filter((c) => c && c !== answer), rng).slice(0, n)
+  return shuffle(
+    [...new Set(candidates)].filter((c) => c && c !== answer),
+    rng,
+  ).slice(0, n)
 }
 
 /** Nearby surahs to fill name options when only one or two surahs are chosen. */
@@ -80,7 +83,10 @@ function surahChoices(surahs: number[], s: number): number[] {
 function one(type: QuizType, q: QuranText, surahs: number[], s: number, a: number, rng: Rng): Question | undefined {
   const n = ayahCount(s)
   const ayahPool = () => surahs.flatMap((x) => Array.from({ length: ayahCount(x) }, (_, i) => ({ s: x, a: i + 1 })))
-  const randomAyahTexts = () => shuffle(ayahPool(), rng).slice(0, 12).map((x) => text(q, x.s, x.a))
+  const randomAyahTexts = () =>
+    shuffle(ayahPool(), rng)
+      .slice(0, 12)
+      .map((x) => text(q, x.s, x.a))
   switch (type) {
     case 'next':
       if (a >= n) return
@@ -115,7 +121,18 @@ function one(type: QuizType, q: QuranText, surahs: number[], s: number, a: numbe
       const answer = text(q, s, a + 1)
       const wrong = pickWrong(randomAyahTexts(), answer, rng)
       if (wrong.length < 2) return
-      return { type, s, a, ask: 'اختار الآية اللي بعدها', quran: text(q, s, a), answer, answerIsQuran: true, options: shuffle([answer, ...wrong], rng), optionsAreQuran: true, review: where(s, a + 1) }
+      return {
+        type,
+        s,
+        a,
+        ask: 'اختار الآية اللي بعدها',
+        quran: text(q, s, a),
+        answer,
+        answerIsQuran: true,
+        options: shuffle([answer, ...wrong], rng),
+        optionsAreQuran: true,
+        review: where(s, a + 1),
+      }
     }
     case 'missing': {
       const w = ayahWords(q, s, a)
@@ -129,24 +146,57 @@ function one(type: QuizType, q: QuranText, surahs: number[], s: number, a: numbe
       const wrong = pickWrong(others, answer, rng)
       if (wrong.length < 2) return
       const shown = w.map((x, i) => (i === k ? '‏ ـــــ ' : x.text + x.marks)).join(' ')
-      return { type, s, a, ask: 'إيه الكلمة الناقصة؟', quran: shown, answer, answerIsQuran: true, options: shuffle([answer, ...wrong], rng), optionsAreQuran: true, review: where(s, a) }
+      return {
+        type,
+        s,
+        a,
+        ask: 'إيه الكلمة الناقصة؟',
+        quran: shown,
+        answer,
+        answerIsQuran: true,
+        options: shuffle([answer, ...wrong], rng),
+        optionsAreQuran: true,
+        review: where(s, a),
+      }
     }
     case 'mcs': {
       const answer = `سورة ${surahName(s)}`
-      const wrong = pickWrong(surahChoices(surahs, s).map((x) => `سورة ${surahName(x)}`), answer, rng)
+      const wrong = pickWrong(
+        surahChoices(surahs, s).map((x) => `سورة ${surahName(x)}`),
+        answer,
+        rng,
+      )
       return { type, s, a, ask: 'الآية دي من أنهي سورة؟', quran: text(q, s, a), answer, answerIsQuran: false, options: shuffle([answer, ...wrong], rng), review: where(s, a) }
     }
     case 'namef': {
       const answer = `سورة ${surahName(s)}`
-      const wrong = pickWrong(surahChoices(surahs, s).map((x) => `سورة ${surahName(x)}`), answer, rng)
-      return { type, s, a: 1, ask: 'أنهي سورة أولها الآية دي؟', quran: text(q, s, 1), answer, answerIsQuran: false, options: shuffle([answer, ...wrong], rng), review: `${surahName(s)}: أولها` }
+      const wrong = pickWrong(
+        surahChoices(surahs, s).map((x) => `سورة ${surahName(x)}`),
+        answer,
+        rng,
+      )
+      return {
+        type,
+        s,
+        a: 1,
+        ask: 'أنهي سورة أولها الآية دي؟',
+        quran: text(q, s, 1),
+        answer,
+        answerIsQuran: false,
+        options: shuffle([answer, ...wrong], rng),
+        review: `${surahName(s)}: أولها`,
+      }
     }
     case 'nameb':
     case 'namea': {
       const target = type === 'nameb' ? s - 1 : s + 1
       if (target < 1 || target > 114) return
       const answer = `سورة ${surahName(target)}`
-      const wrong = pickWrong([s - 2, s + 2, s - 1, s + 1, s - 3, s + 3].filter((x) => x >= 1 && x <= 114 && x !== s).map((x) => `سورة ${surahName(x)}`), answer, rng)
+      const wrong = pickWrong(
+        [s - 2, s + 2, s - 1, s + 1, s - 3, s + 3].filter((x) => x >= 1 && x <= 114 && x !== s).map((x) => `سورة ${surahName(x)}`),
+        answer,
+        rng,
+      )
       return {
         type,
         s,
@@ -160,12 +210,17 @@ function one(type: QuizType, q: QuranText, surahs: number[], s: number, a: numbe
     }
     case 'cnt': {
       const answer = ar(n)
-      const wrong = pickWrong(
-        [n - 1, n + 1, n - 2, n + 2, n + 3].filter((x) => x > 0).map(ar),
+      const wrong = pickWrong([n - 1, n + 1, n - 2, n + 2, n + 3].filter((x) => x > 0).map(ar), answer, rng)
+      return {
+        type,
+        s,
+        ask: 'كام آية في',
+        plain: `سورة ${surahName(s)}`,
         answer,
-        rng,
-      )
-      return { type, s, ask: 'كام آية في', plain: `سورة ${surahName(s)}`, answer, answerIsQuran: false, options: shuffle([answer, ...wrong], rng), review: `عدد آيات ${surahName(s)}` }
+        answerIsQuran: false,
+        options: shuffle([answer, ...wrong], rng),
+        review: `عدد آيات ${surahName(s)}`,
+      }
     }
     case 'tf': {
       const truth = rng() < 0.5
@@ -189,9 +244,7 @@ function one(type: QuizType, q: QuranText, surahs: number[], s: number, a: numbe
 /** `count` questions of one type from the chosen surahs (whole surahs), never the same place twice. */
 export function quizQuestions(type: QuizType, q: QuranText, surahs: number[], rng: Rng, count = 10): Question[] {
   const surahLevel = type === 'edge' || type === 'nameb' || type === 'namea' || type === 'cnt' || type === 'namef'
-  const places = surahLevel
-    ? surahs.map((s) => ({ s, a: 1 }))
-    : surahs.flatMap((s) => Array.from({ length: ayahCount(s) }, (_, i) => ({ s, a: i + 1 })))
+  const places = surahLevel ? surahs.map((s) => ({ s, a: 1 })) : surahs.flatMap((s) => Array.from({ length: ayahCount(s) }, (_, i) => ({ s, a: i + 1 })))
   const out: Question[] = []
   for (const p of shuffle(places, rng)) {
     if (out.length >= count) break

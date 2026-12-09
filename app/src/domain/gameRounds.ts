@@ -47,7 +47,10 @@ export function picQuestions(items: PicItem[], allSurahsWithPics: number[], rng:
     .map((item) => {
       const answer = `سورة ${surahName(item.s)}`
       const near = [item.s - 1, item.s + 1, item.s - 2, item.s + 2].filter((x) => x >= 1 && x <= 114)
-      const wrong = shuffle([...new Set([...allSurahsWithPics, ...near])].filter((x) => x !== item.s), rng)
+      const wrong = shuffle(
+        [...new Set([...allSurahsWithPics, ...near])].filter((x) => x !== item.s),
+        rng,
+      )
         .slice(0, 2)
         .map((x) => `سورة ${surahName(x)}`)
       return { item, answer, options: shuffle([answer, ...wrong], rng) }

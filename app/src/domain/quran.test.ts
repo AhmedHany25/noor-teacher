@@ -64,8 +64,18 @@ describe('next start', () => {
 
 describe('guessDirection', () => {
   it('reads the direction from the last two ranges', () => {
-    expect(guessDirection([{ s: 114, a: 1 }, { s: 113, a: 1 }])).toBe('backward')
-    expect(guessDirection([{ s: 2, a: 1 }, { s: 2, a: 20 }])).toBe('forward')
+    expect(
+      guessDirection([
+        { s: 114, a: 1 },
+        { s: 113, a: 1 },
+      ]),
+    ).toBe('backward')
+    expect(
+      guessDirection([
+        { s: 2, a: 1 },
+        { s: 2, a: 20 },
+      ]),
+    ).toBe('forward')
   })
   it('assumes Juz Amma is memorised from the end when there is only one range', () => {
     expect(guessDirection([{ s: 110, a: 1 }])).toBe('backward')

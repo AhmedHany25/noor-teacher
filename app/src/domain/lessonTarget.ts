@@ -24,15 +24,11 @@ export function findLessonTarget(input: {
   const occ = occurrencesOn(groups, today).find((o) => !o.cancelledBy && inGroup(o.groupId))
   if (occ) return { session: sessions.find((x) => x.id === sessionId(occ.groupId, occ.date)), occ, today: true }
   if (!input.allowPast) return undefined
-  const last = sessions
-    .filter((x) => x.attendance[studentId]?.status === 'p' && x.date <= today)
-    .sort((x, y) => y.date.localeCompare(x.date))[0]
+  const last = sessions.filter((x) => x.attendance[studentId]?.status === 'p' && x.date <= today).sort((x, y) => y.date.localeCompare(x.date))[0]
   return last ? { session: last, today: false } : undefined
 }
 
-export type NoteWrite =
-  | { kind: 'patch'; id: string; fields: Partial<Session>; recordedPresent: boolean }
-  | { kind: 'put'; id: string; value: SessionInput; recordedPresent: true }
+export type NoteWrite = { kind: 'patch'; id: string; fields: Partial<Session>; recordedPresent: boolean } | { kind: 'put'; id: string; value: SessionInput; recordedPresent: true }
 
 /** The write that sets this student's note in the target lesson, recording them present if they were not. */
 export function noteWrite(target: LessonTarget, studentId: string, note: LessonNote, groups: Group[], now: number): NoteWrite | undefined {

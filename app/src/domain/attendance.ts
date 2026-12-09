@@ -37,13 +37,7 @@ export function defaultBillable(status: AttendanceStatus): boolean {
 }
 
 /** One tap on Today: give every student in the lesson the same status. */
-export function quickRecord(
-  occ: Occurrence,
-  group: Group,
-  status: AttendanceStatus,
-  existing: Session | undefined,
-  now: number,
-): SessionInput {
+export function quickRecord(occ: Occurrence, group: Group, status: AttendanceStatus, existing: Session | undefined, now: number): SessionInput {
   // Keep what was recorded for students who have since left the group.
   const attendance = {
     ...existing?.attendance,

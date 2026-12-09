@@ -1,7 +1,10 @@
 import type { PayerBatch, PayerDues } from './dues'
 
 const AR = '٠١٢٣٤٥٦٧٨٩'
-const ar = (n: number | string) => String(n).replace(/[0-9]/g, (d) => AR[Number(d)]).replace('.', '٫')
+const ar = (n: number | string) =>
+  String(n)
+    .replace(/[0-9]/g, (d) => AR[Number(d)])
+    .replace('.', '٫')
 
 export function money(n: number, currency: string): string {
   return `${ar(Math.round(n * 100) / 100)} ${currency}`
