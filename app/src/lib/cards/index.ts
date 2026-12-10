@@ -6,13 +6,14 @@ import { photoCard } from './photo'
 import { stars } from './stars'
 import { render, type CardInput, type Layout, type Tone } from './common'
 
-export type { CardInput, Tone } from './common'
+export type { CardInput, Tone, Verdicts } from './common'
+export { DEFAULT_VERDICTS, verdictFor } from './common'
 
 export type CardStyle = 'notebook' | 'stars' | 'mushaf'
 
 export const CARD_STYLES: { id: CardStyle; label: string }[] = [
   { id: 'notebook', label: 'مفكرة' },
-  { id: 'stars', label: 'شهادة نجوم' },
+  { id: 'stars', label: 'شهادة نجوم (مفيش غلطات)' },
   { id: 'mushaf', label: 'مصحف' },
 ]
 
@@ -40,7 +41,9 @@ function loadImage(src: string): Promise<HTMLImageElement | undefined> {
 
 /** Draws the picture in a built-in design, or in one of the teacher's own designs. */
 export async function studentCard(design: CardStyle | CardDesign, input: CardInput): Promise<Blob | null> {
-  if (typeof design === 'string') return render(LAYOUTS[design], input)
+  // No mistakes: always the star certificate. With mistakes: never (it is a celebration).
+  if (input.mood === 'perfect') return render(stars, input)
+  if (typeof design === 'string') return render(LAYOUTS[design === 'stars' ? 'notebook' : design], input)
   const own: CardInput = {
     ...input,
     title: design.title?.trim() ? fillName(design.title.trim(), input.name) : undefined,
@@ -51,5 +54,5 @@ export async function studentCard(design: CardStyle | CardDesign, input: CardInp
     panel: design.panel,
     image: design.photo ? await loadImage(design.photo) : undefined,
   }
-  return render(LAYOUTS[design.base], own)
+  return render(LAYOUTS[design.base === 'stars' ? 'notebook' : design.base], own)
 }

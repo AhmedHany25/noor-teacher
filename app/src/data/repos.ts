@@ -41,6 +41,8 @@ export type Profile = {
   clashHidden?: string[]
   /** Payments taken out of «استلمت الشهر ده» by the reset button (ids). */
   receivedHidden?: string[]
+  /** The words on the mistakes picture by number of mistakes, and the sad face (see lib/cards Verdicts). */
+  cardVerdicts?: { perfect?: string; good?: string; ok?: string; sad?: string; goodMax?: number; sadFace?: boolean }
   /** Working hours for the free-time view, Egypt time "HH:mm". */
   workHours?: { from: string; to: string }
   /** Working hours per weekday (`null` = day off), overriding `workHours`. */

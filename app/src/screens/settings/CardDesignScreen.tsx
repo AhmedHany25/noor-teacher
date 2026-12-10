@@ -2,11 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { Field } from '../../components/Field'
 import { PageHeader } from '../../components/PageHeader'
-import { useCardDesigns, useData } from '../../data/data'
+import { useCardDesigns, useData, useProfile } from '../../data/data'
 import { BASE_TEXT, DESIGN_COLORS, NAME_FIELD, PLACE_TEXT, validateDesign, type CardBase, type CardDesign, type CardDesignInput, type TextPlace } from '../../domain/cardDesign'
 import { ayahWords } from '../../domain/mushaf'
 import type { Mistake } from '../../domain/notes'
-import { studentCard } from '../../lib/cards'
+import { studentCard, verdictFor } from '../../lib/cards'
 import { photoToDataUrl } from '../../lib/look'
 import { useGoBack } from '../../lib/navigation'
 import { useQuran } from '../../lib/quranText'
@@ -46,6 +46,7 @@ function DesignForm({ design }: { design?: CardDesign }) {
   const { repos, notify } = useData()
   const goBack = useGoBack('/settings')
   const { quran } = useQuran()
+  const { profile } = useProfile()
   const [d, setD] = useState<CardDesignInput>(() => {
     if (!design) return { name: '', base: 'notebook', panel: true, place: 'middle' }
     const { id: _id, ...rest } = design
@@ -56,6 +57,7 @@ function DesignForm({ design }: { design?: CardDesign }) {
   const [preview, setPreview] = useState<string | null>(null)
   const set = (patch: Partial<CardDesignInput>) => setD((x) => ({ ...x, ...patch }))
 
+  const verdict = verdictFor(SAMPLE.length, profile.cardVerdicts)
   // Redraw the preview shortly after each change.
   useEffect(() => {
     let url: string | null = null
@@ -69,7 +71,8 @@ function DesignForm({ design }: { design?: CardDesign }) {
           mistakes: SAMPLE,
           reviewSurahs: [],
           tone: 'playful',
-          compare: 'الحصة اللي فاتت ٥ مواضع، النهارده ٣ مواضع: تحسّن واضح 👏',
+          compare: verdict.text,
+          mood: verdict.mood,
           wordOf: quran ? (s, a, w) => ayahWords(quran, s, a)[w]?.text : undefined,
           ayahOf: quran ? (s, a) => ayahWords(quran, s, a).map((w) => w.text + w.marks) : undefined,
         },
@@ -83,7 +86,7 @@ function DesignForm({ design }: { design?: CardDesign }) {
       clearTimeout(timer)
       if (url) URL.revokeObjectURL(url)
     }
-  }, [d, quran])
+  }, [d, quran, verdict.text, verdict.mood])
 
   async function pickPhoto(file: File | undefined) {
     setPhotoError('')

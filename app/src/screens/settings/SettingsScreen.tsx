@@ -1,5 +1,6 @@
 import { PageHeader } from '../../components/PageHeader'
 import { NoteKindsSection } from './NoteKindsSection'
+import { CardVerdictsSection } from './CardVerdictsSection'
 import { useState, type ChangeEvent } from 'react'
 import { useAuth } from '../../auth/auth'
 import { useAllStudents, useAcademies, useCardDesigns, useData, useGroups, usePayments, useSessions, useStudents } from '../../data/data'
@@ -69,6 +70,7 @@ export function SettingsScreen() {
       <CalendarSection />
       <AppearanceSection />
       <NoteKindsSection />
+      <CardVerdictsSection />
       <CardDesignsSection />
       <ImportSection />
       <BackupSection />

@@ -2474,3 +2474,24 @@ body.mushaf-focus .shell {
 .track-from small {
   color: var(--ink-muted);
 }
+
+.card-verdicts {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.verdict-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.verdict-row .field {
+  flex: 1;
+}
+
+.verdict-preview {
+  width: 100%;
+  max-width: 360px;
+  border-radius: 14px;
+}

@@ -16,8 +16,10 @@ export type CardInput = {
   wordOf?: (s: number, a: number, w: number) => string | undefined
   /** The words of a whole ayah, for the mushaf design. */
   ayahOf?: (s: number, a: number) => string[]
-  /** The change since the last lesson, e.g. «الحصة اللي فاتت ٦ مواضع، النهارده ٣…». */
+  /** What to say about today, by the number of mistakes («أحسنت، بارك الله فيك»…). */
   compare?: string
+  /** «sad»: many mistakes, the line turns red and a sad face sits above it. */
+  mood?: Mood
   /** From the teacher's own design: heading and closing line (names already filled in), main colour, stickers. */
   title?: string
   closing?: string
@@ -161,4 +163,93 @@ export async function render(layout: Layout, input: CardInput, minHeight = 900):
   prep()
   layout(ctx, input, true, height)
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'))
+}
+
+/** How the lesson went, by the number of mistakes: what the picture says, and its mood. */
+export type Mood = 'perfect' | 'good' | 'ok' | 'sad'
+
+/** The teacher's words for each mood (settings), with defaults. */
+export type Verdicts = {
+  perfect: string
+  good: string
+  ok: string
+  sad: string
+  /** Up to this many mistakes is «good»; one more is «ok»; more is «sad». */ goodMax: number
+  sadFace: boolean
+}
+
+export const DEFAULT_VERDICTS: Verdicts = {
+  perfect: 'اللهم بارك، مفيش ولا غلطة النهارده',
+  good: 'أحسنت، بارك الله فيك',
+  ok: 'أحسنت، بس فيه أحسن من كده',
+  sad: 'ركّز على المواضع دي، ومحتاجين تركيز أكتر من كده',
+  goodMax: 2,
+  sadFace: true,
+}
+
+export function verdictFor(mistakes: number, v: Partial<Verdicts> = {}): { mood: Mood; text: string } {
+  const all = { ...DEFAULT_VERDICTS, ...v }
+  const mood: Mood = mistakes === 0 ? 'perfect' : mistakes <= all.goodMax ? 'good' : mistakes === all.goodMax + 1 ? 'ok' : 'sad'
+  return { mood, text: all[mood].trim() || DEFAULT_VERDICTS[mood] }
+}
+
+/** A round cartoon face: sad with a tear (a lesson with many mistakes), or a big happy grin. */
+export function face(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, mood: 'sad' | 'happy') {
+  ctx.save()
+  const g = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r)
+  g.addColorStop(0, mood === 'sad' ? '#ffe68a' : '#fff07a')
+  g.addColorStop(1, mood === 'sad' ? '#f2b632' : '#ffc21a')
+  ctx.fillStyle = g
+  ctx.beginPath()
+  ctx.arc(cx, cy, r, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(160, 100, 0, 0.45)'
+  ctx.lineWidth = r * 0.05
+  ctx.stroke()
+  ctx.fillStyle = '#4a3410'
+  ctx.strokeStyle = '#4a3410'
+  ctx.lineCap = 'round'
+  ctx.lineWidth = r * 0.08
+  if (mood === 'sad') {
+    // Brows sloping up in the middle, small eyes, a frown and a tear.
+    for (const s of [-1, 1]) {
+      ctx.beginPath()
+      ctx.moveTo(cx + s * r * 0.55, cy - r * 0.38)
+      ctx.lineTo(cx + s * r * 0.18, cy - r * 0.5)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.ellipse(cx + s * r * 0.35, cy - r * 0.15, r * 0.09, r * 0.13, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.beginPath()
+    ctx.arc(cx, cy + r * 0.62, r * 0.36, Math.PI * 1.2, Math.PI * 1.8)
+    ctx.stroke()
+    ctx.fillStyle = '#5ab4f0'
+    ctx.beginPath()
+    ctx.moveTo(cx + r * 0.38, cy)
+    ctx.quadraticCurveTo(cx + r * 0.52, cy + r * 0.28, cx + r * 0.38, cy + r * 0.36)
+    ctx.quadraticCurveTo(cx + r * 0.24, cy + r * 0.28, cx + r * 0.38, cy)
+    ctx.fill()
+  } else {
+    // Closed happy eyes, rosy cheeks and a wide open smile.
+    for (const s of [-1, 1]) {
+      ctx.beginPath()
+      ctx.arc(cx + s * r * 0.35, cy - r * 0.12, r * 0.14, Math.PI * 1.1, Math.PI * 1.9)
+      ctx.stroke()
+      ctx.fillStyle = 'rgba(255, 120, 120, 0.45)'
+      ctx.beginPath()
+      ctx.ellipse(cx + s * r * 0.58, cy + r * 0.18, r * 0.14, r * 0.09, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.fillStyle = '#7a2a1a'
+    ctx.beginPath()
+    ctx.arc(cx, cy + r * 0.15, r * 0.45, 0.1, Math.PI - 0.1)
+    ctx.closePath()
+    ctx.fill()
+    ctx.fillStyle = '#ff7a7a'
+    ctx.beginPath()
+    ctx.ellipse(cx, cy + r * 0.47, r * 0.2, r * 0.1, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
 }

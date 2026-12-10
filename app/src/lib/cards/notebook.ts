@@ -6,7 +6,7 @@ import { noteText } from '../../domain/tajweed'
 import { sortMistakes } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { paletteFor, W, UI, QURAN, places, plain, ring, star, wrap, type CardInput } from './common'
+import { face, paletteFor, W, UI, QURAN, places, plain, ring, star, wrap, type CardInput } from './common'
 
 const PAD = 70
 const RIGHT = W - 130 // text starts left of the red margin line (Arabic notebook: margin on the right)
@@ -58,7 +58,9 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
   }
 
   // The sticker with the number of places.
-  if (paint && mistakes.length) {
+  const sad = input.mood === 'sad'
+  if (paint && sad) face(ctx, PAD + 105, 125, 95, 'sad')
+  if (paint && mistakes.length && !sad) {
     ctx.save()
     ctx.translate(PAD + 105, 125)
     ctx.rotate(-0.12)
@@ -91,7 +93,7 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
       ctx.font = `700 30px ${UI}`
       for (const line of wrap(ctx, t(compare), RIGHT - PAD)) {
         if (paint) {
-          ctx.fillStyle = P.good
+          ctx.fillStyle = sad ? P.mark : P.good
           ctx.fillText(line, RIGHT, y - 20)
         }
         y += LINE * 0.8
@@ -201,7 +203,7 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
     ctx.fillText(input.closing || t(`بارك الله فيك يا ${name} 🌟`), W / 2, y)
     ctx.font = `600 30px ${UI}`
     ctx.fillStyle = P.muted
-    ctx.fillText('راجع المواضع دي، وفي الحصة الجاية هتبقى أحسن بإذن الله', W / 2, y + 52)
+    ctx.fillText(sad ? 'راجعها كويس، وفي الحصة الجاية هتبقى أحسن بإذن الله 💪' : 'راجع المواضع دي، وفي الحصة الجاية هتبقى أحسن بإذن الله', W / 2, y + 52)
     ctx.textAlign = 'right'
     if (P.stickers) star(ctx, PAD + 30, y - 10, 30, '#ffd34d')
     if (P.stickers) star(ctx, W - 140, y - 20, 22, '#ff9fb8')

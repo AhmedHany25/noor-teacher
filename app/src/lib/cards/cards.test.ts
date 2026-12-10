@@ -15,3 +15,16 @@ describe('lesson pictures', () => {
     expect(plain('بارك الله فيك 🌟', 'playful')).toBe('بارك الله فيك 🌟')
   })
 })
+
+describe('verdictFor', () => {
+  it('picks the words by the number of mistakes', async () => {
+    const { verdictFor } = await import('./common')
+    expect(verdictFor(0)).toEqual({ mood: 'perfect', text: 'اللهم بارك، مفيش ولا غلطة النهارده' })
+    expect(verdictFor(1).text).toBe('أحسنت، بارك الله فيك')
+    expect(verdictFor(2).mood).toBe('good')
+    expect(verdictFor(3)).toEqual({ mood: 'ok', text: 'أحسنت، بس فيه أحسن من كده' })
+    expect(verdictFor(4)).toEqual({ mood: 'sad', text: 'ركّز على المواضع دي، ومحتاجين تركيز أكتر من كده' })
+    // The teacher's own words and limit.
+    expect(verdictFor(3, { goodMax: 3, good: 'برافو' })).toEqual({ mood: 'good', text: 'برافو' })
+  })
+})

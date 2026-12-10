@@ -6,7 +6,7 @@ import { noteText } from '../../domain/tajweed'
 import { sortMistakes } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { paletteFor, QURAN, UI, W, places, plain, wrap, type CardInput } from './common'
+import { face, paletteFor, QURAN, UI, W, places, plain, wrap, type CardInput } from './common'
 
 const MARGIN = 60
 const INNER = 50
@@ -36,11 +36,15 @@ function writing(ctx: CanvasRenderingContext2D, input: CardInput, top: number, p
   y += 48
   center(dateText, `600 28px ${UI}`, P.muted)
   y += 60
+  if (input.mood === 'sad') {
+    if (paint) face(ctx, W / 2, y + 50, 62, 'sad')
+    y += 140
+  }
   if (compare) {
-    ctx.font = `700 28px ${UI}`
+    ctx.font = `800 32px ${UI}`
     for (const line of wrap(ctx, t(compare), R - L)) {
-      center(line, `700 28px ${UI}`, P.good)
-      y += 42
+      center(line, `800 32px ${UI}`, input.mood === 'sad' ? P.mark : P.good)
+      y += 46
     }
     y += 10
   }

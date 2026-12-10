@@ -6,7 +6,7 @@ import { noteText } from '../../domain/tajweed'
 import { sortMistakes, type Mistake } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { paletteFor, QURAN, UI, W, centered, places, plain, wrap, type CardInput } from './common'
+import { face, paletteFor, QURAN, UI, W, centered, places, plain, wrap, type CardInput } from './common'
 
 const L = 110
 const R = W - 110
@@ -52,11 +52,15 @@ export function mushafCard(ctx: CanvasRenderingContext2D, input: CardInput, pain
   y += 100
   if (input.mistakes.length && paint) centered(ctx, `${places(input.mistakes.length)} محتاجة تركيز، متعلّم عليها في مكانها`, y, `700 30px ${UI}`, P.ink)
   if (input.mistakes.length) y += 50
+  if (input.mood === 'sad') {
+    if (paint) face(ctx, W / 2, y + 60, 70, 'sad')
+    y += 160
+  }
   if (compare) {
-    ctx.font = `700 28px ${UI}`
+    ctx.font = `800 32px ${UI}`
     for (const line of wrap(ctx, t(compare), R - L)) {
-      if (paint) centered(ctx, line, y, `700 28px ${UI}`, P.good)
-      y += 42
+      if (paint) centered(ctx, line, y, `800 32px ${UI}`, input.mood === 'sad' ? P.mark : P.good)
+      y += 46
     }
   }
 
