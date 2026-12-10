@@ -82,11 +82,10 @@ describe('Student form', () => {
     await userEvent.click(screen.getByRole('link', { name: /عمر/ }))
     await userEvent.click(screen.getByRole('link', { name: 'تعديل البيانات' }))
     expect(screen.getByLabelText('الاسم')).toHaveValue('عمر')
-    await userEvent.clear(screen.getByLabelText('المستوى'))
     await userEvent.click(screen.getByRole('radio', { name: 'موقوف' }))
     await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
     expect(repos.students.all()[0]).toMatchObject({ name: 'عمر', status: 'paused' })
-    expect(repos.students.all()[0].level).toBeUndefined()
+    expect(screen.queryByLabelText('المستوى')).not.toBeInTheDocument()
   })
 
   it('saves a special rate only when one is entered', async () => {

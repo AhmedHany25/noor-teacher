@@ -1,3 +1,4 @@
+import { monthLabel } from '../../domain/schedule'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Field } from '../../components/Field'
@@ -37,6 +38,7 @@ export function PaymentFormScreen() {
 /** Per student: undefined = not in this payment, 0 = all paid, n = n lessons stay unpaid. */
 type Left = Record<string, number | undefined>
 type Choice = 'all' | 'some' | 'none'
+type Way = 'month' | 'all' | 'detail'
 
 function PaymentForm({ payers, input, payments }: { payers: Payer[]; input: DuesInput; payments: Payment[] }) {
   const { repos, notify } = useData()
@@ -63,12 +65,40 @@ function PaymentForm({ payers, input, payments }: { payers: Payer[]; input: Dues
   const payer = payers.find((p) => p.key === key)
   const rows = payer ? owing(payer.key) : []
   const choiceOf = (id: string): Choice => choices[id] ?? 'all'
-  const left: Left = Object.fromEntries(rows.map(({ s }) => [s.id, choiceOf(s.id) === 'all' ? 0 : choiceOf(s.id) === 'none' ? undefined : (counts[s.id] ?? 1)]))
-  const counted = settle(input, payments, rows.map((r) => r.s), left)
+  // Months that still have unpaid lessons, oldest first; a monthly payer is paid month by month.
+  const months = [...new Set(rows.flatMap(({ items }) => items.map((l) => l.date.slice(0, 7))))].sort()
+  const academy = input.academies.find((a) => a.id === key)
+  const [way, setWay] = useState<Way>(() => (academy?.payMode === 'month' ? 'month' : 'all'))
+  const [month, setMonth] = useState('')
+  const paidMonth = month && months.includes(month) ? month : (months.filter((m) => m < today.slice(0, 7)).at(-1) ?? months[0] ?? '')
+  const left: Left = Object.fromEntries(
+    rows.map(({ s, items }) => [
+      s.id,
+      way === 'all'
+        ? 0
+        : way === 'month'
+          ? items.some((l) => l.date.slice(0, 7) <= paidMonth)
+            ? items.filter((l) => l.date.slice(0, 7) > paidMonth).reduce((n, l) => n + l.lessons, 0)
+            : undefined
+          : choiceOf(s.id) === 'all'
+            ? 0
+            : choiceOf(s.id) === 'none'
+              ? undefined
+              : (counts[s.id] ?? 1),
+    ]),
+  )
+  const counted = settle(
+    input,
+    payments,
+    rows.map((r) => r.s),
+    left,
+  )
   const amount = typed ?? (counted.amount ? String(counted.amount) : '')
 
   function choose(k: string) {
     setKey(k)
+    setWay(input.academies.find((a) => a.id === k)?.payMode === 'month' ? 'month' : 'all')
+    setMonth('')
     setChoices({})
     setCounts({})
     setTyped(undefined)
@@ -114,7 +144,56 @@ function PaymentForm({ payers, input, payments }: { payers: Payer[]; input: Dues
         </select>
       </Field>
 
-      {rows.length > 0 ? (
+      {rows.length > 0 && (
+        <fieldset className="field">
+          <legend className="field-label">المبلغ ده عن إيه؟</legend>
+          <div className="segmented wrap">
+            {(
+              [
+                ['month', 'شهر كامل'],
+                ['all', 'كل اللي فات لحد النهارده'],
+                ['detail', 'بالتفصيل لكل طالب'],
+              ] as const
+            ).map(([w, label]) => (
+              <button
+                key={w}
+                type="button"
+                className={way === w ? 'segment-btn is-on' : 'segment-btn'}
+                aria-pressed={way === w}
+                onClick={() => {
+                  setWay(w)
+                  setTyped(undefined)
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {way === 'month' && (
+            <label className="pay-left">
+              <span>شهر</span>
+              <select
+                aria-label="الشهر اللي اتدفع"
+                value={paidMonth}
+                onChange={(e) => {
+                  setMonth(e.target.value)
+                  setTyped(undefined)
+                }}
+              >
+                {months.map((m) => (
+                  <option key={m} value={m}>
+                    {monthLabel(m)}
+                  </option>
+                ))}
+              </select>
+              <small>كل الحصص لحد آخر {monthLabel(paidMonth)} هتتعلّم إنها اتدفعت، واللي بعده يفضل.</small>
+            </label>
+          )}
+          {way === 'all' && <small className="field-hint">كل الحصص اللي لسه ماتدفعتش لحد النهارده هتتعلّم إنها اتدفعت.</small>}
+        </fieldset>
+      )}
+
+      {rows.length > 0 && way === 'detail' ? (
         <fieldset className="pay-who">
           <legend>اتحاسبت على إيه؟</legend>
           <ul className="pay-rows">
@@ -157,9 +236,7 @@ function PaymentForm({ payers, input, payments }: { payers: Payer[]; input: Dues
                           setTyped(undefined)
                         }}
                       />
-                      <small>
-                        يعني اتحاسبت على {lessonsText(Math.max(0, total - (keep ?? 0)))}
-                      </small>
+                      <small>يعني اتحاسبت على {lessonsText(Math.max(0, total - (keep ?? 0)))}</small>
                     </label>
                   )}
                 </li>
@@ -167,16 +244,22 @@ function PaymentForm({ payers, input, payments }: { payers: Payer[]; input: Dues
             })}
           </ul>
         </fieldset>
-      ) : (
+      ) : rows.length === 0 ? (
         <p className="field-hint">مفيش حصص لسه ماتدفعتش، فالمبلغ هيتسجل تحت الحساب ويتخصم من اللي جاي.</p>
-      )}
+      ) : null}
 
       <div className="form-row">
         <Field
           id="amount"
           label="المبلغ"
           error={error || undefined}
-          hint={payer ? (typed !== undefined && counted.amount && parseNumber(typed) !== counted.amount ? `حساب الحصص: ${money(counted.amount, payer.currency)}` : `العملة: ${payer.currency}`) : undefined}
+          hint={
+            payer
+              ? typed !== undefined && counted.amount && parseNumber(typed) !== counted.amount
+                ? `حساب الحصص: ${money(counted.amount, payer.currency)}`
+                : `العملة: ${payer.currency}`
+              : undefined
+          }
         >
           <input id="amount" inputMode="decimal" value={amount} onChange={(e) => setTyped(e.target.value)} />
         </Field>

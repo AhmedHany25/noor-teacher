@@ -3,16 +3,9 @@ import { Link } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { PageHeader } from '../../components/PageHeader'
 import { ViewSwitch } from '../../components/ViewSwitch'
-import { useAcademies, useGroups, usePayments, useSessions, useAllStudents } from '../../data/data'
+import { useAcademies, useData, useGroups, usePayments, useProfile, useSessions, useAllStudents } from '../../data/data'
 import { rateText, sortAcademies } from '../../domain/academy'
-import {
-  DEFAULT_BASE_CURRENCY,
-  monthDues,
-  monthForecast,
-  payerKey,
-  payerBatch,
-  type PayerDues,
-} from '../../domain/dues'
+import { DEFAULT_BASE_CURRENCY, monthDues, monthForecast, payerKey, payerBatch, type PayerDues } from '../../domain/dues'
 import { addMonths, monthLabel } from '../../domain/schedule'
 import { money } from '../../domain/statement'
 import type { Student } from '../../domain/student'
@@ -26,6 +19,8 @@ import { DUES_VIEWS, perCurrency, type PayerRow } from './duesRows'
 /** Route: /academies — what each payer owes this month, what's still owed overall, and the academies. */
 export function AcademiesScreen() {
   const { today } = useClock()
+  const { repos, notify } = useData()
+  const { profile } = useProfile()
   const { items: academies, loading } = useAcademies()
   const { items: students, loading: l2 } = useAllStudents()
   const { items: groups } = useGroups()
@@ -37,6 +32,10 @@ export function AcademiesScreen() {
   if (loading || l2) return null
 
   const input = { students, academies, groups, sessions, baseCurrency: DEFAULT_BASE_CURRENCY }
+  // «استلمت»: money received in the month, minus what the reset button took out.
+  const hidden = new Set(profile.receivedHidden ?? [])
+  const inMonth = payments.filter((x) => x.date.startsWith(month))
+  const counted = inMonth.filter((x) => !hidden.has(x.id))
   const dues = monthDues({ ...input, month })
   const batches = new Map<string, ReturnType<typeof payerBatch>>()
   for (const k of new Set([...academies.map((a) => a.id), ...students.map(payerKey)])) batches.set(k, payerBatch(k, input, payments))
@@ -56,13 +55,14 @@ export function AcademiesScreen() {
     month,
     students,
     batch: batches.get(p.key) ?? payerBatch(p.key, input, payments),
-    payments: payments.filter((x) => x.payerKey === p.key && x.date.startsWith(month)),
+    payments: counted.filter((x) => x.payerKey === p.key),
   }))
 
   const totals = new Map<string, number>()
   for (const d of dues) totals.set(d.currency, (totals.get(d.currency) ?? 0) + d.total)
   const owed = perCurrency(rows.map((r) => ({ amount: r.batch.total, currency: r.p.currency })).filter((x) => x.amount > 0))
-  const receivedThisMonth = perCurrency(payments.filter((p) => p.date.startsWith(month)))
+  const receivedThisMonth = perCurrency(counted)
+  const resetCount = inMonth.length - counted.length
   const forecast = month === thisMonth ? monthForecast({ ...input, month, today }).filter((f) => f.expected > 0) : []
   const owing = rows.filter((r) => r.batch.total > 0).sort((a, b) => b.batch.total - a.batch.total)
 
@@ -83,13 +83,7 @@ export function AcademiesScreen() {
                 ›
               </button>
               <h2 className="month-title">{monthLabel(month)}</h2>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="الشهر التالي"
-                onClick={() => setMonth(addMonths(month, 1))}
-                disabled={month >= thisMonth}
-              >
+              <button type="button" className="icon-btn" aria-label="الشهر التالي" onClick={() => setMonth(addMonths(month, 1))} disabled={month >= thisMonth}>
                 ‹
               </button>
             </div>
@@ -121,7 +115,8 @@ export function AcademiesScreen() {
                         <span style={{ width: `${Math.round(share * 100)}%` }} />
                       </div>
                       <small>
-                        حصص اتعملت منه لحد دلوقتي {money(f.earned, f.currency)} ({toArabicDigits(Math.round(share * 100))}٪)، وفاضل حصص بـ {money(Math.max(0, f.expected - f.earned), f.currency)}
+                        حصص اتعملت منه لحد دلوقتي {money(f.earned, f.currency)} ({toArabicDigits(Math.round(share * 100))}٪)، وفاضل حصص بـ{' '}
+                        {money(Math.max(0, f.expected - f.earned), f.currency)}
                       </small>
                     </div>
                   )
@@ -129,16 +124,36 @@ export function AcademiesScreen() {
               </div>
             )}
 
-            {receivedThisMonth.length > 0 && (
+            {(receivedThisMonth.length > 0 || resetCount > 0) && (
               <div className="dues-hero-row">
-                {receivedThisMonth.length > 0 && (
-                  <div>
-                    <span>استلمت الشهر ده</span>
-                    {receivedThisMonth.map((x) => (
-                      <b key={x}>{x}</b>
-                    ))}
-                  </div>
-                )}
+                <div>
+                  <span>استلمت في {monthLabel(month)}</span>
+                  {receivedThisMonth.length ? receivedThisMonth.map((x) => <b key={x}>{x}</b>) : <b>٠</b>}
+                  <small className="received-hint">المبالغ اللي يوم استلامها جوه الشهر بس</small>
+                </div>
+                <div className="received-actions">
+                  {counted.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-quiet btn-sm"
+                      onClick={() => {
+                        repos.profile.patch({ receivedHidden: [...hidden, ...counted.map((x) => x.id)] })
+                        notify('اتصفّر «استلمت»، واللي هتستلمه بعد كده بس اللي هيتحسب')
+                      }}
+                    >
+                      صفّر
+                    </button>
+                  )}
+                  {resetCount > 0 && (
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={() => repos.profile.patch({ receivedHidden: [...hidden].filter((id) => !inMonth.some((x) => x.id === id)) })}
+                    >
+                      رجّع اللي اتصفّر ({toArabicDigits(resetCount)})
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </section>
@@ -189,9 +204,7 @@ export function AcademiesScreen() {
                     <span className="row-title">{a.name}</span>
                     <span className="row-meta">
                       <span>{rateText(a)}</span>
-                      <span>
-                        {toArabicDigits(students.filter((s) => s.academyId === a.id && s.status === 'active').length)} طالب
-                      </span>
+                      <span>{toArabicDigits(students.filter((s) => s.academyId === a.id && s.status === 'active').length)} طالب</span>
                       {a.archived && <span>متوقفة</span>}
                     </span>
                   </Link>

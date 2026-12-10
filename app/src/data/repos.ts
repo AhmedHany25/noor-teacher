@@ -35,6 +35,12 @@ export type Profile = {
   notify?: NotifySettings
   /** Bell: notifications before this time (ms) count as read. */
   notifySeenAt?: number
+  /** Notifications opened one by one (ids, the last few days only). */
+  notifyRead?: string[]
+  /** Clashes the teacher took off the notifications (their sentence). */
+  clashHidden?: string[]
+  /** Payments taken out of «استلمت الشهر ده» by the reset button (ids). */
+  receivedHidden?: string[]
   /** Working hours for the free-time view, Egypt time "HH:mm". */
   workHours?: { from: string; to: string }
   /** Working hours per weekday (`null` = day off), overriding `workHours`. */
@@ -61,7 +67,7 @@ export type Profile = {
 export type ReminderMark = { id: string; sentAt: number }
 
 /** Delivered notifications are kept this many days, then removed. */
-export const NOTIFY_KEEP_DAYS = 3
+export const NOTIFY_KEEP_DAYS = 2
 
 /** A reminder the sender delivered, users/{uid}/notifyLog/{key}. */
 export type NotificationEntry = { id: string; date: string; at: number; title?: string; body?: string; url?: string; delivered?: number }

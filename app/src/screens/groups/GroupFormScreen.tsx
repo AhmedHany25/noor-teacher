@@ -7,16 +7,7 @@ import { useCommitments, useData, useGroups, useProfile, useSessions, useStudent
 import { withJobDaysOff } from '../../domain/commitment'
 import { clashesWith, intervalText, minutesOfTime, weekSchedule } from '../../domain/freeTime'
 import { DEFAULT_WORK } from '../schedule/scheduleSettings'
-import {
-  WEEKDAY_NAMES,
-  WEEK_ORDER,
-  groupTitle,
-  validateGroup,
-  type Group,
-  type GroupErrors,
-  type GroupInput,
-  type Weekday,
-} from '../../domain/schedule'
+import { WEEKDAY_NAMES, WEEK_ORDER, groupTitle, validateGroup, type Group, type GroupErrors, type GroupInput, type Weekday } from '../../domain/schedule'
 import type { Student } from '../../domain/student'
 import { useClock } from '../../lib/clock'
 import { toArabicDigits } from '../../lib/format'
@@ -46,7 +37,7 @@ export function GroupFormScreen() {
 
 function GroupForm({ group, students, lastGroup }: { group?: Group; students: Student[]; lastGroup?: Group }) {
   const { repos, notify } = useData()
-  const goBack = useGoBack('/groups')
+  const goBack = useGoBack('/schedule')
   const [params] = useSearchParams()
   const { today } = useClock()
 
@@ -82,15 +73,11 @@ function GroupForm({ group, students, lastGroup }: { group?: Group; students: St
   const [askTaken, setAskTaken] = useState(false)
   const { items: sessions } = useSessions()
   // Only students with nothing recorded yet can have lessons from before the app.
-  const fresh = studentIds.filter(
-    (sid) => !students.find((s) => s.id === sid)?.openingLessons && !sessions.some((x) => x.attendance[sid]),
-  )
+  const fresh = studentIds.filter((sid) => !students.find((s) => s.id === sid)?.openingLessons && !sessions.some((x) => x.attendance[sid]))
   const [errors, setErrors] = useState<GroupErrors>({})
 
   // Students to choose from: active ones, plus anyone already in this group.
-  const choices = students
-    .filter((s) => s.status === 'active' || studentIds.includes(s.id))
-    .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+  const choices = students.filter((s) => s.status === 'active' || studentIds.includes(s.id)).sort((a, b) => a.name.localeCompare(b.name, 'ar'))
 
   const lastTime = () => Object.values(times).filter(Boolean).at(-1) ?? lastGroup?.slots[0]?.time ?? '17:00'
 
@@ -186,8 +173,14 @@ function GroupForm({ group, students, lastGroup }: { group?: Group; students: St
           <ul>
             {clashes.map(({ day, x }, i) => (
               <li key={i}>
-                {WEEKDAY_NAMES[day]}: {x.type === 'commitment' ? x.name : `حصة ${groupTitle(allGroups.find((g) => g.id === x.groupId)!, students)}`} (
-                {intervalText(x)})
+                {WEEKDAY_NAMES[day]}:{' '}
+                {x.type === 'commitment'
+                  ? x.name
+                  : `حصة ${groupTitle(
+                      allGroups.find((g) => g.id === x.groupId)!,
+                      students,
+                    )}`}{' '}
+                ({intervalText(x)})
               </li>
             ))}
           </ul>

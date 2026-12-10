@@ -85,7 +85,7 @@ describe('Today shortcuts and timeline', () => {
     renderApp('/', seed, { now: NOW })
     localStorage.removeItem('noor-design')
     const nav = screen.getByRole('navigation', { name: 'اختصارات' })
-    expect(within(nav).getByRole('link', { name: /الحلقات/ })).toHaveAttribute('href', '/groups')
+    expect(within(nav).getByRole('link', { name: /التزاماتي/ })).toHaveAttribute('href', '/commitments')
     expect(within(nav).getByRole('link', { name: /جدولي/ })).toHaveAttribute('href', '/schedule')
     expect(within(nav).getByRole('link', { name: 'تسجيل مبلغ مستلم' })).toHaveAttribute('href', '/payments/new')
   })
@@ -178,5 +178,18 @@ describe('Attendance page calendar', () => {
     const region = screen.getByRole('region', { name: 'الحصص' })
     expect(region).not.toHaveTextContent('يوسف')
     expect(screen.getByRole('button', { name: /^الكل/ })).toHaveTextContent('٨') // omar: 4 Thursdays + 4 Saturdays in November
+  })
+})
+
+describe('يومك باختصار', () => {
+  it('sums up the day and ticks what is done by itself', async () => {
+    const groups = [group({ id: 'am', studentIds: ['s1'], slots: [{ weekday: 5, time: '09:00' }], startDate: '2026-11-27' })]
+    renderApp('/', { students: [yusuf], groups }, { now: NOW })
+    const box = screen.getByRole('region', { name: 'يومك باختصار' })
+    expect(box).toHaveTextContent('النهارده حصة واحدة')
+    expect(within(box).getByRole('list', { name: 'اللي خلص النهارده: ١ من ٢' })).toHaveTextContent('سجّلت حضور الحصص (٠ من ١)')
+    await userEvent.click(screen.getByRole('button', { name: 'يوسف: غاب' }))
+    expect(within(box).getByRole('list', { name: 'اللي خلص النهارده: ٢ من ٢' })).toBeInTheDocument()
+    expect(box).toHaveTextContent('خلصت كل حاجة النهارده')
   })
 })

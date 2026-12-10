@@ -1,4 +1,5 @@
 import type { PayerBatch, PayerDues } from './dues'
+import { hoursWords } from '../lib/format'
 
 const AR = '٠١٢٣٤٥٦٧٨٩'
 const ar = (n: number | string) =>
@@ -10,10 +11,7 @@ export function money(n: number, currency: string): string {
   return `${ar(Math.round(n * 100) / 100)} ${currency}`
 }
 
-function hours(minutes: number): string {
-  const h = Math.round((minutes / 60) * 100) / 100
-  return `${ar(h)} ساعة`
-}
+const hours = hoursWords
 
 function lineDetail(l: PayerDues['lines'][number]): string {
   if (l.mode === 'hour') return hours(l.minutes)

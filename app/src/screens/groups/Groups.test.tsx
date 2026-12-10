@@ -25,38 +25,10 @@ const group = (over: Partial<Group> = {}): Group => ({
 const NOW = new Date(2026, 10, 27, 10, 0)
 
 describe('Groups', () => {
-  it('asks for students first when there are none', () => {
-    renderApp('/groups')
-    expect(screen.getByRole('heading', { name: 'أضف طلابك أولًا' })).toBeInTheDocument()
-  })
-
-  it('lists groups with their weekly schedule', () => {
-    renderApp('/groups', {
-      students: [yusuf],
-      groups: [group({ slots: [{ weekday: 2, time: '19:00' }, { weekday: 6, time: '09:30' }], durationMin: 45 })],
-    })
-    const row = within(screen.getByRole('list', { name: 'الحلقات' })).getByRole('listitem')
-    expect(row).toHaveTextContent('يوسف')
-    expect(row).toHaveTextContent('السبت ٩:٣٠ ص، الثلاثاء ٧:٠٠ م')
-    expect(row).toHaveTextContent('٤٥ دقيقة')
-  })
-
-  it('filters groups by a day of the week', async () => {
-    renderApp('/groups', {
-      students: [yusuf, omar],
-      groups: [
-        group({ id: 'g1', studentIds: ['s1'], slots: [{ weekday: 6, time: '09:30' }] }),
-        group({ id: 'g2', studentIds: ['s2'], slots: [{ weekday: 2, time: '19:00' }] }),
-      ],
-    })
-    expect(screen.getByRole('tab', { name: /السبت/ })).toHaveTextContent('١')
-    await userEvent.click(screen.getByRole('tab', { name: /السبت/ }))
-    const items = within(screen.getByRole('list', { name: 'الحلقات' })).getAllByRole('listitem')
-    expect(items).toHaveLength(1)
-    expect(items[0]).toHaveTextContent('يوسف')
-    expect(items[0]).toHaveTextContent('٩:٣٠ ص')
-    await userEvent.click(screen.getByRole('button', { name: 'عرض الكل' }))
-    expect(within(screen.getByRole('list', { name: 'الحلقات' })).getAllByRole('listitem')).toHaveLength(2)
+  it('the old groups page opens the schedule, which lists the groups', async () => {
+    renderApp('/groups', { students: [yusuf], groups: [group()] }, { now: NOW })
+    expect(screen.getByRole('heading', { level: 1, name: 'جدولي' })).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'الحلقات' })).getByRole('link', { name: /يوسف/ })).toHaveAttribute('href', '/groups/g1')
   })
 
   it('creates a group: pick a student, tick days, set times', async () => {
@@ -92,7 +64,15 @@ describe('Groups', () => {
   })
 
   it('does not ask about earlier lessons for a student who already has lessons recorded', () => {
-    const recorded = { id: 'x', groupId: 'g0', date: '2026-11-20', time: '17:00', kind: 'regular' as const, attendance: { s1: { status: 'p' as const, billable: true } }, updatedAt: 1 }
+    const recorded = {
+      id: 'x',
+      groupId: 'g0',
+      date: '2026-11-20',
+      time: '17:00',
+      kind: 'regular' as const,
+      attendance: { s1: { status: 'p' as const, billable: true } },
+      updatedAt: 1,
+    }
     renderApp('/groups/new?student=s1', { students: [yusuf], sessions: [recorded] }, { now: NOW })
     expect(screen.queryByRole('button', { name: /واخد حصص قبل كده/ })).not.toBeInTheDocument()
   })
@@ -143,7 +123,17 @@ describe('Today', () => {
   it('marks the next lesson', () => {
     renderApp(
       '/',
-      { students: [yusuf], groups: [group({ slots: [{ weekday: 5, time: '08:00' }, { weekday: 5, time: '17:00' }] })] },
+      {
+        students: [yusuf],
+        groups: [
+          group({
+            slots: [
+              { weekday: 5, time: '08:00' },
+              { weekday: 5, time: '17:00' },
+            ],
+          }),
+        ],
+      },
       { now: NOW },
     )
     const items = within(screen.getByRole('list', { name: 'حصص اليوم' })).getAllByRole('listitem')
@@ -156,4 +146,3 @@ describe('Today', () => {
     expect(screen.getByRole('link', { name: 'أضف طلابك' })).toHaveAttribute('href', '/students/new')
   })
 })
-

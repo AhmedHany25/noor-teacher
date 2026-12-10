@@ -2,6 +2,8 @@ import { useRef, type ReactNode } from 'react'
 import { useAuth } from '../auth/auth'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useNotifications, useProfile } from '../data/data'
+import { useClashes } from '../data/useClashes'
+import { isRead } from '../data/notifyRead'
 import { useClock } from '../lib/clock'
 import { toArabicDigits } from '../lib/format'
 import { useDesign } from '../lib/look'
@@ -31,8 +33,8 @@ const ITEMS: Item[] = [
   { to: '/attendance', label: 'الحضور', icon: <ChecklistIcon />, mobile: true, rail: true },
   { to: '/mushaf', label: 'المصحف', icon: <BookIcon />, mobile: true, rail: true },
   { to: '/students', label: 'الطلاب', icon: <StudentsIcon />, mobile: true, rail: true },
-  { to: '/groups', label: 'الحلقات', icon: <CircleIcon />, mobile: false, rail: true },
   { to: '/schedule', label: 'جدولي', icon: <WeekIcon />, mobile: false, rail: true },
+  { to: '/commitments', label: 'التزاماتي', icon: <CircleIcon />, mobile: false, rail: true },
   { to: '/games', label: 'الألعاب', icon: <GamesIcon />, mobile: false, rail: true },
   { to: '/academies', label: 'المستحقات', icon: <AcademyIcon />, mobile: true, rail: true },
   { to: '/ratings', label: 'التقييمات', icon: <ReportIcon />, mobile: false, rail: true },
@@ -43,11 +45,17 @@ const ITEMS: Item[] = [
 export function Bell() {
   const { items } = useNotifications()
   const { profile } = useProfile()
-  const unread = items.filter((n) => n.at > (profile.notifySeenAt ?? 0)).length
+  const clashes = useClashes().filter((c) => !profile.clashHidden?.includes(c.text)).length
+  const unread = items.filter((n) => !isRead(n, profile)).length + clashes
   return (
     <NavLink to="/notifications" className="bell" aria-label={unread ? `الإشعارات، ${toArabicDigits(unread)} جديدة` : 'الإشعارات'}>
       <BellIcon />
-      {unread > 0 && <span className="bell-count">{toArabicDigits(unread > 9 ? 9 : unread)}{unread > 9 ? '+' : ''}</span>}
+      {unread > 0 && (
+        <span className="bell-count">
+          {toArabicDigits(unread > 9 ? 9 : unread)}
+          {unread > 9 ? '+' : ''}
+        </span>
+      )}
     </NavLink>
   )
 }
@@ -59,6 +67,8 @@ const QUICK_ADD = [
   { to: '/students/new', label: 'طالب جديد' },
   { to: '/groups/new', label: 'حلقة جديدة' },
   { to: '/trial/new', label: 'حصة تجريبية' },
+  { to: '/reschedule?mode=move', label: 'نقل حصة لموعد تاني' },
+  { to: '/reschedule?mode=change', label: 'تغيير موعد طالب' },
   { to: '/payments/new', label: 'مبلغ استلمته' },
   { to: '/commitments/new', label: 'التزام جديد' },
 ]
@@ -120,12 +130,7 @@ export function AppShell() {
           نور القرآن
         </div>
         {ITEMS.map((l) => (
-          <NavLink
-            key={l.to}
-            to={l.to}
-            end={l.to === '/'}
-            className={['nav-link', !l.mobile && 'rail-only', !l.rail && 'mobile-only'].filter(Boolean).join(' ')}
-          >
+          <NavLink key={l.to} to={l.to} end={l.to === '/'} className={['nav-link', !l.mobile && 'rail-only', !l.rail && 'mobile-only'].filter(Boolean).join(' ')}>
             {l.icon}
             <span>{l.label}</span>
           </NavLink>

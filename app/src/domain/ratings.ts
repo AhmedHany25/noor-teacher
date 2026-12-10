@@ -4,6 +4,7 @@
  * ranked across students, and each student's level month by month and overall.
  */
 import type { Session } from './attendance'
+import { addDays, occurrencesOn, type Group } from './schedule'
 import type { LessonNote, Rating } from './notes'
 
 export type AttendanceRating = { present: number; recorded: number; pct: number }
@@ -105,4 +106,39 @@ export function rank<T extends { name: string; value: number }>(rows: T[]): (T &
     if (i === 0 || r.value !== sorted[i - 1].value) place = i + 1
     return { ...r, place }
   })
+}
+
+/** The student's lessons in a month: how many were on the schedule and what became of each. */
+export type MonthLessons = { planned: number; present: number; absent: number; excused: number; left: number }
+
+/**
+ * Lessons on the student's schedule in the month (not cancelled by the teacher) and how each went:
+ * attended, absent, excused (or cancelled by the student), or still to come / not recorded yet.
+ */
+export function monthLessons(groups: Group[], sessions: Session[], studentId: string, month: string): MonthLessons | undefined {
+  const mine = groups.filter((g) => g.studentIds.includes(studentId))
+  const seen = new Set<string>()
+  const out: MonthLessons = { planned: 0, present: 0, absent: 0, excused: 0, left: 0 }
+  for (let d = `${month}-01`; d.startsWith(month); d = addDays(d, 1)) {
+    for (const o of occurrencesOn(mine, d)) {
+      if (o.cancelledBy === 'teacher') continue
+      const id = `${o.groupId}_${o.date}`
+      if (seen.has(id)) continue
+      seen.add(id)
+      out.planned++
+      const a = sessions.find((s) => s.id === id)?.attendance[studentId]
+      if (o.cancelledBy === 'student' || a?.status === 'e') out.excused++
+      else if (a?.status === 'p') out.present++
+      else if (a?.status === 'a') out.absent++
+      else out.left++
+    }
+  }
+  // Lessons recorded outside the schedule (an old group, a makeup) still count.
+  for (const s of sessions) {
+    const a = s.attendance[studentId]
+    if (!a || !s.date.startsWith(month) || seen.has(s.id)) continue
+    out.planned++
+    out[a.status === 'p' ? 'present' : a.status === 'a' ? 'absent' : 'excused']++
+  }
+  return out.planned ? out : undefined
 }

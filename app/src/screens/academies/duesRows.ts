@@ -1,7 +1,7 @@
 import type { PayerBatch, PayerDues, Payment } from '../../domain/dues'
 import { money } from '../../domain/statement'
 import type { Student } from '../../domain/student'
-import { toArabicDigits } from '../../lib/format'
+import { hoursWords, toArabicDigits } from '../../lib/format'
 
 /** Everything the dues page shows about one payer. */
 export type PayerRow = {
@@ -51,7 +51,7 @@ export function lessonsText(n: number): string {
 export const soloLineOf = (p: PayerDues) => (p.kind === 'private' && p.lines.length === 1 ? p.lines[0] : undefined)
 
 export function lineDetail(l: PayerDues['lines'][number]): string {
-  if (l.mode === 'hour') return `${toArabicDigits(Math.round((l.minutes / 60) * 100) / 100)} ساعة`
+  if (l.mode === 'hour') return hoursWords(l.minutes)
   if (l.mode === 'month') return 'شهري'
   return lessonsText(l.lessons)
 }

@@ -47,16 +47,19 @@ describe('Student file', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'يوسف' })).toBeInTheDocument()
 
     const card = screen.getByRole('region', { name: 'تقييم يوسف' })
-    expect(within(card).getByRole('meter', { name: 'حضر ٢ من ٣ حصة' })).toHaveAttribute('aria-valuenow', '67')
+    // Four Fridays on the schedule: two attended, one absent, today's still to come.
+    expect(card).toHaveTextContent('٤ حصة في الشهر، حضر منهم ٢')
+    expect(within(card).getByRole('img', { name: 'حضر ٢، غاب ١، لسه ١' })).toBeInTheDocument()
+    expect(card).toHaveTextContent('غاب ١ (٢٥٪)')
     expect(within(card).getByRole('meter', { name: 'جيد جدًا · ٢ غلطة في ٢ حصة' })).toHaveAttribute('aria-valuenow', '85')
-    expect(card).toHaveTextContent('المعدل التراكمي: ٨٥٪ (جيد جدًا) من ٢ حصة')
+    expect(card).toHaveTextContent('المعدل التراكمي من أول حصة: ٨٥٪ (جيد جدًا) من ٢ حصة')
     expect(card).toHaveTextContent('٣٠٠ جنيه عن ٣ حصة')
     expect(card).not.toHaveTextContent('آية')
 
     // An earlier month: nothing recorded.
     await userEvent.click(within(card).getByRole('button', { name: 'الشهر السابق' }))
     expect(card).toHaveTextContent('أكتوبر')
-    expect(card).toHaveTextContent('مفيش حضور متسجل في الشهر ده.')
+    expect(card).toHaveTextContent('مفيش حصص في الشهر ده.')
     expect(within(card).queryByRole('meter')).not.toBeInTheDocument()
   })
 

@@ -101,8 +101,8 @@ function StudentForm({ student }: { student?: Student }) {
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const payers = academies.filter((a) => !a.archived || a.id === student?.academyId)
   // Optional details start folded unless the student already has some; errors inside force them open.
-  const [moreOpen, setMoreOpen] = useState(() => !!(draft.level || draft.age || draft.payMode || draft.rate || draft.opening || draft.notes))
-  const showMore = moreOpen || !!(errors.age || errors.rate)
+  const [moreOpen, setMoreOpen] = useState(() => !!(draft.payMode || draft.rate || draft.opening || draft.notes))
+  const showMore = moreOpen || !!errors.rate
 
   function save(e: FormEvent) {
     e.preventDefault()
@@ -223,15 +223,6 @@ function StudentForm({ student }: { student?: Student }) {
       <details className="more" open={showMore} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
         <summary>تفاصيل إضافية</summary>
         <div className="more-body">
-          <div className="form-row">
-            <Field id="level" label="المستوى">
-              <input id="level" value={draft.level} onChange={(e) => set('level', e.target.value)} placeholder="مثل: جزء عمّ" />
-            </Field>
-            <Field id="age" label="العمر" error={errors.age}>
-              <input id="age" inputMode="numeric" value={draft.age} onChange={(e) => set('age', e.target.value)} />
-            </Field>
-          </div>
-
           <fieldset className="field form-group">
             <legend>الحساب الخاص بالطالب</legend>
             <p className="field-hint">اتركه فارغًا ليُحسب بسعر جهة الدفع.</p>

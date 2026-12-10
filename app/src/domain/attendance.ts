@@ -20,6 +20,8 @@ export type Session = {
   notes?: Record<string, LessonNote>
   /** When the parent message was sent, per student (ms since epoch). */
   sent?: Record<string, number>
+  /** The student excused themself and the teacher decided not to make the lesson up. */
+  noMakeup?: boolean
   updatedAt: number
 }
 
@@ -53,6 +55,7 @@ export function quickRecord(occ: Occurrence, group: Group, status: AttendanceSta
     ...((existing?.makeupFor ?? occ.makeupFor) ? { makeupFor: existing?.makeupFor ?? occ.makeupFor } : {}),
     ...(existing?.notes ? { notes: existing.notes } : {}),
     ...(existing?.sent ? { sent: existing.sent } : {}),
+    ...(existing?.noMakeup && status === 'e' ? { noMakeup: true } : {}),
     updatedAt: now,
   }
 }

@@ -30,7 +30,11 @@ describe('جدولي', () => {
     expect(sat).toHaveTextContent('تسميع على الشيخ')
     expect(sat).toHaveTextContent('تعارض')
     expect(within(sat).getByRole('button', { name: 'فاضي ٢:٠٠ م – ٣:٠٠ م' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'التزاماتي' })).toHaveTextContent('السبت ٣:٣٠ م – ٤:٣٠ م')
+    // The clash box says what clashes when tapped.
+    fireEvent.click(screen.getByRole('button', { name: /تعارض/ }))
+    expect(screen.getByRole('region', { name: 'التعارضات' })).toHaveTextContent('السبت: يوسف')
+    expect(screen.getByRole('region', { name: 'التعارضات' })).toHaveTextContent('تسميع على الشيخ')
+    expect(screen.getByRole('link', { name: /📌 التزاماتي/ })).toHaveAttribute('href', '/commitments')
   })
 
   it('turns a free time into a new group or commitment', async () => {
@@ -53,9 +57,7 @@ describe('جدولي', () => {
     fireEvent.change(screen.getByLabelText('إلى السبت'), { target: { value: '16:00' } })
     expect(screen.getByRole('alert')).toHaveTextContent('السبت: حصة يوسف')
     await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
-    expect(repos.commitments.all()).toEqual([
-      expect.objectContaining({ name: 'الشغل', kind: 'work', slots: [{ weekday: 6, from: '14:00', to: '16:00' }], remindMinutes: 30 }),
-    ])
+    expect(repos.commitments.all()).toEqual([expect.objectContaining({ name: 'الشغل', kind: 'work', slots: [{ weekday: 6, from: '14:00', to: '16:00' }], remindMinutes: 30 })])
   })
 
   it('marks a day off and keeps commitments out of the free-time message', async () => {
@@ -119,7 +121,19 @@ describe('جدولي', () => {
 
   it('hides work on Today on a day off from work, but not other commitments', () => {
     const slots = [{ weekday: 5 as const, from: '20:00', to: '21:00' }]
-    renderApp('/', { students: [yusuf], groups: [group()], commitments: [{ ...sheikh, slots }, { id: 'j', name: 'الشركة', kind: 'work', slots }], profile: { jobDaysOff: [5] } }, { now: NOW })
+    renderApp(
+      '/',
+      {
+        students: [yusuf],
+        groups: [group()],
+        commitments: [
+          { ...sheikh, slots },
+          { id: 'j', name: 'الشركة', kind: 'work', slots },
+        ],
+        profile: { jobDaysOff: [5] },
+      },
+      { now: NOW },
+    )
     const list = screen.getByRole('list', { name: 'حصص اليوم' })
     expect(list).toHaveTextContent('تسميع على الشيخ')
     expect(list).not.toHaveTextContent('الشركة')

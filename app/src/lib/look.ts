@@ -14,6 +14,7 @@ export const SKY_PHOTO_KEY = 'noor-sky-photo'
 export const GLASS_KEY = 'noor-glass'
 export const BOLD_KEY = 'noor-bold'
 export const ACCENT_KEY = 'noor-accent'
+export const TEXT_KEY = 'noor-text'
 /** How solid the cards are, in percent: low shows more of the sky, high reads easier. */
 export const GLASS_MIN = 35
 export const GLASS_MAX = 95
@@ -86,6 +87,25 @@ export function setAccent(a: Accent) {
 
 export const getBold = (): boolean => read(BOLD_KEY) === '1'
 
+/** The size of all text and icons on this device; small by default so phones show more. */
+export type TextSize = 'xs' | 's' | 'm' | 'l' | 'xl'
+export const TEXT_SIZES: { id: TextSize; label: string; px: number }[] = [
+  { id: 'xs', label: 'صغير جدًا', px: 13 },
+  { id: 's', label: 'صغير', px: 14 },
+  { id: 'm', label: 'متوسط', px: 15 },
+  { id: 'l', label: 'كبير', px: 16 },
+  { id: 'xl', label: 'كبير جدًا', px: 18 },
+]
+export const TEXT_DEFAULT: TextSize = 's'
+export function getTextSize(): TextSize {
+  const t = read(TEXT_KEY)
+  return TEXT_SIZES.some((k) => k.id === t) ? (t as TextSize) : TEXT_DEFAULT
+}
+export function setTextSize(t: TextSize) {
+  write(TEXT_KEY, t === TEXT_DEFAULT ? null : t)
+  applyLook()
+}
+
 export function setGlass(n: number) {
   write(GLASS_KEY, n === GLASS_DEFAULT ? null : String(Math.round(n)))
   applyLook()
@@ -104,6 +124,7 @@ export function applyLook() {
   root.style.setProperty('--glass-alpha', String(getGlass() / 100))
   root.toggleAttribute('data-bold', getBold())
   root.setAttribute('data-accent', getAccent())
+  root.style.fontSize = `${TEXT_SIZES.find((k) => k.id === getTextSize())!.px}px`
   if (design === 'glass') {
     const top = SKIES.find((k) => k.id === getSky())?.top ?? '#141a33'
     document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => (m.content = top))

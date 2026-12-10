@@ -35,12 +35,7 @@ const seed = {
   academies: [furqan],
   students: [yusuf, sara],
   groups: [g('g1', 's1'), g('g2', 's2')],
-  sessions: [
-    ses('g1', 's1', '2026-10-30'),
-    ses('g1', 's1', '2026-11-06'),
-    ses('g1', 's1', '2026-11-13'),
-    ses('g2', 's2', '2026-11-06'),
-  ],
+  sessions: [ses('g1', 's1', '2026-10-30'), ses('g1', 's1', '2026-11-06'), ses('g1', 's1', '2026-11-13'), ses('g2', 's2', '2026-11-06')],
 }
 const NOW = new Date(2026, 10, 27, 12, 0)
 
@@ -100,7 +95,11 @@ describe('Dues screen', () => {
   it('lists what each student still has unpaid, in lessons', () => {
     const paid: Payment = { id: 'p1', payerKey: 'a1', amount: 40, currency: 'ريال', date: '2026-10-31', resetsCycle: true }
     const omar: Student = { id: 's3', name: 'عمر', academyId: 'a1', status: 'active', createdAt: 1 }
-    renderApp('/academies', { ...seed, students: [yusuf, sara, omar], groups: [...seed.groups, g('g3', 's3')], sessions: [...seed.sessions, ses('g3', 's3', '2026-11-06')], payments: [paid] }, { now: NOW })
+    renderApp(
+      '/academies',
+      { ...seed, students: [yusuf, sara, omar], groups: [...seed.groups, g('g3', 's3')], sessions: [...seed.sessions, ses('g3', 's3', '2026-11-06')], payments: [paid] },
+      { now: NOW },
+    )
     const unpaid = within(screen.getByRole('region', { name: 'الفرقان' })).getByRole('group', { name: 'لسه ماتدفعش' })
     expect(unpaid).toHaveTextContent('٣ حصص')
     expect(unpaid).toHaveTextContent('يوسف')
@@ -121,6 +120,7 @@ describe('Dues screen', () => {
     const more = { ...seed, students: [yusuf, sara, omar], groups: [...seed.groups, g('g3', 's3')], sessions: [...seed.sessions, ses('g3', 's3', '2026-11-06')] }
     const { repos } = renderApp('/payments/new?payer=a1', more, { now: NOW })
     expect(screen.getByLabelText('المبلغ')).toHaveValue('160')
+    await userEvent.click(screen.getByRole('button', { name: 'بالتفصيل لكل طالب' }))
     const y = screen.getByRole('group', { name: 'يوسف' })
     await userEvent.click(within(y).getByRole('button', { name: 'باقي حصص' }))
     const left = within(y).getByRole('spinbutton')
@@ -163,10 +163,7 @@ describe('Dues screen', () => {
 
   it('keeps academy management on the same screen', () => {
     renderApp('/academies', seed, { now: NOW })
-    expect(within(screen.getByRole('list', { name: 'الأكاديميات' })).getByRole('link', { name: /الفرقان/ })).toHaveAttribute(
-      'href',
-      '/academies/a1',
-    )
+    expect(within(screen.getByRole('list', { name: 'الأكاديميات' })).getByRole('link', { name: /الفرقان/ })).toHaveAttribute('href', '/academies/a1')
   })
 
   describe('other looks', () => {
@@ -214,5 +211,26 @@ describe('Dues screen', () => {
       expect(within(owes).getByRole('link', { name: 'تسجيل مبلغ من الفرقان' })).toHaveAttribute('href', '/payments/new?payer=a1')
       expect(screen.getByRole('region', { name: 'خالصين' })).toHaveTextContent('سارة')
     })
+  })
+
+  it('an academy paid by the month: pick the month and its lessons are marked paid', async () => {
+    const monthly = { ...seed, academies: [{ ...furqan, payMode: 'month' as const, rate: 300 }] }
+    const { repos } = renderApp('/payments/new?payer=a1', monthly, { now: NOW })
+    expect(screen.getByRole('button', { name: 'شهر كامل' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('الشهر اللي اتدفع')).toHaveValue('2026-10')
+    await userEvent.type(screen.getByLabelText('المبلغ'), '300')
+    await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
+    expect(repos.payments.all()[0].settled).toEqual({ s1: expect.stringContaining('2026-10-30') })
+  })
+
+  it('«صفّر» empties «استلمت» for the month, and can be brought back', async () => {
+    const paid = { ...seed, payments: [{ id: 'p1', payerKey: 'a1', amount: 40, currency: 'ريال', date: '2026-11-02' }] }
+    const { repos } = renderApp('/academies', paid, { now: NOW })
+    expect(screen.getByText(/استلمت في نوفمبر/).parentElement).toHaveTextContent('٤٠ ريال')
+    await userEvent.click(screen.getByRole('button', { name: 'صفّر' }))
+    expect(repos.profileNow().receivedHidden).toEqual(['p1'])
+    expect(screen.getByText(/استلمت في نوفمبر/).parentElement).not.toHaveTextContent('٤٠ ريال')
+    await userEvent.click(screen.getByRole('button', { name: /رجّع اللي اتصفّر/ }))
+    expect(repos.profileNow().receivedHidden).toEqual([])
   })
 })

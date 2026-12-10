@@ -2171,3 +2171,276 @@ body.mushaf-focus .shell-main {
 body.mushaf-focus .shell {
   display: block !important;
 }
+
+.text-sizes {
+  flex-wrap: wrap;
+  width: auto;
+}
+
+/* A month's lessons in one bar: attended, absent, excused, still to come. */
+.lessons-bar {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.lessons-head {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.lb-track {
+  display: flex;
+  height: 0.7rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.lb-p {
+  background: #22a06b;
+}
+
+.lb-a {
+  background: #e5484d;
+}
+
+.lb-e {
+  background: #f5a524;
+}
+
+.lb-left {
+  background: color-mix(in srgb, var(--ink-muted) 35%, transparent);
+}
+
+.lb-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+}
+
+.lb-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.lb-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+}
+
+.clash-note {
+  display: grid;
+  gap: 0.4rem;
+  border-color: #e5484d;
+}
+
+.clash-note ul {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+}
+
+.ok-note {
+  color: #22a06b;
+  font-weight: 700;
+}
+
+/* Excused: make the lesson up or not, right on the timeline. */
+.tl-makeup {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, #f5a524 16%, transparent);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+/* «جدولي»: the four boxes say what they count; the clash box opens the clashes. */
+.sched-stats .stat {
+  display: grid;
+  gap: 0.1rem;
+  text-align: center;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+}
+
+.sched-stats .stat small {
+  font-size: 0.75rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.sched-stats .stat span {
+  font-size: 0.72rem;
+  opacity: 0.8;
+}
+
+.sched-stats button.stat {
+  cursor: pointer;
+}
+
+.sched-stats button.stat:disabled {
+  cursor: default;
+}
+
+.groups-mini {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.groups-mini-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.groups-mini-row:hover {
+  background: var(--emerald-soft);
+}
+
+.groups-mini-text {
+  display: grid;
+}
+
+.groups-mini-text small {
+  color: var(--ink-muted);
+}
+
+/* Notifications: read ones fade, unread have a dot; clashes stay on top. */
+.notif {
+  position: relative;
+}
+
+.notif.is-read {
+  opacity: 0.6;
+}
+
+.notif-dot {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-inline-end: 0.35rem;
+  border-radius: 50%;
+  background: var(--gold);
+  vertical-align: middle;
+}
+
+.notif.is-clash {
+  border-inline-start: 4px solid #e5484d;
+}
+
+.notif-hide {
+  position: absolute;
+  inset-inline-end: 0.7rem;
+  top: 0.6rem;
+  font-size: 0.8rem;
+}
+
+/* «اليوم»: the day in one line, and what is done as ticks that fill in by themselves. */
+.today-digest {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.digest-line {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.digest-progress {
+  height: 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.digest-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #22a06b;
+  transition: width 0.4s ease;
+}
+
+.digest-checks {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.88rem;
+}
+
+.digest-checks li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.digest-checks li.is-done {
+  color: var(--ink-muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, #22a06b 60%, transparent);
+}
+
+.digest-box {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.is-done .digest-box {
+  border-color: #22a06b;
+  background: #22a06b;
+  color: #fff;
+  animation: digest-pop 0.35s ease;
+}
+
+@keyframes digest-pop {
+  50% {
+    transform: scale(1.25);
+  }
+}
+
+.digest-all {
+  margin: 0;
+  font-weight: 800;
+  color: #22a06b;
+}
+
+.received-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.received-hint {
+  display: block;
+  font-size: 0.72rem;
+  opacity: 0.8;
+}

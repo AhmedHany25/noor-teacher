@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Route, Routes, useLocation } from 'react-router'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from './auth/auth'
 import { AppShell } from './components/AppShell'
 import { DataProvider } from './data/DataProvider'
@@ -9,7 +9,6 @@ import { AcademiesScreen } from './screens/academies/AcademiesScreen'
 import { AcademyFormScreen } from './screens/academies/AcademyFormScreen'
 import { PaymentFormScreen } from './screens/academies/PaymentFormScreen'
 import { GroupFormScreen } from './screens/groups/GroupFormScreen'
-import { GroupsScreen } from './screens/groups/GroupsScreen'
 import { TrialFormScreen } from './screens/groups/TrialFormScreen'
 import { AttendanceScreen } from './screens/lessons/AttendanceScreen'
 import { LessonScreen } from './screens/lessons/LessonScreen'
@@ -19,6 +18,8 @@ import { GamePlayScreen, GameSeriesScreen } from './screens/games/GamePlayScreen
 import { GamesScreen } from './screens/games/GamesScreen'
 import { MoreScreen } from './screens/MoreScreen'
 import { CommitmentFormScreen } from './screens/schedule/CommitmentFormScreen'
+import { CommitmentsScreen } from './screens/schedule/CommitmentsScreen'
+import { RescheduleScreen } from './screens/schedule/RescheduleScreen'
 import { ScheduleScreen } from './screens/schedule/ScheduleScreen'
 import { MushafScreen } from './screens/mushaf/MushafScreen'
 import { NotificationsScreen } from './screens/NotificationsScreen'
@@ -78,7 +79,7 @@ function SignedInApp({ uid, makeRepos }: { uid: string; makeRepos: (uid: string)
           <Route path="students/:id" element={<StudentProfileScreen />} />
           <Route path="students/:id/edit" element={<StudentFormScreen />} />
           <Route path="ratings" element={<RatingsScreen />} />
-          <Route path="groups" element={<GroupsScreen />} />
+          <Route path="groups" element={<Navigate to="/schedule" replace />} />
           <Route path="groups/new" element={<GroupFormScreen />} />
           <Route path="groups/:id" element={<GroupFormScreen />} />
           <Route path="trial/new" element={<TrialFormScreen />} />
@@ -95,6 +96,8 @@ function SignedInApp({ uid, makeRepos }: { uid: string; makeRepos: (uid: string)
           <Route path="more" element={<MoreScreen />} />
           <Route path="mushaf" element={<MushafScreen />} />
           <Route path="schedule" element={<ScheduleScreen />} />
+          <Route path="reschedule" element={<RescheduleScreen />} />
+          <Route path="commitments" element={<CommitmentsScreen />} />
           <Route path="commitments/new" element={<CommitmentFormScreen />} />
           <Route path="commitments/:id" element={<CommitmentFormScreen />} />
           <Route path="games" element={<GamesScreen />} />

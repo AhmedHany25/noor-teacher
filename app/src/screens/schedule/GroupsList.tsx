@@ -1,0 +1,54 @@
+import { Link } from 'react-router'
+import { Avatar } from '../../components/Avatar'
+import { useAcademies } from '../../data/data'
+import { groupTitle, scheduleText, type Group } from '../../domain/schedule'
+import type { Student } from '../../domain/student'
+import { groupEnded } from '../../domain/studentExit'
+import { toArabicDigits } from '../../lib/format'
+
+/** «حلقاتي» inside the schedule: each group with who pays and its weekly times; a tap opens it to edit. */
+export function GroupsList({ groups, students, today }: { groups: Group[]; students: Student[]; today: string }) {
+  const { items: academies } = useAcademies()
+  const active = groups
+    .filter((g) => !groupEnded(g, today) && !g.trial)
+    .map((g) => ({ g, title: groupTitle(g, students) }))
+    .sort((a, b) => a.title.localeCompare(b.title, 'ar'))
+  const ended = groups.filter((g) => groupEnded(g, today) && !g.trial).length
+  const payer = (id?: string) => {
+    const s = students.find((x) => x.id === id)
+    if (!s) return undefined
+    return s.academyId ? academies.find((a) => a.id === s.academyId)?.name : 'خصوصي'
+  }
+  return (
+    <details className="more card groups-in-schedule">
+      <summary>حلقاتي ({toArabicDigits(active.length)})</summary>
+      <div className="more-body">
+        {active.length === 0 ? (
+          <p className="field-hint">
+            مفيش حلقات لسه. <Link to="/groups/new">أضف حلقة</Link>
+          </p>
+        ) : (
+          <ul className="groups-mini" aria-label="الحلقات">
+            {active.map(({ g, title }) => (
+              <li key={g.id}>
+                <Link to={`/groups/${g.id}`} className="groups-mini-row">
+                  <Avatar name={students.find((s) => s.id === g.studentIds[0])?.name ?? title} />
+                  <span className="groups-mini-text">
+                    <b>{title}</b>
+                    <small>
+                      {scheduleText(g.slots)} · {toArabicDigits(g.durationMin)} دقيقة{payer(g.studentIds[0]) ? ` · ${payer(g.studentIds[0])}` : ''}
+                    </small>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link to="/groups/new" className="btn btn-quiet">
+          + حلقة جديدة
+        </Link>
+        {ended > 0 && <p className="field-hint">{toArabicDigits(ended)} حلقة منتهية محفوظة في التاريخ.</p>}
+      </div>
+    </details>
+  )
+}

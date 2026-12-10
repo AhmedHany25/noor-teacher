@@ -14,6 +14,10 @@ import {
   GLASS_MAX,
   GLASS_MIN,
   getBold,
+  getTextSize,
+  setTextSize,
+  TEXT_SIZES,
+  type TextSize,
   getDesign,
   getGlass,
   getSky,
@@ -228,6 +232,7 @@ function AppearanceSection() {
   const [photoError, setPhotoError] = useState('')
   const [glass, setGlassChoice] = useState(getGlass)
   const [bold, setBoldChoice] = useState(getBold)
+  const [textSize, setTextChoice] = useState<TextSize>(getTextSize)
   const [accent, setAccentChoice] = useState<Accent>(getAccent)
   const hasPhoto = !!getSkyPhoto()
 
@@ -374,6 +379,25 @@ function AppearanceSection() {
           </div>
         </fieldset>
       )}
+      <fieldset className="field">
+        <legend className="field-label">حجم الكلام والرسوم</legend>
+        <div className="segmented text-sizes">
+          {TEXT_SIZES.map((t) => (
+            <label key={t.id} className="segment">
+              <input
+                type="radio"
+                name="text-size"
+                checked={textSize === t.id}
+                onChange={() => {
+                  setTextChoice(t.id)
+                  setTextSize(t.id)
+                }}
+              />
+              <span style={{ fontSize: `${t.px}px` }}>{t.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <p className="field-hint settings-hint">
         {design === 'glass' ? 'الصورة بتفضل على الجهاز ده بس ومش بتترفع في أي مكان.' : '«تلقائي» بيمشي مع إعداد الموبايل أو الكمبيوتر.'} الاختيار محفوظ على الجهاز ده.
       </p>

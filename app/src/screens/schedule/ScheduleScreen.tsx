@@ -3,13 +3,15 @@ import { Link } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
 import { ViewSwitch } from '../../components/ViewSwitch'
 import { useCommitments, useData, useAllStudents, useGroups, useProfile, useSessions } from '../../data/data'
-import { COMMITMENT_KINDS, withJobDaysOff, type Commitment } from '../../domain/commitment'
+import { COMMITMENT_KINDS, withJobDaysOff } from '../../domain/commitment'
+import { clashPairs } from '../../domain/freeTime'
+import { GroupsList } from './GroupsList'
 import { freeTimeFriendlyText, freeTimeText, hhmm, intervalText, weekSchedule, type DayPlan, type Interval, type WeekItem, type WorkDays } from '../../domain/freeTime'
 import { WEEKDAY_NAMES, WEEK_ORDER, groupTitle, time12, type Weekday } from '../../domain/schedule'
 import { useReleaseTimes } from '../../data/useReleaseTimes'
 import { releaseTimes, stoppedHolders } from '../../domain/studentExit'
 import { useClock } from '../../lib/clock'
-import { longDate, toArabicDigits } from '../../lib/format'
+import { hoursWords, toArabicDigits } from '../../lib/format'
 import { useSavedView } from '../../lib/savedView'
 import { DEFAULT_WORK, SCHEDULE_VIEWS, dayNote } from './scheduleSettings'
 import { DayView, GridView, ListView } from './ScheduleViews'
@@ -21,19 +23,8 @@ const MESSAGE_STYLES: { id: 'academy' | 'teacher'; label: string }[] = [
   { id: 'teacher', label: 'لمعلمي' },
 ]
 
-function hoursText(min: number): string {
-  const h = Math.round((min / 60) * 10) / 10
-  return h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : `${toArabicDigits(h)} ساعة`
-}
-
-/** «الاثنين ٥:٠٠–٦:٠٠ م، الأربعاء …» or the date of a one-off commitment. */
-function whenText(c: Commitment): string {
-  if (c.once) return `${longDate(c.once.date)}، ${time12(c.once.from)} – ${time12(c.once.to)}`
-  return [...c.slots]
-    .sort((a, b) => WEEK_ORDER.indexOf(a.weekday) - WEEK_ORDER.indexOf(b.weekday))
-    .map((s) => `${WEEKDAY_NAMES[s.weekday]} ${time12(s.from)} – ${time12(s.to)}`)
-    .join('، ')
-}
+/** Rounded to the quarter hour, in words. */
+const hoursText = (min: number) => (min ? hoursWords(Math.round(min / 15) * 15) : 'ولا ساعة')
 
 /** Route: /schedule — «جدولي»: lessons, commitments and free time for the week, and the commitments list. */
 export function ScheduleScreen() {
@@ -58,11 +49,18 @@ export function ScheduleScreen() {
   const lessonMinutes = plan.reduce((n, d) => n + d.minutes, 0)
   const commitMinutes = plan.reduce((n, d) => n + d.items.filter((x) => x.type === 'commitment').reduce((m, x) => m + (x.to - x.from), 0), 0)
   const freeMinutes = plan.reduce((n, d) => n + d.free.reduce((m, f) => m + (f.to - f.from), 0), 0)
-  const clashes = plan.reduce((n, d) => n + d.items.filter((x) => x.clash).length, 0)
+  const [showClashes, setShowClashes] = useState(false)
 
   const stopped = loading || l2 || l3 ? [] : stoppedHolders(groups, students, today)
   const held = loading || l2 || l3 ? 0 : releaseTimes(groups, sessions, stopped, today, true).length
-  const titleOf = (x: WeekItem) => (x.type === 'lesson' ? groupTitle(groups.find((g) => g.id === x.groupId)!, students) : x.name)
+  const titleOf = (x: WeekItem) =>
+    x.type === 'lesson'
+      ? groupTitle(
+          groups.find((g) => g.id === x.groupId)!,
+          students,
+        )
+      : x.name
+  const pairs = clashPairs(plan, titleOf)
   const setWorkDay = (d: Weekday, v: WorkDays[Weekday] | 'same') => {
     const next: WorkDays = { ...workDays }
     if (v === 'same') delete next[d]
@@ -90,7 +88,6 @@ export function ScheduleScreen() {
   }
 
   const active = commitments.filter((c) => !c.archived && (!c.once || c.once.date >= today) && (!c.endDate || c.endDate >= today))
-  const past = commitments.length - active.length
 
   return (
     <>
@@ -98,30 +95,56 @@ export function ScheduleScreen() {
         title="جدولي"
         subtitle="الحلقات والتزاماتك والوقت الفاضي"
         action={
-          <Link to="/commitments/new" className="btn btn-ghost-light">
-            + التزام
-          </Link>
+          <div className="band-actions">
+            <Link to="/groups/new" className="btn btn-ghost-light">
+              + حلقة
+            </Link>
+            <Link to="/commitments/new" className="btn btn-ghost-light">
+              + التزام
+            </Link>
+          </div>
         }
       />
 
-      <section className="stats stats-4" aria-label="الأسبوع بالأرقام">
+      <section className="stats stats-4 sched-stats" aria-label="أسبوعك بالأرقام">
         <div className="stat stat-good">
-          <b>{toArabicDigits(plan.reduce((n, d) => n + d.lessons, 0))}</b>
-          <span>حصة · {hoursText(lessonMinutes)}</span>
+          <small>حصصك في الأسبوع</small>
+          <b>{toArabicDigits(plan.reduce((n, d) => n + d.lessons, 0))} حصة</b>
+          <span>{hoursText(lessonMinutes)} تدريس</span>
         </div>
-        <div className="stat">
+        <Link to="/commitments" className="stat">
+          <small>التزاماتك في الأسبوع</small>
           <b>{hoursText(commitMinutes)}</b>
-          <span>التزامات</span>
-        </div>
+          <span>شيخ، شغل، دراسة…</span>
+        </Link>
         <div className="stat">
+          <small>وقت فاضي</small>
           <b>{hoursText(freeMinutes)}</b>
-          <span>وقت فاضي</span>
+          <span>تقدر تحط فيه حصص</span>
         </div>
-        <div className={clashes ? 'stat stat-warn' : 'stat'}>
-          <b>{toArabicDigits(clashes ? Math.ceil(clashes / 2) : 0)}</b>
-          <span>تعارض</span>
-        </div>
+        <button
+          type="button"
+          className={pairs.length ? 'stat stat-warn' : 'stat'}
+          aria-expanded={showClashes}
+          disabled={!pairs.length}
+          onClick={() => setShowClashes(!showClashes)}
+        >
+          <small>تعارض</small>
+          <b>{toArabicDigits(pairs.length)}</b>
+          <span>{pairs.length ? 'دوس تشوفه' : 'مفيش حاجتين في نفس الوقت'}</span>
+        </button>
       </section>
+      {showClashes && pairs.length > 0 && (
+        <section className="notice clash-note" aria-label="التعارضات">
+          <b>حاجتين في نفس الوقت:</b>
+          <ul>
+            {pairs.map((p) => (
+              <li key={p.key}>{p.text}</li>
+            ))}
+          </ul>
+          <span className="field-hint">عدّل الحلقة أو الالتزام من الجدول تحت، أو انقل الحصة من «+» ← نقل حصة.</span>
+        </section>
+      )}
 
       {held > 0 && (
         <div className="notice stopped-note" role="status">
@@ -177,52 +200,24 @@ export function ScheduleScreen() {
           <summary>شكل الرسالة</summary>
           <p className="reminder-preview free-preview">{text.replace(/\*/g, '').replace(/(^|\n)_(.*)_(?=\n|$)/g, '$1$2')}</p>
         </details>
-      <div className="form-actions week-actions">
-        <button type="button" className="btn btn-primary" onClick={() => void copy()}>
-          نسخ الرسالة
-        </button>
-        <a className="btn btn-quiet btn-wa" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
-          إرسال بواتساب
-        </a>
-      </div>
-      <p className="field-hint">
-        {audience === 'teacher' ? 'رسالة بسيطة بالأيام اللي فيها وقت فاضي بس، بالكلام العادي.' : 'كل أيام الأسبوع بالساعة، ومجموع الساعات.'} مفيش فيها تفاصيل التزاماتك.
-      </p>
+        <div className="form-actions week-actions">
+          <button type="button" className="btn btn-primary" onClick={() => void copy()}>
+            نسخ الرسالة
+          </button>
+          <a className="btn btn-quiet btn-wa" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+            إرسال بواتساب
+          </a>
+        </div>
+        <p className="field-hint">
+          {audience === 'teacher' ? 'رسالة بسيطة بالأيام اللي فيها وقت فاضي بس، بالكلام العادي.' : 'كل أيام الأسبوع بالساعة، ومجموع الساعات.'} مفيش فيها تفاصيل التزاماتك.
+        </p>
       </section>
 
-      <section className="lesson-section card" aria-label="التزاماتي">
-        <div className="message-head">
-          <h2 className="lesson-section-title">التزاماتي</h2>
-          <Link to="/commitments/new" className="btn btn-quiet">
-            + إضافة
-          </Link>
-        </div>
-        {active.length === 0 ? (
-          <p className="field-hint">ضيف التزاماتك (تسميع على شيخ، شغل، دراسة…) عشان الجدول والوقت الفاضي يبقوا مظبوطين، ويوصلك تذكير بيها.</p>
-        ) : (
-          <ul className="commit-list">
-            {active.map((c) => (
-              <li key={c.id}>
-                <Link to={`/commitments/${c.id}`} className={`commit-row ck-${c.kind}`}>
-                  <span className="commit-icon" aria-hidden="true">
-                    {COMMITMENT_KINDS[c.kind].icon}
-                  </span>
-                  <span className="commit-main">
-                    <b>{c.name}</b>
-                    <span>{whenText(c)}</span>
-                    <small>
-                      {COMMITMENT_KINDS[c.kind].label}
-                      {c.remindMinutes ? ` · تذكير قبلها بـ ${toArabicDigits(c.remindMinutes)} دقيقة` : ''}
-                      {c.place ? ` · ${c.place}` : ''}
-                    </small>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        {past > 0 && <p className="field-hint">{toArabicDigits(past)} التزام خلص أو اتأرشف.</p>}
-      </section>
+      <GroupsList groups={groups} students={students} today={today} />
+
+      <Link to="/commitments" className="notice schedule-link">
+        📌 التزاماتي{active.length ? ` (${toArabicDigits(active.length)})` : ''}: تسميع على شيخ، شغل، دراسة… ←
+      </Link>
 
       <details className="more card sched-settings">
         <summary>ساعات الحصص والإجازات</summary>
@@ -361,7 +356,13 @@ function DayCard({ d, jobOff, titleOf, openFree, onFree }: { d: DayPlan; jobOff:
             </li>
           ) : (
             <li key={i} className="sched-item si-free">
-              <button type="button" className="si-free-btn" aria-label={`فاضي ${intervalText(r.f)}`} aria-expanded={openFree === `${d.weekday}-${r.f.from}`} onClick={() => onFree(`${d.weekday}-${r.f.from}`)}>
+              <button
+                type="button"
+                className="si-free-btn"
+                aria-label={`فاضي ${intervalText(r.f)}`}
+                aria-expanded={openFree === `${d.weekday}-${r.f.from}`}
+                onClick={() => onFree(`${d.weekday}-${r.f.from}`)}
+              >
                 <span className="si-time">{intervalText(r.f)}</span>
                 <span className="si-name">فاضي</span>
               </button>

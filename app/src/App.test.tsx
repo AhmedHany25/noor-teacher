@@ -30,7 +30,7 @@ describe('App when signed in', () => {
   it('shows the five main sections in the navigation', () => {
     renderAt('/')
     const nav = screen.getByRole('navigation', { name: 'التنقل الرئيسي' })
-    for (const label of ['اليوم', 'الطلاب', 'الحلقات', 'المستحقات', 'الإعدادات']) {
+    for (const label of ['اليوم', 'الطلاب', 'جدولي', 'المستحقات', 'الإعدادات']) {
       expect(nav).toHaveTextContent(label)
     }
   })

@@ -165,3 +165,23 @@ export function freeTimeFriendlyText(plan: DayPlan[]): string {
 }
 
 export const minutesOfTime = minutesOf
+
+/** Every two things in the week at the same time, as a sentence each («الاثنين: A ٥:٠٠–٥:٣٠ م مع B …»). */
+export function clashPairs(plan: DayPlan[], titleOf: (x: WeekItem) => string): { key: string; weekday: Weekday; text: string }[] {
+  const out: { key: string; weekday: Weekday; text: string }[] = []
+  for (const d of plan) {
+    const xs = d.items.filter((x) => x.clash)
+    for (let i = 0; i < xs.length; i++)
+      for (let j = i + 1; j < xs.length; j++) {
+        const a = xs[i]
+        const b = xs[j]
+        if (!(a.from < b.to && b.from < a.to)) continue
+        out.push({
+          key: `${d.weekday}-${i}-${j}`,
+          weekday: d.weekday,
+          text: `${WEEKDAY_NAMES[d.weekday]}: ${titleOf(a)} (${intervalText(a)}) مع ${titleOf(b)} (${intervalText(b)})`,
+        })
+      }
+  }
+  return out
+}

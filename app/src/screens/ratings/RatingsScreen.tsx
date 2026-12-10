@@ -51,7 +51,7 @@ export function RatingsScreen() {
 
   return (
     <>
-      <PageHeader title="التقييمات" subtitle="ترتيب الطلاب كل شهر، وتطور كل طالب من أول ما استلمته" />
+      <PageHeader title="التقييمات" subtitle="ترتيب الطلاب كل شهر، وتطور مستوى كل طالب شهر بشهر" />
 
       <section className="card ratings">
         <MonthNav month={month} max={thisMonth} onChange={setMonth} />
@@ -112,9 +112,9 @@ export function RatingsScreen() {
                     من {toArabicDigits(total.lessons)} حصة
                   </p>
                   <p className="progress-text">
-                    أول ما استلمته ({monthLabel(p.first.month)}): <b>{toArabicDigits(p.first.pct)}٪</b>
+                    معدل أول شهر ({monthLabel(p.first.month)}): <b>{toArabicDigits(p.first.pct)}٪</b>
                     <br />
-                    دلوقتي ({monthLabel(p.last.month)}): <b>{toArabicDigits(p.last.pct)}٪</b>
+                    معدل آخر شهر ({monthLabel(p.last.month)}): <b>{toArabicDigits(p.last.pct)}٪</b>
                   </p>
                   <div className="level-months" aria-label={`مستوى ${s.name} شهر بشهر`}>
                     {history.map((h) => (

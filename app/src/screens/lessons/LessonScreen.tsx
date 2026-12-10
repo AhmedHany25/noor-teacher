@@ -106,6 +106,7 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
       note: session?.note,
       notes: session?.notes,
       sent: session?.sent,
+      ...(session?.noMakeup ? { noMakeup: true } : {}),
       updatedAt: stamp(),
     })
     notify('تم حفظ الحضور')

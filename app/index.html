@@ -21,6 +21,8 @@
         var glass = Number(localStorage.getItem('noor-glass'))
         if (glass >= 35 && glass <= 95) document.documentElement.style.setProperty('--glass-alpha', String(glass / 100))
         document.documentElement.setAttribute('data-accent', localStorage.getItem('noor-accent') || 'teal')
+        var px = { xs: 13, s: 14, m: 15, l: 16, xl: 18 }[localStorage.getItem('noor-text')] || 14
+        document.documentElement.style.fontSize = px + 'px'
         if (localStorage.getItem('noor-bold') === '1') document.documentElement.setAttribute('data-bold', '')
         var t = localStorage.getItem('noor-theme')
         if (t === 'light' || t === 'dark') {

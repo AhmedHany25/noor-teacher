@@ -10,8 +10,9 @@ import { encodePlan, planFor } from '../../domain/games'
 import { RATING_TEXT, previousHomework } from '../../domain/notes'
 import { studentProgress } from '../../domain/progress'
 import { rangeText, surahName } from '../../domain/quran'
-import { attendanceRating, cumulativeLevel, gradeOf, levelRating, progressOf } from '../../domain/ratings'
-import { monthLabel, scheduleText } from '../../domain/schedule'
+import { cumulativeLevel, gradeOf, levelRating, monthLessons } from '../../domain/ratings'
+import { LessonsBar } from '../../components/LessonsBar'
+import { addMonths, monthLabel, scheduleText } from '../../domain/schedule'
 import { STATUS_LABELS, whatsappNumber, type Student } from '../../domain/student'
 import { groupEnded } from '../../domain/studentExit'
 import { useClock } from '../../lib/clock'
@@ -56,7 +57,6 @@ export function StudentProfileScreen() {
           <>
             <span>{payer}</span>
             <span>{STATUS_LABELS[s.status]}</span>
-            {s.level && <span>{s.level}</span>}
           </>
         }
         action={
@@ -156,42 +156,40 @@ export function StudentProfileScreen() {
 
 /** The month's attendance, level and dues for one student, with the level's change since the first month. */
 function StudentRatings({ student, month, max, onMonth, input }: { student: Student; month: string; max: string; onMonth: (m: string) => void; input: DuesInput }) {
-  const att = attendanceRating(input.sessions, student.id, month)
+  const lessons = monthLessons(input.groups, input.sessions, student.id, month)
   const level = levelRating(input.sessions, student.id, month)
-  const prog = progressOf(input.sessions, student.id, month)
+  const before = levelRating(input.sessions, student.id, addMonths(month, -1))
   const total = cumulativeLevel(input.sessions, student.id, month)
   const dues = studentMonthDues(student, input, month)
   return (
     <section className="card student-ratings" aria-label={`تقييم ${student.name}`}>
       <MonthNav month={month} max={max} onChange={onMonth} />
       <div className="student-rating">
-        <h3>الحضور والغياب</h3>
-        {att ? (
-          <RatingBar pct={att.pct} label={`حضر ${toArabicDigits(att.present)} من ${toArabicDigits(att.recorded)} حصة`} />
-        ) : (
-          <p className="field-hint">مفيش حضور متسجل في الشهر ده.</p>
-        )}
+        <h3>الحصص والحضور</h3>
+        {lessons ? <LessonsBar l={lessons} /> : <p className="field-hint">مفيش حصص في الشهر ده.</p>}
       </div>
       <div className="student-rating">
-        <h3>المستوى</h3>
+        <h3>مستوى الشهر</h3>
         {level ? (
           <>
             <RatingBar pct={level.pct} label={`${gradeOf(level.pct)} · ${toArabicDigits(level.mistakes)} غلطة في ${toArabicDigits(level.lessons)} حصة`} />
             {total && (
               <p className="progress-total">
-                المعدل التراكمي:{' '}
+                المعدل التراكمي من أول حصة:{' '}
                 <b>
                   {toArabicDigits(total.pct)}٪ ({gradeOf(total.pct)})
                 </b>{' '}
                 من {toArabicDigits(total.lessons)} حصة
               </p>
             )}
-            {prog && prog.first.month !== prog.last.month && (
+            {before && (
               <p className="field-hint">
-                أول ما استلمته ({monthLabel(prog.first.month)}) كان {toArabicDigits(prog.first.pct)}٪، ودلوقتي {toArabicDigits(prog.last.pct)}٪ (
-                {prog.change > 0 ? `اتحسن ${toArabicDigits(prog.change)}٪` : prog.change < 0 ? `نزل ${toArabicDigits(-prog.change)}٪` : 'زي ما هو'})
+                الشهر اللي فات ({monthLabel(addMonths(month, -1))}) كان {toArabicDigits(before.pct)}٪، والشهر ده {toArabicDigits(level.pct)}٪ (
+                {level.pct > before.pct ? `اتحسن ${toArabicDigits(level.pct - before.pct)}` : level.pct < before.pct ? `نزل ${toArabicDigits(before.pct - level.pct)}` : 'زي ما هو'}
+                )
               </p>
             )}
+            <p className="field-hint">مستوى الشهر = متوسط درجات حصصه (التقييم والأخطاء). المعدل التراكمي = متوسط كل حصصه من أول حصة.</p>
           </>
         ) : (
           <p className="field-hint">محضرش حصص في الشهر ده.</p>

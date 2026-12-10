@@ -49,8 +49,8 @@ describe('Ratings', () => {
     const list = screen.getByRole('list', { name: 'تطور الطلاب' })
     const yusuf = within(list).getAllByRole('listitem')[0]
     expect(yusuf).toHaveTextContent('يوسف')
-    expect(yusuf).toHaveTextContent('أول ما استلمته (أكتوبر ٢٠٢٦): ٦٠٪')
-    expect(yusuf).toHaveTextContent('دلوقتي (نوفمبر ٢٠٢٦): ٩٥٪')
+    expect(yusuf).toHaveTextContent('معدل أول شهر (أكتوبر ٢٠٢٦): ٦٠٪')
+    expect(yusuf).toHaveTextContent('معدل آخر شهر (نوفمبر ٢٠٢٦): ٩٥٪')
     expect(yusuf).toHaveTextContent('+٣٥٪')
   })
 

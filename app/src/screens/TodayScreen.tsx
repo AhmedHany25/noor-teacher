@@ -1,3 +1,4 @@
+import { TodayDigest } from './TodayDigest'
 import { Link } from 'react-router'
 import { BookIcon, CashIcon, CircleIcon, GamesIcon, ReportIcon, SettingsIcon, TrialIcon, VideoIcon, WeekIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
@@ -21,8 +22,8 @@ const minutesOf = (t: string) => {
 /** Route: / — today only: the next lesson, today's numbers and today's lessons in time order. */
 /** Pages that don't fit the phone's bottom bar: one slim row of icons instead of opening «المزيد». */
 const QUICK_PAGES = [
-  { to: '/groups', label: 'الحلقات', icon: <CircleIcon /> },
   { to: '/schedule', label: 'جدولي', icon: <WeekIcon /> },
+  { to: '/commitments', label: 'التزاماتي', icon: <CircleIcon /> },
   { to: '/games', label: 'الألعاب', icon: <GamesIcon /> },
   { to: '/ratings', label: 'التقييمات', icon: <ReportIcon /> },
   { to: '/settings', label: 'الإعدادات', icon: <SettingsIcon /> },
@@ -53,7 +54,7 @@ export function TodayScreen() {
   const isDone = (o: Occurrence) => {
     const s = sessions.find((x) => x.id === sessionId(o.groupId, o.date))
     const ids = groups.find((g) => g.id === o.groupId)?.studentIds ?? []
-    return !o.cancelledBy && !!s && ids.every((id) => s.attendance[id])
+    return !o.cancelledBy && !!s && ids.every((id) => s.attendance[id]) && !awaitsMakeup(s)
   }
   const next = active.find((o) => o.time >= nowTime && !isDone(o))
   const done = active.filter(isDone)
@@ -79,6 +80,20 @@ export function TodayScreen() {
 
   // A recorded lesson leaves the list (it moves to «اتسجلت» below), so it is not tapped again by mistake.
   const entries = allEntries.filter((e) => e.type === 'commitment' || !isDone(e.o))
+
+  /** Excused, no decision yet: the lesson stays on the list with «make it up» or «no makeup». */
+  function noMakeup(o: Occurrence, on: boolean) {
+    const s = sessions.find((x) => x.id === sessionId(o.groupId, o.date))
+    if (!s) return
+    const { id, noMakeup: _n, ...rest } = s
+    repos.sessions.put(id, { ...rest, ...(on ? { noMakeup: true } : {}), updatedAt: Date.now() })
+    notify(on ? 'تمام، من غير تعويض' : 'رجعت تستنى قرار التعويض')
+  }
+
+  function undo(o: Occurrence) {
+    repos.sessions.remove(sessionId(o.groupId, o.date))
+    notify('اتلغى التسجيل')
+  }
 
   function record(o: Occurrence, status: AttendanceStatus) {
     const id = sessionId(o.groupId, o.date)
@@ -179,11 +194,11 @@ export function TodayScreen() {
       ) : (
         <>
           <nav className="shortcuts" aria-label="اختصارات">
-            <Link to="/groups" className="shortcut">
+            <Link to="/commitments" className="shortcut">
               <span className="shortcut-icon">
                 <CircleIcon />
               </span>
-              الحلقات
+              التزاماتي
             </Link>
             <Link to={next ? `/games?student=${groupOf(next).studentIds[0]}` : '/games'} className="shortcut" aria-label={next ? 'الألعاب لطالب الحصة الجاية' : 'الألعاب'}>
               <span className="shortcut-icon">
@@ -262,6 +277,8 @@ export function TodayScreen() {
         </>
       )}
 
+      <TodayDigest lessons={lessons} sessions={sessions} groups={groups} commitments={todayCommitments} nowTime={nowTime} missed={missed} />
+
       <StudentRemindersCard />
 
       {lessons.length === 0 && todayCommitments.length === 0 ? (
@@ -294,6 +311,9 @@ export function TodayScreen() {
                   meet={lessonLink(group.studentIds, students)}
                   addLinkHref={`/students/${group.studentIds[0]}/edit`}
                   onRecord={group.studentIds.length === 1 ? (st) => record(o, st) : undefined}
+                  makeupHref={`/reschedule?mode=move&group=${o.groupId}&date=${o.movedFrom ?? o.date}`}
+                  onNoMakeup={() => noMakeup(o, true)}
+                  onUndo={() => undo(o)}
                 />
               )
             })}
@@ -309,6 +329,14 @@ export function TodayScreen() {
                       <span className="tl-time">{time12(o.time)}</span>
                       <b>{groupTitle(groupOf(o), students)}</b>
                       {status && status !== 'mixed' ? <span className={`tag att-tag-${status}`}>{STATUS_TEXT[status]}</span> : <span className="tag">اتسجل الحضور</span>}
+                      {status === 'e' && (
+                        <>
+                          <span className="tag tag-muted">من غير تعويض</span>
+                          <button type="button" className="link-btn" onClick={() => noMakeup(o, false)}>
+                            رجوع عن القرار
+                          </button>
+                        </>
+                      )}
                       <Link to={`/lessons/${o.groupId}/${o.date}`} className="link-btn" aria-label={`تعديل حصة ${groupTitle(groupOf(o), students)}`}>
                         تعديل
                       </Link>
@@ -323,6 +351,9 @@ export function TodayScreen() {
     </>
   )
 }
+
+/** Every student excused and the teacher hasn't said yet whether the lesson is made up. */
+const awaitsMakeup = (s: Session) => lessonStatus(s) === 'e' && !s.noMakeup
 
 /** A commitment on today's timeline, in its kind's colour. */
 function CommitmentRow({ c, past, now, showNow }: { c: CommitmentOccurrence; past: boolean; now: boolean; showNow: boolean }) {
@@ -366,6 +397,9 @@ function TimelineRow({
   meet,
   addLinkHref,
   onRecord,
+  makeupHref,
+  onNoMakeup,
+  onUndo,
 }: {
   o: Occurrence
   title: string
@@ -380,6 +414,9 @@ function TimelineRow({
   addLinkHref?: string
   /** One tap saves the attendance (lessons of one student). */
   onRecord?: (status: AttendanceStatus) => void
+  makeupHref?: string
+  onNoMakeup?: () => void
+  onUndo?: () => void
 }) {
   const status = lessonStatus(session)
   const state = o.cancelledBy ? 'cancelled' : status ? status : isNext ? 'next' : past ? 'due' : 'later'
@@ -437,6 +474,20 @@ function TimelineRow({
             </Link>
           ))}
       </div>
+      {!o.cancelledBy && session && awaitsMakeup(session) && (
+        <div className="tl-makeup" role="group" aria-label={`تعويض ${title}`}>
+          <span>اعتذر. تعوّض الحصة؟</span>
+          <Link to={makeupHref ?? '/reschedule'} className="btn btn-primary btn-sm">
+            تعويض في موعد تاني
+          </Link>
+          <button type="button" className="btn btn-quiet btn-sm" onClick={onNoMakeup}>
+            من غير تعويض
+          </button>
+          <button type="button" className="link-btn" onClick={onUndo}>
+            تراجع
+          </button>
+        </div>
+      )}
       {!o.cancelledBy && !status && onRecord && (
         <span className="tl-actions" role="group" aria-label={`حضور ${title}`}>
           {(['p', 'a', 'e'] as const).map((s) => (
