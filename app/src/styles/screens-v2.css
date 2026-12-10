@@ -2444,3 +2444,33 @@ body.mushaf-focus .shell {
   font-size: 0.72rem;
   opacity: 0.8;
 }
+
+.groups-mini-next {
+  color: var(--gold) !important;
+  font-weight: 700;
+}
+
+/* Each payer: the day its account starts clean. */
+.track-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.7rem;
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+}
+
+.track-from label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+}
+
+.track-from input {
+  padding: 0.2rem 0.4rem;
+}
+
+.track-from small {
+  color: var(--ink-muted);
+}

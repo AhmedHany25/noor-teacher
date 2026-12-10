@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Academy } from '../../domain/academy'
 import type { Session } from '../../domain/attendance'
 import type { Payment } from '../../domain/dues'
@@ -232,5 +232,26 @@ describe('Dues screen', () => {
     expect(screen.getByText(/استلمت في نوفمبر/).parentElement).not.toHaveTextContent('٤٠ ريال')
     await userEvent.click(screen.getByRole('button', { name: /رجّع اللي اتصفّر/ }))
     expect(repos.profileNow().receivedHidden).toEqual([])
+  })
+
+  it('an academy can start its account clean from a day: lessons before it count as paid', async () => {
+    const { repos } = renderApp('/academies', seed, { now: NOW })
+    const card = screen.getByRole('region', { name: 'الفرقان' })
+    expect(within(card).getByRole('group', { name: 'لسه ماتدفعش' })).toHaveTextContent('٣ حصص')
+    fireEvent.change(within(card).getByLabelText('بداية الحساب'), { target: { value: '2026-11-10' } })
+    expect(repos.academies.all()[0].trackFrom).toBe('2026-11-10')
+    // Only the lesson of 13 Nov is left.
+    expect(within(screen.getByRole('region', { name: 'الفرقان' })).getByRole('group', { name: 'لسه ماتدفعش' })).toHaveTextContent('حصة واحدة')
+    await userEvent.click(within(screen.getByRole('region', { name: 'الفرقان' })).getByRole('button', { name: 'شيل البداية' }))
+    expect(repos.academies.all()[0].trackFrom).toBeUndefined()
+  })
+
+  it('starts every account from the first of this month in one tap', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { repos } = renderApp('/academies', seed, { now: NOW })
+    await userEvent.click(screen.getByText(/اللي لسه ماستلمتوش من كل الشهور/))
+    await userEvent.click(screen.getByRole('button', { name: 'ابدأ كل الحسابات من أول نوفمبر ٢٠٢٦' }))
+    expect(repos.academies.all()[0].trackFrom).toBe('2026-11-01')
+    expect(repos.students.all().find((x) => x.id === 's2')!.trackFrom).toBe('2026-11-01')
   })
 })

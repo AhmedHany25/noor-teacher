@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { Avatar } from '../../components/Avatar'
-import { useData } from '../../data/data'
+import { useAcademies, useData } from '../../data/data'
 import { DEFAULT_TIME_ZONE } from '../../domain/countries'
 import type { PayerBatch } from '../../domain/dues'
 import { monthLabel } from '../../domain/schedule'
@@ -31,6 +31,37 @@ function UnpaidBox({ batch, currency, solo }: { batch: PayerBatch; currency: str
         </ul>
       )}
       {batch.credit > 0 && <p className="field-hint">مستلم تحت الحساب: {money(batch.credit, currency)}، متخصوم من المتبقي.</p>}
+    </div>
+  )
+}
+
+/**
+ * «الحساب بادئ من»: a day from which this payer's account starts clean, for all its students;
+ * every lesson before it counts as paid. Empty = from the last money recorded.
+ */
+function TrackFrom({ payerKey, students }: { payerKey: string; students: PayerRow['students'] }) {
+  const { repos, notify } = useData()
+  const { items: academies } = useAcademies()
+  const studentId = payerKey.startsWith('student:') ? payerKey.slice(8) : undefined
+  const manual = studentId ? students.find((s) => s.id === studentId)?.trackFrom : academies.find((a) => a.id === payerKey)?.trackFrom
+  function set(date: string | undefined) {
+    if (studentId) repos.students.patch(studentId, { trackFrom: date })
+    else repos.academies.patch(payerKey, { trackFrom: date })
+    notify(date ? `الحساب بقى يبدأ من ${longDate(date)}، وكل اللي قبله اتعتبر مدفوع` : 'الحساب رجع يبدأ من آخر مبلغ مستلم')
+  }
+  return (
+    <div className="track-from">
+      <label>
+        <span>الحساب بادئ من</span>
+        <input type="date" aria-label="بداية الحساب" value={manual ?? ''} onChange={(e) => set(e.target.value || undefined)} />
+      </label>
+      {manual ? (
+        <button type="button" className="link-btn" onClick={() => set(undefined)}>
+          شيل البداية
+        </button>
+      ) : (
+        <small>من آخر مبلغ مستلم. حدد يوم لو عايز تبدأ على نظيف.</small>
+      )}
     </div>
   )
 }
@@ -70,7 +101,9 @@ export function PayerCard({ p, month, students, batch, payments }: PayerRow) {
           <h3 className="payer-name">{p.name}</h3>
           <span className="payer-kind">{kindText(p)}</span>
         </div>
-        <strong className="payer-total" title="المتبقي ليك">{money(outstanding, p.currency)}</strong>
+        <strong className="payer-total" title="المتبقي ليك">
+          {money(outstanding, p.currency)}
+        </strong>
       </header>
 
       {soloLine ? null : p.lines.length > 0 ? (
@@ -92,10 +125,10 @@ export function PayerCard({ p, month, students, batch, payments }: PayerRow) {
 
       <UnpaidBox batch={batch} currency={p.currency} solo={p.kind === 'private'} />
 
+      <TrackFrom payerKey={p.key} students={students} />
+
       <div className="payer-balance-box">
-        <p className={outstanding > 0 ? 'payer-balance is-owed' : 'payer-balance'}>
-          المتبقي ليك: {money(outstanding, p.currency)}
-        </p>
+        <p className={outstanding > 0 ? 'payer-balance is-owed' : 'payer-balance'}>المتبقي ليك: {money(outstanding, p.currency)}</p>
       </div>
 
       {payments.length > 0 && (

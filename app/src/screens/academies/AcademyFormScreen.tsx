@@ -92,7 +92,6 @@ function AcademyForm({ academy, others }: { academy?: Academy; others: Academy[]
         </Field>
       </div>
 
-
       <Field id="remind" label="تذكير الطالب قبل الحصة" hint="لو الأكاديمية بتشترط تذكّر الطالب بالحلقة. هيوصلك إشعار في الميعاد ورسالة جاهزة.">
         <select id="remind" value={remindHours} onChange={(e) => setRemindHours(Number(e.target.value))}>
           <option value={0}>مش مطلوب</option>

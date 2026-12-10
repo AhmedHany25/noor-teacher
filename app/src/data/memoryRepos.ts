@@ -11,11 +11,7 @@ import type { CollectionRepo, Device, NotificationEntry, Profile, ReminderMark, 
 
 type Store<T> = { all: () => T[] }
 
-function memRepo<T extends { id: string }, I extends object>(
-  prefix: string,
-  seed: T[],
-  onCreate: () => object = () => ({}),
-): CollectionRepo<T, I> & Store<T> {
+function memRepo<T extends { id: string }, I extends object>(prefix: string, seed: T[], onCreate: () => object = () => ({})): CollectionRepo<T, I> & Store<T> {
   let items = [...seed]
   const listeners = new Set<(l: T[]) => void>()
   const emit = () => listeners.forEach((l) => l([...items]))
@@ -31,7 +27,9 @@ function memRepo<T extends { id: string }, I extends object>(
       }
     },
     create: (input) => {
-      const id = `${prefix}${++n}`
+      // Never reuse an id the seed already has.
+      let id = `${prefix}${++n}`
+      while (items.some((x) => x.id === id)) id = `${prefix}${++n}`
       items.push({ ...clean(input), ...onCreate(), id } as unknown as T)
       emit()
       return id
@@ -68,7 +66,18 @@ function memRepo<T extends { id: string }, I extends object>(
 
 /** In-memory repos with the same contract as Firestore, for tests. */
 export function memoryRepos(
-  seed: { students?: Student[]; academies?: Academy[]; groups?: Group[]; sessions?: Session[]; payments?: Payment[]; gameContent?: GameContent[]; cardDesigns?: CardDesign[]; commitments?: Commitment[]; profile?: Profile; notifications?: NotificationEntry[] } = {},
+  seed: {
+    students?: Student[]
+    academies?: Academy[]
+    groups?: Group[]
+    sessions?: Session[]
+    payments?: Payment[]
+    gameContent?: GameContent[]
+    cardDesigns?: CardDesign[]
+    commitments?: Commitment[]
+    profile?: Profile
+    notifications?: NotificationEntry[]
+  } = {},
 ) {
   let legacy: Record<string, unknown> = {}
   let profile: Profile = seed.profile ?? {}

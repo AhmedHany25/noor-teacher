@@ -217,7 +217,11 @@ export function GridView({ plan, jobDaysOff, titleOf }: Props) {
             <div className="sv-col-head" aria-hidden="true" />
             <Hours w={w} />
           </div>
-          <ul className="sv-cols" aria-label="أيام الأسبوع" style={{ gridTemplateColumns: plan.map((d) => `minmax(${Math.max(7, lanesOf(d) * 5.5)}rem, ${lanesOf(d)}fr)`).join(' ') }}>
+          <ul
+            className="sv-cols"
+            aria-label="أيام الأسبوع"
+            style={{ gridTemplateColumns: plan.map((d) => `minmax(${Math.max(7, lanesOf(d) * 5.5)}rem, ${lanesOf(d)}fr)`).join(' ') }}
+          >
             {plan.map((d) => (
               <li key={d.weekday} aria-label={WEEKDAY_NAMES[d.weekday]} className={`sv-col${d.off ? ' is-off' : ''}${d.weekday === todayWd ? ' is-today' : ''}`}>
                 <div className="sv-col-head">
@@ -268,7 +272,14 @@ export function ListView({ plan, jobDaysOff, titleOf }: Props) {
                 <div className="sv-chips">
                   <span className="field-hint">فاضي:</span>
                   {d.free.map((f) => (
-                    <button key={f.from} type="button" className="sv-chip" aria-label={`فاضي ${intervalText(f)}`} aria-expanded={open === f} onClick={() => setOpenFree(open === f ? undefined : `${d.weekday}-${f.from}`)}>
+                    <button
+                      key={f.from}
+                      type="button"
+                      className="sv-chip"
+                      aria-label={`فاضي ${intervalText(f)}`}
+                      aria-expanded={open === f}
+                      onClick={() => setOpenFree(open === f ? undefined : `${d.weekday}-${f.from}`)}
+                    >
                       {intervalText(f)}
                     </button>
                   ))}

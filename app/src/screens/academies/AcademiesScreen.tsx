@@ -10,7 +10,7 @@ import { addMonths, monthLabel } from '../../domain/schedule'
 import { money } from '../../domain/statement'
 import type { Student } from '../../domain/student'
 import { useClock } from '../../lib/clock'
-import { toArabicDigits } from '../../lib/format'
+import { longDate, toArabicDigits } from '../../lib/format'
 import { useSavedView } from '../../lib/savedView'
 import { DuesBoard, DuesList, DuesTable } from './DuesViews'
 import { PayerCard } from './PayerCard'
@@ -177,6 +177,19 @@ export function AcademiesScreen() {
                   ))}
                 </ul>
                 <p className="field-hint">ده كل الحصص اللي لسه ماتدفعتش، حتى اللي من شهور قبل كده، ناقص المبالغ اللي تحت الحساب.</p>
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  onClick={() => {
+                    const start = `${thisMonth}-01`
+                    if (!window.confirm(`كل الحسابات هتبدأ من ${longDate(start)}، وأي حصة قبله هتتعتبر مدفوعة. موافق؟`)) return
+                    for (const a of academies.filter((x) => !x.archived)) repos.academies.patch(a.id, { trackFrom: start })
+                    for (const s of students.filter((x) => !x.academyId && !x.deletedAt)) repos.students.patch(s.id, { trackFrom: start })
+                    notify(`كل الحسابات بقت تبدأ من ${longDate(start)}`)
+                  }}
+                >
+                  ابدأ كل الحسابات من أول {monthLabel(thisMonth)}
+                </button>
               </div>
             </details>
           )}

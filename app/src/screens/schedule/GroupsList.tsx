@@ -1,16 +1,26 @@
 import { Link } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { useAcademies } from '../../data/data'
-import { groupTitle, scheduleText, type Group } from '../../domain/schedule'
+import { addDays, groupTitle, scheduleText, type Group } from '../../domain/schedule'
 import type { Student } from '../../domain/student'
 import { groupEnded } from '../../domain/studentExit'
-import { toArabicDigits } from '../../lib/format'
+import { longDate, toArabicDigits } from '../../lib/format'
 
 /** «حلقاتي» inside the schedule: each group with who pays and its weekly times; a tap opens it to edit. */
 export function GroupsList({ groups, students, today }: { groups: Group[]; students: Student[]; today: string }) {
   const { items: academies } = useAcademies()
-  const active = groups
-    .filter((g) => !groupEnded(g, today) && !g.trial)
+  const live = groups.filter((g) => !groupEnded(g, today) && !g.trial)
+  // A copy with a new time that hasn't started yet: shown under the group it replaces, not as its own row.
+  const nextOf = (g: Group) =>
+    g.endDate ? live.find((n) => n.id !== g.id && n.startDate > today && n.startDate === addDays(g.endDate!, 1) && n.studentIds.join() === g.studentIds.join()) : undefined
+  const upcoming = new Set(
+    live
+      .map(nextOf)
+      .filter((n): n is Group => !!n)
+      .map((n) => n.id),
+  )
+  const active = live
+    .filter((g) => !upcoming.has(g.id))
     .map((g) => ({ g, title: groupTitle(g, students) }))
     .sort((a, b) => a.title.localeCompare(b.title, 'ar'))
   const ended = groups.filter((g) => groupEnded(g, today) && !g.trial).length
@@ -38,6 +48,11 @@ export function GroupsList({ groups, students, today }: { groups: Group[]; stude
                     <small>
                       {scheduleText(g.slots)} · {toArabicDigits(g.durationMin)} دقيقة{payer(g.studentIds[0]) ? ` · ${payer(g.studentIds[0])}` : ''}
                     </small>
+                    {nextOf(g) && (
+                      <small className="groups-mini-next">
+                        ← من {longDate(nextOf(g)!.startDate)}: {scheduleText(nextOf(g)!.slots)}
+                      </small>
+                    )}
                   </span>
                 </Link>
               </li>

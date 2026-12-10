@@ -4,7 +4,16 @@ import { useGoBack } from '../../lib/navigation'
 import { Field } from '../../components/Field'
 import { PageHeader } from '../../components/PageHeader'
 import { useCommitments, useData, useGroups, useProfile, useStudents } from '../../data/data'
-import { COMMITMENT_KINDS, validateCommitment, withJobDaysOff, type Commitment, type CommitmentErrors, type CommitmentInput, type CommitmentKind, type Span } from '../../domain/commitment'
+import {
+  COMMITMENT_KINDS,
+  validateCommitment,
+  withJobDaysOff,
+  type Commitment,
+  type CommitmentErrors,
+  type CommitmentInput,
+  type CommitmentKind,
+  type Span,
+} from '../../domain/commitment'
 import { clashesWith, intervalText, minutesOfTime, weekSchedule, type WeekItem } from '../../domain/freeTime'
 import { WEEKDAY_NAMES, WEEK_ORDER, groupTitle, type Weekday } from '../../domain/schedule'
 import { useClock } from '../../lib/clock'
@@ -90,7 +99,13 @@ function CommitmentForm({ commitment }: { commitment?: Commitment }) {
     : input.slots.flatMap((s) =>
         clashesWith(plan, s.weekday, { from: minutesOfTime(s.from), to: minutesOfTime(s.to) }, { commitmentId: commitment?.id }).map((item) => ({ day: s.weekday, item })),
       )
-  const itemName = (x: WeekItem) => (x.type === 'lesson' ? `حصة ${groupTitle(groups.find((g) => g.id === x.groupId)!, students)}` : x.name)
+  const itemName = (x: WeekItem) =>
+    x.type === 'lesson'
+      ? `حصة ${groupTitle(
+          groups.find((g) => g.id === x.groupId)!,
+          students,
+        )}`
+      : x.name
 
   function save(e: FormEvent) {
     e.preventDefault()

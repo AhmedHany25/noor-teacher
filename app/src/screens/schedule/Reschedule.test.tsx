@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { Session } from '../../domain/attendance'
@@ -67,6 +67,19 @@ describe('نقل حصة وتغيير موعد', () => {
     expect(all).toHaveLength(2)
     expect(all.find((g) => g.endDate)).toMatchObject({ endDate: '2026-11-26', slots: [{ weekday: 6, time: '15:00' }] })
     expect(all.find((g) => !g.endDate)).toMatchObject({ startDate: '2026-11-27', slots: [{ weekday: 1, time: '16:00' }] })
+  })
+
+  it('a new time from a later date shows under the student, not as a second row', async () => {
+    const { repos } = renderApp('/reschedule?mode=change', seed, { now: NOW })
+    await userEvent.selectOptions(screen.getByLabelText('الطالب'), 'g1')
+    await userEvent.selectOptions(screen.getByLabelText('اليوم الجديد'), '1')
+    fireEvent.change(screen.getByLabelText('يبدأ من'), { target: { value: '2027-01-01' } })
+    await userEvent.click(screen.getByRole('button', { name: 'غيّر الموعد' }))
+    expect(repos.groups.all()).toHaveLength(3)
+    // Back on the schedule: Yusuf is one row, with the new time coming.
+    const rows = within(await screen.findByRole('list', { name: 'الحلقات' })).getAllByRole('link', { name: /يوسف/ })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent('← من الجمعة، ١ يناير: الاثنين')
   })
 
   it('is in the + menu', async () => {

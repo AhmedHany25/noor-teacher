@@ -35,9 +35,7 @@ describe('Academies', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'بالساعة' }))
     await userEvent.type(screen.getByLabelText('السعر'), '8')
     await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
-    expect(repos.academies.all()).toMatchObject([
-      { name: 'دار الهدى', currency: 'دولار', payMode: 'hour', rate: 8, archived: false },
-    ])
+    expect(repos.academies.all()).toMatchObject([{ name: 'دار الهدى', currency: 'دولار', payMode: 'hour', rate: 8, archived: false }])
     expect(screen.getByRole('status')).toHaveTextContent('تم حفظ الأكاديمية')
   })
 
