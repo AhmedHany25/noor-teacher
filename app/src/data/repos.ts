@@ -47,7 +47,15 @@ export type Profile = {
   /** The whiteboard look new boards start with (the last one picked). */
   boardTheme?: string
   /** The words on the mistakes picture by number of mistakes, and the sad face (see lib/cards Verdicts). */
-  cardVerdicts?: { perfect?: string; good?: string; ok?: string; sad?: string; goodMax?: number; sadFace?: boolean }
+  cardVerdicts?: {
+    perfect?: string
+    good?: string
+    ok?: string
+    sad?: string
+    goodMax?: number
+    sadFace?: boolean
+    levels?: { upTo: number; text: string; emoji: string; face: 'happy' | 'sad' | 'none' }[]
+  }
   /** Working hours for the free-time view, Egypt time "HH:mm". */
   workHours?: { from: string; to: string }
   /** Working hours per weekday (`null` = day off), overriding `workHours`. */

@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { MonthNav, RatingBar } from '../../components/RatingBar'
 import { PageHeader } from '../../components/PageHeader'
 import { useSessions, useStudents } from '../../data/data'
-import { attendanceRating, cumulativeLevel, gradeOf, levelHistory, levelRating, progressOf, rank } from '../../domain/ratings'
+import { attendanceRating, cumulativeLevel, gradeOf, lessonsWord, levelHistory, levelRating, mistakesWord, progressOf, rank } from '../../domain/ratings'
 import { monthLabel } from '../../domain/schedule'
 import { useClock } from '../../lib/clock'
 import { toArabicDigits } from '../../lib/format'
@@ -31,13 +31,16 @@ export function RatingsScreen() {
   const attendance = rank(
     people.flatMap((s) => {
       const r = attendanceRating(sessions, s.id, month)
-      return r ? [{ id: s.id, name: s.name, value: r.pct, detail: `حضر ${toArabicDigits(r.present)} من ${toArabicDigits(r.recorded)} حصة` }] : []
+      if (!r) return []
+      const missed = r.recorded - r.present
+      const detail = `حضر ${toArabicDigits(r.present)} من ${lessonsWord(r.recorded)}${missed ? ` · غاب ${toArabicDigits(missed)}` : ''}`
+      return [{ id: s.id, name: s.name, value: r.pct, then: r.present, detail }]
     }),
   )
   const level = rank(
     people.flatMap((s) => {
       const r = levelRating(sessions, s.id, month)
-      return r ? [{ id: s.id, name: s.name, value: r.pct, detail: `${gradeOf(r.pct)} · ${toArabicDigits(r.mistakes)} غلطة في ${toArabicDigits(r.lessons)} حصة` }] : []
+      return r ? [{ id: s.id, name: s.name, value: r.pct, then: r.lessons, grade: gradeOf(r.pct), detail: `${mistakesWord(r.mistakes)} في ${lessonsWord(r.lessons)}` }] : []
     }),
   )
   const progress = people
@@ -47,7 +50,9 @@ export function RatingsScreen() {
     })
     .sort((a, b) => b.p.change - a.p.change || a.s.name.localeCompare(b.s.name, 'ar'))
 
-  const rows = tab === 'attendance' ? attendance : level
+  const rows: ((typeof attendance)[number] & { grade?: string })[] = tab === 'attendance' ? attendance : level
+  // Everyone sharing first place: say why, instead of a list of «١».
+  const allTied = rows.length > 1 && rows.every((r) => r.place === 1)
 
   return (
     <>
@@ -67,8 +72,11 @@ export function RatingsScreen() {
         {tab !== 'progress' && (
           <>
             <p className="field-hint">
-              {tab === 'attendance' ? 'الأكتر حضورًا الأول. من الحضور والغياب المتسجل.' : 'الأعلى معدلًا الأول. درجة كل حصة: نصها من تقييمك للحصة ونصها من الأخطاء (كل غلطة بـ ١٠).'}
+              {tab === 'attendance'
+                ? 'النسبة = الحصص اللي حضرها من الحصص اللي سجلت فيها حضور أو غياب الشهر ده. لو اتساووا، اللي حضر حصص أكتر الأول.'
+                : 'كل حصة ليها درجة من ١٠٠: نصها من تقييمك (ممتاز ١٠٠، جيد جدًا ٨٥، جيد ٧٠، محتاج مراجعة ٥٠) ونصها من الغلطات (كل غلطة تنقص ١٠). المعدل = متوسط حصص الشهر.'}
             </p>
+            {allTied && <p className="rank-tie">كلهم متساويين لحد دلوقتي، والترتيب هيبان لما تتسجل حصص أكتر.</p>}
             {rows.length === 0 ? (
               <p className="field-hint">مفيش حصص متسجلة في الشهر ده.</p>
             ) : (
@@ -77,9 +85,12 @@ export function RatingsScreen() {
                   <li key={r.id} className={`rank-row${r.place <= 3 ? ` is-top is-top-${r.place}` : ''}`}>
                     <span className="rank-place">{toArabicDigits(r.place)}</span>
                     <div className="rank-body">
-                      <Link to={`/students/${r.id}`} className="rank-name">
-                        {r.name}
-                      </Link>
+                      <div className="rank-top">
+                        <Link to={`/students/${r.id}`} className="rank-name">
+                          {r.name}
+                        </Link>
+                        {r.grade && <span className="tag">{r.grade}</span>}
+                      </div>
                       <RatingBar pct={r.value} label={r.detail} />
                     </div>
                   </li>

@@ -256,7 +256,7 @@ function MistakesField({
                   {m.w !== undefined && quran && <span className="mistake-word"> «{ayahWords(quran, m.s, m.a)[m.w]?.text}»</span>}
                   {noteText(m) && <span className="mistake-note"> · {noteText(m)}</span>}
                 </span>
-                {repeated(m) && <span className="tag tag-warn">متكررة</span>}
+                {repeated(m) && <span className="tag tag-warn">⚠️⚠️ غلطة متكررة</span>}
                 <button type="button" className="link-btn" aria-label="حذف الخطأ" onClick={() => onChange(mistakes.filter((_, j) => j !== i))}>
                   ×
                 </button>

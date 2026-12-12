@@ -16,15 +16,30 @@ describe('lesson pictures', () => {
   })
 })
 
-describe('verdictFor', () => {
-  it('picks the words by the number of mistakes', async () => {
-    const { verdictFor } = await import('./common')
-    expect(verdictFor(0)).toEqual({ mood: 'perfect', text: 'اللهم بارك، مفيش ولا غلطة النهارده' })
-    expect(verdictFor(1).text).toBe('أحسنت، بارك الله فيك')
-    expect(verdictFor(2).mood).toBe('good')
-    expect(verdictFor(3)).toEqual({ mood: 'ok', text: 'أحسنت، بس فيه أحسن من كده' })
-    expect(verdictFor(4)).toEqual({ mood: 'sad', text: 'ركّز على المواضع دي، ومحتاجين تركيز أكتر من كده' })
-    // The teacher's own words and limit.
-    expect(verdictFor(3, { goodMax: 3, good: 'برافو' })).toEqual({ mood: 'good', text: 'برافو' })
+describe('levelFor', () => {
+  it('picks the level by the number of mistakes: gold, silver, bronze, then many', async () => {
+    const { levelFor } = await import('./common')
+    expect(levelFor(0)).toMatchObject({ mood: 'perfect', compare: 'اللهم بارك، مفيش ولا غلطة النهارده', emoji: '🥇🏅🏆🎆🎇🎊', face: 'happy' })
+    expect(levelFor(1)).toMatchObject({ mood: 'good', compare: 'أحسنت، بارك الله فيك', emoji: '🥈🎊🎆', face: 'happy' })
+    expect(levelFor(2).emoji).toBe('🥈🎊🎆')
+    expect(levelFor(3)).toMatchObject({ mood: 'good', compare: 'أحسنت، بس فيه أحسن من كده', emoji: '🥉', face: 'none' })
+    expect(levelFor(6).emoji).toBe('🥉')
+    expect(levelFor(7)).toMatchObject({ mood: 'sad', face: 'sad' })
+  })
+  it('keeps the older settings: their words, «أحسنت» limit and sad face', async () => {
+    const { levelFor } = await import('./common')
+    expect(levelFor(3, { goodMax: 3, good: 'برافو' })).toMatchObject({ compare: 'برافو', emoji: '🥈🎊🎆' })
+    expect(levelFor(9, { sadFace: false, sad: 'ركّز' })).toMatchObject({ compare: 'ركّز', face: 'none', mood: 'good' })
+  })
+  it("uses the teacher's own levels, the last one for any number above", async () => {
+    const { levelFor } = await import('./common')
+    const levels = [
+      { upTo: 4, text: 'كويس', emoji: '👍', face: 'none' as const },
+      { upTo: 0, text: 'ممتاز', emoji: '🏆', face: 'happy' as const },
+      { upTo: 10, text: 'لأ', emoji: '😟', face: 'sad' as const },
+    ]
+    expect(levelFor(0, { levels }).compare).toBe('ممتاز')
+    expect(levelFor(4, { levels }).compare).toBe('كويس')
+    expect(levelFor(40, { levels }).compare).toBe('لأ')
   })
 })

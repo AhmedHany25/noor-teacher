@@ -3,12 +3,12 @@ import { useCardDesigns, useData, useProfile, useSessions } from '../data/data'
 import type { Session } from '../domain/attendance'
 import { DEFAULT_TIME_ZONE } from '../domain/countries'
 import { parentMessage } from '../domain/message'
-import { previousMistakeCount } from '../domain/notes'
+import { mistakeCounts, previousMistakeCount } from '../domain/notes'
 import { noteKinds } from '../domain/tajweed'
 import { ayahWords } from '../domain/mushaf'
 import { whatsappNumber, type Student } from '../domain/student'
 import { longDate, toArabicDigits } from '../lib/format'
-import { CARD_STYLES, studentCard, toneFor, TONES, verdictFor, type CardStyle, type Tone } from '../lib/cards'
+import { CARD_STYLES, levelFor, studentCard, toneFor, TONES, type CardStyle, type Tone } from '../lib/cards'
 import { Link } from 'react-router'
 import { useQuran } from '../lib/quranText'
 
@@ -23,6 +23,11 @@ export function ParentMessage({ session, student }: { session: Session; student:
   const wordOf = quran ? (s: number, a: number, w: number) => ayahWords(quran, s, a)[w]?.text : undefined
   const { items: sessions } = useSessions()
   const previous = previousMistakeCount(sessions, student.id, session.date)
+  // Ayahs this student got wrong in earlier lessons: their mistakes today are marked «متكررة».
+  const earlier = mistakeCounts(
+    sessions.filter((x) => x.date < session.date),
+    student.id,
+  )
   const { profile } = useProfile()
   const generated = parentMessage({ name: student.name, dateText: longDate(session.date), status, note, wordOf, previous, kinds: noteKinds(profile.noteKinds) })
   // Attended: a picture of the places, or the star certificate when there was no mistake at all.
@@ -53,9 +58,10 @@ export function ParentMessage({ session, student }: { session: Session; student:
       wordOf,
       ayahOf: quran ? (s: number, a: number) => ayahWords(quran, s, a).map((w) => w.text + w.marks) : undefined,
       ...(() => {
-        const v = verdictFor(mistakes.length, profile.cardVerdicts)
-        return { compare: v.text, mood: v.mood === 'sad' && profile.cardVerdicts?.sadFace === false ? ('ok' as const) : v.mood }
+        const v = levelFor(mistakes.length, profile.cardVerdicts)
+        return { compare: v.compare, mood: v.mood, emoji: v.emoji, face: v.face }
       })(),
+      repeated: (m: { s: number; a: number }) => (earlier.get(`${m.s}:${m.a}`) ?? 0) > 0,
     }
     const own = designs.find((x) => x.id === look.style)
     const blob = await studentCard(own ?? (look.style as CardStyle), input)

@@ -6,7 +6,7 @@ import { noteText } from '../../domain/tajweed'
 import { sortMistakes } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { face, paletteFor, W, UI, QURAN, places, plain, ring, star, wrap, type CardInput } from './common'
+import { noteLine, paletteFor, W, UI, QURAN, places, plain, ring, star, wrap, type CardInput } from './common'
 
 const PAD = 70
 const RIGHT = W - 130 // text starts left of the red margin line (Arabic notebook: margin on the right)
@@ -59,8 +59,7 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
 
   // The sticker with the number of places.
   const sad = input.mood === 'sad'
-  if (paint && sad) face(ctx, PAD + 105, 125, 95, 'sad')
-  if (paint && mistakes.length && !sad) {
+  if (paint && mistakes.length) {
     ctx.save()
     ctx.translate(PAD + 105, 125)
     ctx.rotate(-0.12)
@@ -156,10 +155,10 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
       }
     }
     y += LINE * 1.6
-    const fix = noteText(m)
+    const fix = noteLine(input, m, noteText(m))
     if (fix) {
       ctx.font = `700 30px ${UI}`
-      for (const line of wrap(ctx, t(`📝 ${fix}`), RIGHT - PAD - 70)) {
+      for (const line of wrap(ctx, fix, RIGHT - PAD - 70)) {
         if (paint) {
           ctx.fillStyle = P.good
           ctx.fillText(line, RIGHT - 70, y - 14)

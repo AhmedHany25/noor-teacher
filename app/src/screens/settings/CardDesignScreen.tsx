@@ -6,7 +6,7 @@ import { useCardDesigns, useData, useProfile } from '../../data/data'
 import { BASE_TEXT, DESIGN_COLORS, NAME_FIELD, PLACE_TEXT, validateDesign, type CardBase, type CardDesign, type CardDesignInput, type TextPlace } from '../../domain/cardDesign'
 import { ayahWords } from '../../domain/mushaf'
 import type { Mistake } from '../../domain/notes'
-import { studentCard, verdictFor } from '../../lib/cards'
+import { levelFor, studentCard } from '../../lib/cards'
 import { photoToDataUrl } from '../../lib/look'
 import { useGoBack } from '../../lib/navigation'
 import { useQuran } from '../../lib/quranText'
@@ -57,7 +57,7 @@ function DesignForm({ design }: { design?: CardDesign }) {
   const [preview, setPreview] = useState<string | null>(null)
   const set = (patch: Partial<CardDesignInput>) => setD((x) => ({ ...x, ...patch }))
 
-  const verdict = verdictFor(SAMPLE.length, profile.cardVerdicts)
+  const verdict = levelFor(SAMPLE.length, profile.cardVerdicts)
   // Redraw the preview shortly after each change.
   useEffect(() => {
     let url: string | null = null
@@ -71,8 +71,10 @@ function DesignForm({ design }: { design?: CardDesign }) {
           mistakes: SAMPLE,
           reviewSurahs: [],
           tone: 'playful',
-          compare: verdict.text,
+          compare: verdict.compare,
           mood: verdict.mood,
+          emoji: verdict.emoji,
+          face: verdict.face,
           wordOf: quran ? (s, a, w) => ayahWords(quran, s, a)[w]?.text : undefined,
           ayahOf: quran ? (s, a) => ayahWords(quran, s, a).map((w) => w.text + w.marks) : undefined,
         },
@@ -86,7 +88,7 @@ function DesignForm({ design }: { design?: CardDesign }) {
       clearTimeout(timer)
       if (url) URL.revokeObjectURL(url)
     }
-  }, [d, quran, verdict.text, verdict.mood])
+  }, [d, quran, verdict.compare, verdict.mood, verdict.emoji, verdict.face])
 
   async function pickPhoto(file: File | undefined) {
     setPhotoError('')

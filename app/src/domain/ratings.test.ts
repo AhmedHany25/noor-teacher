@@ -61,3 +61,19 @@ describe('ratings', () => {
     ])
   })
 })
+
+describe('rank with more lessons first', () => {
+  it('puts 4 of 4 before 1 of 1, and shares a place only when both are equal', async () => {
+    const { rank } = await import('./ratings')
+    const r = rank([
+      { name: 'أ', value: 100, then: 1 },
+      { name: 'ب', value: 100, then: 4 },
+      { name: 'ج', value: 100, then: 1 },
+    ])
+    expect(r.map((x) => [x.name, x.place])).toEqual([
+      ['ب', 1],
+      ['أ', 2],
+      ['ج', 2],
+    ])
+  })
+})

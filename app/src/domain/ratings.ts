@@ -6,6 +6,7 @@
 import type { Session } from './attendance'
 import { addDays, occurrencesOn, type Group } from './schedule'
 import type { LessonNote, Rating } from './notes'
+import { toArabicDigits } from '../lib/format'
 
 export type AttendanceRating = { present: number; recorded: number; pct: number }
 export type LevelRating = { lessons: number; mistakes: number; pct: number }
@@ -98,15 +99,24 @@ export function progressOf(
   return { first, last, change: last.pct - first.pct }
 }
 
-/** Ranks rows from the highest value down; ties keep a shared place (1, 2, 2, 4) and are ordered by name. */
-export function rank<T extends { name: string; value: number }>(rows: T[]): (T & { place: number })[] {
-  const sorted = [...rows].sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'ar'))
+/**
+ * Ranks rows from the highest value down, and on the same value by `then` (more lessons first, so 4 of 4
+ * comes before 1 of 1); rows equal in both keep a shared place (1, 2, 2, 4) and are ordered by name.
+ */
+export function rank<T extends { name: string; value: number; then?: number }>(rows: T[]): (T & { place: number })[] {
+  const sorted = [...rows].sort((a, b) => b.value - a.value || (b.then ?? 0) - (a.then ?? 0) || a.name.localeCompare(b.name, 'ar'))
   let place = 0
   return sorted.map((r, i) => {
-    if (i === 0 || r.value !== sorted[i - 1].value) place = i + 1
+    const p = sorted[i - 1]
+    if (i === 0 || r.value !== p.value || (r.then ?? 0) !== (p.then ?? 0)) place = i + 1
     return { ...r, place }
   })
 }
+
+/** «حصة واحدة», «حصتين», «٣ حصص», «١١ حصة». */
+export const lessonsWord = (n: number) => (n === 1 ? 'حصة واحدة' : n === 2 ? 'حصتين' : `${toArabicDigits(n)} ${n >= 3 && n <= 10 ? 'حصص' : 'حصة'}`)
+/** «مفيش غلطات», «غلطة واحدة», «غلطتين», «٣ غلطات», «١١ غلطة». */
+export const mistakesWord = (n: number) => (n === 0 ? 'مفيش غلطات' : n === 1 ? 'غلطة واحدة' : n === 2 ? 'غلطتين' : `${toArabicDigits(n)} ${n >= 3 && n <= 10 ? 'غلطات' : 'غلطة'}`)
 
 /** The student's lessons in a month: how many were on the schedule and what became of each. */
 export type MonthLessons = { planned: number; present: number; absent: number; excused: number; left: number }

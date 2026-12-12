@@ -6,8 +6,8 @@ import { photoCard } from './photo'
 import { stars } from './stars'
 import { render, type CardInput, type Layout, type Tone } from './common'
 
-export type { CardInput, Tone, Verdicts } from './common'
-export { DEFAULT_VERDICTS, verdictFor } from './common'
+export type { CardInput, CardLevel, FaceKind, Tone, Verdicts } from './common'
+export { DEFAULT_VERDICTS, REPEATED, levelFor, levelsFrom } from './common'
 
 export type CardStyle = 'notebook' | 'stars' | 'mushaf'
 

@@ -34,13 +34,13 @@ describe('Ratings', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'نوفمبر ٢٠٢٦' })).toBeInTheDocument()
     const att = screen.getByRole('list', { name: 'ترتيب الحضور' })
     expect(names(att)).toEqual(['يوسف', 'زياد', 'عمر'])
-    expect(within(att).getByRole('meter', { name: 'حضر ٢ من ٢ حصة' })).toHaveAttribute('aria-valuenow', '100')
+    expect(within(att).getByRole('meter', { name: 'حضر ٢ من حصتين' })).toHaveAttribute('aria-valuenow', '100')
 
     await userEvent.click(screen.getByRole('radio', { name: 'المستوى' }))
     const level = screen.getByRole('list', { name: 'ترتيب المستوى' })
     // زياد: no mistakes; يوسف: 1 in 2 lessons; عمر: 5 in 1.
     expect(names(level)).toEqual(['زياد', 'يوسف', 'عمر'])
-    expect(within(level).getByRole('meter', { name: 'مقبول · ٥ غلطة في ١ حصة' })).toHaveAttribute('aria-valuenow', '50')
+    expect(within(level).getByRole('meter', { name: '٥ غلطات في حصة واحدة' })).toHaveAttribute('aria-valuenow', '50')
   })
 
   it('shows each student from the first month to now', async () => {

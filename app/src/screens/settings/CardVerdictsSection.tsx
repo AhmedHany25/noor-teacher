@@ -1,74 +1,139 @@
 import { useEffect, useState } from 'react'
 import { useData, useProfile } from '../../data/data'
 import type { Mistake } from '../../domain/notes'
-import { DEFAULT_VERDICTS, studentCard, verdictFor, type Verdicts } from '../../lib/cards'
+import { levelFor, levelsFrom, studentCard, type CardLevel, type FaceKind } from '../../lib/cards'
 import { toArabicDigits } from '../../lib/format'
 
 const sample = (n: number): Mistake[] => Array.from({ length: n }, (_, i) => ({ s: 112, a: (i % 4) + 1, w: 1, type: 'hifz' as const }))
 
-/** What the mistakes picture says for each number of mistakes, the sad face, and a preview of each. */
+const FACES: { id: FaceKind; label: string }[] = [
+  { id: 'happy', label: '😄 طفل فرحان' },
+  { id: 'sad', label: '😢 وش زعلان' },
+  { id: 'none', label: 'من غير وش' },
+]
+
+/** Words for the range a level covers: «مفيش ولا غلطة», «غلطة لـ ٢», «أكتر من ٦». */
+function rangeLabel(levels: CardLevel[], i: number): string {
+  const from = i === 0 ? 0 : levels[i - 1].upTo + 1
+  const to = levels[i].upTo
+  const n = (x: number) => toArabicDigits(x)
+  if (i === levels.length - 1 && i > 0) return `أكتر من ${n(levels[i - 1].upTo)} غلطات`
+  if (to === 0) return 'مفيش ولا غلطة (شهادة النجوم)'
+  if (from === 1 && to === 2) return 'غلطة أو غلطتين'
+  if (from === to) return to === 1 ? 'غلطة واحدة' : `${n(to)} غلطات`
+  return `من ${n(from)} لـ ${n(to)} غلطات`
+}
+
+/**
+ * The levels of the mistakes picture by today's number of mistakes: for each, the words, the emoji and
+ * the face at the top of the picture, with a preview; levels can be added, changed and removed.
+ */
 export function CardVerdictsSection() {
   const { repos } = useData()
   const { profile } = useProfile()
-  const v: Verdicts = { ...DEFAULT_VERDICTS, ...profile.cardVerdicts }
-  const save = (patch: Partial<Verdicts>) => repos.profile.patch({ cardVerdicts: { ...profile.cardVerdicts, ...patch } })
+  const levels = levelsFrom(profile.cardVerdicts)
+  const save = (next: CardLevel[]) => repos.profile.patch({ cardVerdicts: { ...profile.cardVerdicts, levels: [...next].sort((a, b) => a.upTo - b.upTo) } })
+  const change = (i: number, patch: Partial<CardLevel>) => save(levels.map((l, j) => (j === i ? { ...l, ...patch } : l)))
   const [preview, setPreview] = useState<{ n: number; url: string }>()
 
   useEffect(() => () => preview && URL.revokeObjectURL(preview.url), [preview])
 
   async function show(n: number) {
-    const verdict = verdictFor(n, v)
+    const v = levelFor(n, { levels })
     const blob = await studentCard('notebook', {
       name: 'يوسف',
       dateText: 'النهارده',
       mistakes: sample(n),
       reviewSurahs: [],
       tone: 'playful',
-      compare: verdict.text,
-      mood: verdict.mood === 'sad' && !v.sadFace ? 'ok' : verdict.mood,
+      compare: v.compare,
+      mood: v.mood,
+      emoji: v.emoji,
+      face: v.face,
     })
     if (blob) setPreview({ n, url: URL.createObjectURL(blob) })
   }
 
-  const rows: { key: 'perfect' | 'good' | 'ok' | 'sad'; label: string; n: number }[] = [
-    { key: 'perfect', label: 'مفيش ولا غلطة (شهادة النجوم)', n: 0 },
-    { key: 'good', label: v.goodMax === 1 ? 'غلطة واحدة' : `من غلطة لـ ${toArabicDigits(v.goodMax)} غلطات`, n: v.goodMax },
-    { key: 'ok', label: `${toArabicDigits(v.goodMax + 1)} غلطات`, n: v.goodMax + 1 },
-    { key: 'sad', label: `أكتر من ${toArabicDigits(v.goodMax + 1)} غلطات`, n: v.goodMax + 3 },
-  ]
+  /** A new level splitting the last one: up to one more than the level before it. */
+  function add() {
+    const last = levels[levels.length - 1]
+    const before = levels[levels.length - 2]?.upTo ?? -1
+    const upTo = before + 1 < last.upTo ? before + 1 : last.upTo
+    save([...levels.slice(0, -1), { upTo, text: '', emoji: '⭐', face: 'none' }, { ...last, upTo: Math.max(last.upTo, upTo + 1) }])
+  }
 
   return (
-    <section className="card settings-section card-verdicts" aria-label="كلام صورة الأخطاء">
-      <h2 className="lesson-section-title">كلام صورة الأخطاء</h2>
-      <p className="field-hint">الصورة بتكتب الجملة دي حسب عدد غلطات النهارده بس.</p>
-      <label className="field">
-        <span className="field-label">«أحسنت» لحد كام غلطة؟</span>
-        <select aria-label="أحسنت لحد كام غلطة" value={v.goodMax} onChange={(e) => save({ goodMax: Number(e.target.value) })}>
-          {[1, 2, 3, 4].map((n) => (
-            <option key={n} value={n}>
-              {toArabicDigits(n)}
-            </option>
-          ))}
-        </select>
-      </label>
-      {rows.map((r) => (
-        <div key={r.key} className="verdict-row">
-          <label className="field">
-            <span className="field-label">{r.label}</span>
-            <input aria-label={r.label} value={v[r.key]} onChange={(e) => save({ [r.key]: e.target.value })} />
-          </label>
-          <button type="button" className="link-btn" onClick={() => void show(r.n)}>
-            شوف الشكل
-          </button>
-        </div>
-      ))}
-      <label className="check">
-        <input type="checkbox" checked={v.sadFace} onChange={(e) => save({ sadFace: e.target.checked })} />
-        وش زعلان في أول الصورة لما الغلطات تكتر
-      </label>
-      {profile.cardVerdicts && (
-        <button type="button" className="link-btn" onClick={() => repos.profile.patch({ cardVerdicts: {} })}>
-          رجّع الكلام الأصلي
+    <section className="card settings-section card-verdicts" aria-label="صورة الأخطاء">
+      <h2 className="lesson-section-title">صورة الأخطاء: الكلام والإيموجي</h2>
+      <p className="field-hint">حسب عدد غلطات النهارده: الإيموجي والوش بيتحطوا في أول الصورة، والجملة تحت العنوان.</p>
+      {levels.map((l, i) => {
+        const last = i === levels.length - 1
+        const min = i === 0 ? 0 : levels[i - 1].upTo + 1
+        return (
+          <div key={i} className="level-row">
+            <div className="level-head">
+              <b>{rangeLabel(levels, i)}</b>
+              {!last && i > 0 && (
+                <label className="level-upto">
+                  لحد
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={min}
+                    max={levels[i + 1].upTo - 1}
+                    value={l.upTo}
+                    aria-label={`المستوى ${toArabicDigits(i + 1)} لحد كام غلطة`}
+                    onChange={(e) => {
+                      const v = Number(e.target.value)
+                      if (v >= min && v < levels[i + 1].upTo) change(i, { upTo: v })
+                    }}
+                  />
+                  غلطة
+                </label>
+              )}
+            </div>
+            <label className="field">
+              <span className="field-label">الإيموجي</span>
+              <input aria-label={`إيموجي ${rangeLabel(levels, i)}`} value={l.emoji} onChange={(e) => change(i, { emoji: e.target.value })} />
+            </label>
+            <label className="field">
+              <span className="field-label">الجملة</span>
+              <input aria-label={`جملة ${rangeLabel(levels, i)}`} value={l.text} onChange={(e) => change(i, { text: e.target.value })} />
+            </label>
+            <div className="level-foot">
+              <select aria-label={`وش ${rangeLabel(levels, i)}`} value={l.face} onChange={(e) => change(i, { face: e.target.value as FaceKind })}>
+                {FACES.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="link-btn" onClick={() => void show(last && i > 0 ? levels[i - 1].upTo + 2 : l.upTo)}>
+                شوف الشكل
+              </button>
+              {i > 0 && levels.length > 2 && (
+                <button
+                  type="button"
+                  className="link-btn danger"
+                  onClick={() => save(levels.filter((_, j) => j !== i).map((x, j, all) => (j === all.length - 1 ? { ...x, upTo: Math.max(x.upTo, 999) } : x)))}
+                >
+                  حذف
+                </button>
+              )}
+            </div>
+          </div>
+        )
+      })}
+      <button type="button" className="btn" onClick={add}>
+        ＋ مستوى جديد
+      </button>
+      {profile.cardVerdicts?.levels && (
+        <button
+          type="button"
+          className="link-btn"
+          onClick={() => repos.profile.patch({ cardVerdicts: Object.fromEntries(Object.entries(profile.cardVerdicts ?? {}).filter(([k]) => k !== 'levels')) })}
+        >
+          رجّع المستويات الأصلية
         </button>
       )}
       {preview && <img className="verdict-preview" src={preview.url} alt={`شكل الصورة بـ ${toArabicDigits(preview.n)} غلطة`} />}

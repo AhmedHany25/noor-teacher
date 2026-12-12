@@ -6,7 +6,7 @@ import { useData, useGroups, useProfile, useSessions, useStudents } from '../../
 import type { Session } from '../../domain/attendance'
 import { findLessonTarget, noteWrite } from '../../domain/lessonTarget'
 import { basmala, hasBasmalaHeading, type QuranText } from '../../domain/mushaf'
-import { JUZ_STARTS, SURAH_PAGE, juzOf, letterBudget, pageStarts, surahUnits, type Unit } from '../../domain/mushafPages'
+import { SURAH_PAGE, juzOf, letterBudget, pageStarts, surahUnits, type Unit } from '../../domain/mushafPages'
 import { mistakeCounts, toggleWordMistake, wordMistakeCounts, type Mistake } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { MistakeLog } from './MistakeLog'
@@ -326,18 +326,11 @@ export function MushafScreen() {
             </option>
           ))}
         </select>
-        <select
-          aria-label="الانتقال إلى جزء"
-          value=""
-          onChange={(e) => {
-            const j = JUZ_STARTS[Number(e.target.value) - 1]
-            if (j) setParam({ s: String(j[0]), a: String(j[1]), to: undefined })
-          }}
-        >
-          <option value="">جزء…</option>
-          {JUZ_STARTS.map(([js, ja], i) => (
+        <select aria-label="الانتقال إلى آية" value="" onChange={(e) => e.target.value && setParam({ s: String(s), a: e.target.value, to: undefined })}>
+          <option value="">آية…</option>
+          {Array.from({ length: SURAHS[s - 1][1] }, (_, i) => (
             <option key={i} value={i + 1}>
-              الجزء {toArabicDigits(i + 1)}: {surahName(js)} {toArabicDigits(ja)}
+              الآية {toArabicDigits(i + 1)}
             </option>
           ))}
         </select>

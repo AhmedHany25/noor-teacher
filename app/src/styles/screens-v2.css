@@ -2495,3 +2495,17 @@ body.mushaf-focus .shell {
   max-width: 360px;
   border-radius: 14px;
 }
+
+/* Mistakes-picture levels in settings. */
+.level-row { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.level-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.level-upto { display: flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--ink-muted); }
+.level-upto input { width: 4rem; text-align: center; }
+.level-foot { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.level-foot select { flex: 1 1 10rem; }
+.link-btn.danger { color: #c0392b; }
+
+/* Thinner rating line; the grade beside the name; a note when everyone ties. */
+.rating-track { height: 0.4rem; }
+.rank-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.rank-tie { margin: 0; padding: 0.5rem 0.75rem; border-radius: 10px; background: rgba(242, 182, 50, 0.14); font-size: 0.85rem; }

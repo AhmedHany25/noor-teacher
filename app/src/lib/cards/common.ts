@@ -18,8 +18,13 @@ export type CardInput = {
   ayahOf?: (s: number, a: number) => string[]
   /** What to say about today, by the number of mistakes («أحسنت، بارك الله فيك»…). */
   compare?: string
-  /** «sad»: many mistakes, the line turns red and a sad face sits above it. */
+  /** «sad»: many mistakes, the line turns red. */
   mood?: Mood
+  /** The level's emoji and face, in a strip at the top of the picture. */
+  emoji?: string
+  face?: FaceKind
+  /** Whether this mistake's ayah was already wrong in an earlier lesson. */
+  repeated?: (m: Mistake) => boolean
   /** From the teacher's own design: heading and closing line (names already filled in), main colour, stickers. */
   title?: string
   closing?: string
@@ -158,39 +163,94 @@ export async function render(layout: Layout, input: CardInput, minHeight = 900):
     ctx.textBaseline = 'alphabetic'
   }
   prep()
+  const top = input.emoji || input.face === 'happy' || input.face === 'sad' ? BAND : 0
   const height = Math.max(minHeight, Math.ceil(layout(ctx, input, false, 0)))
-  canvas.height = height
+  canvas.height = height + top
+  if (top) band(ctx, input)
+  ctx.translate(0, top)
   prep()
   layout(ctx, input, true, height)
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'))
 }
 
-/** How the lesson went, by the number of mistakes: what the picture says, and its mood. */
+/** How the lesson went, by the number of mistakes: the star certificate, a good lesson, or a sad one. */
 export type Mood = 'perfect' | 'good' | 'ok' | 'sad'
+export type FaceKind = 'happy' | 'sad' | 'none'
 
-/** The teacher's words for each mood (settings), with defaults. */
-export type Verdicts = {
-  perfect: string
-  good: string
-  ok: string
-  sad: string
-  /** Up to this many mistakes is «good»; one more is «ok»; more is «sad». */ goodMax: number
-  sadFace: boolean
-}
+/** One level of the mistakes picture: up to `upTo` mistakes (the last level: any number above the one before). */
+export type CardLevel = { upTo: number; text: string; emoji: string; face: FaceKind }
 
-export const DEFAULT_VERDICTS: Verdicts = {
+/** The older settings (words for 4 moods, «أحسنت» up to `goodMax`, the sad face), and the levels that replaced them. */
+export type Verdicts = { perfect?: string; good?: string; ok?: string; sad?: string; goodMax?: number; sadFace?: boolean; levels?: CardLevel[] }
+
+export const DEFAULT_VERDICTS = {
   perfect: 'اللهم بارك، مفيش ولا غلطة النهارده',
   good: 'أحسنت، بارك الله فيك',
   ok: 'أحسنت، بس فيه أحسن من كده',
   sad: 'ركّز على المواضع دي، ومحتاجين تركيز أكتر من كده',
-  goodMax: 2,
-  sadFace: true,
 }
 
-export function verdictFor(mistakes: number, v: Partial<Verdicts> = {}): { mood: Mood; text: string } {
-  const all = { ...DEFAULT_VERDICTS, ...v }
-  const mood: Mood = mistakes === 0 ? 'perfect' : mistakes <= all.goodMax ? 'good' : mistakes === all.goodMax + 1 ? 'ok' : 'sad'
-  return { mood, text: all[mood].trim() || DEFAULT_VERDICTS[mood] }
+/** The teacher's levels, or the default ones carrying the words, «أحسنت» limit and sad face of the older settings. */
+export function levelsFrom(v: Verdicts = {}): CardLevel[] {
+  if (v.levels?.length) return [...v.levels].sort((a, b) => a.upTo - b.upTo)
+  const good = v.goodMax ?? 2
+  const text = (k: keyof typeof DEFAULT_VERDICTS) => v[k]?.trim() || DEFAULT_VERDICTS[k]
+  return [
+    { upTo: 0, text: text('perfect'), emoji: '🥇🏅🏆🎆🎇🎊', face: 'happy' },
+    { upTo: good, text: text('good'), emoji: '🥈🎊🎆', face: 'happy' },
+    { upTo: Math.max(6, good + 1), text: text('ok'), emoji: '🥉', face: 'none' },
+    { upTo: 999, text: text('sad'), emoji: '⚠️', face: v.sadFace === false ? 'none' : 'sad' },
+  ]
+}
+
+/** The level for this many mistakes, and what the picture shows for it. */
+export function levelFor(mistakes: number, v: Verdicts = {}): { level: CardLevel; mood: Mood; compare: string; emoji: string; face: FaceKind } {
+  const levels = levelsFrom(v)
+  const level = levels.find((l) => mistakes <= l.upTo) ?? levels[levels.length - 1]
+  const mood: Mood = mistakes === 0 ? 'perfect' : level.face === 'sad' ? 'sad' : 'good'
+  return { level, mood, compare: level.text.trim(), emoji: level.emoji.trim(), face: level.face }
+}
+
+/** Height of the strip at the top of the picture with the level's face and emoji. */
+export const BAND = 180
+
+/** The strip at the top: the face (if any) beside the emoji, centred. */
+function band(ctx: CanvasRenderingContext2D, input: CardInput) {
+  const P = paletteFor(input)
+  ctx.save()
+  ctx.fillStyle = P.paper
+  ctx.fillRect(0, 0, W, BAND)
+  ctx.fillStyle = input.face === 'sad' ? 'rgba(224, 82, 77, 0.1)' : 'rgba(242, 182, 50, 0.16)'
+  ctx.fillRect(0, 0, W, BAND)
+  ctx.direction = 'ltr'
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.font = `84px ${EMOJI}`
+  const emoji = input.emoji ?? ''
+  const ew = emoji ? ctx.measureText(emoji).width : 0
+  const fr = 62
+  const hasFace = input.face === 'happy' || input.face === 'sad'
+  const total = ew + (hasFace ? fr * 2 + (ew ? 30 : 0) : 0)
+  let x = (W - total) / 2
+  if (hasFace) {
+    face(ctx, x + fr, BAND / 2, fr, input.face as 'happy' | 'sad')
+    x += fr * 2 + 30
+  }
+  ctx.fillStyle = '#222'
+  if (emoji) ctx.fillText(emoji, x, BAND / 2 + 6)
+  ctx.restore()
+}
+
+const EMOJI = "'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif"
+
+/** What goes beside a mistake's note when the same ayah was wrong in an earlier lesson. */
+export const REPEATED = '⚠️⚠️ غلطة متكررة'
+
+/** The mistake's note line for the picture: the note (emoji dropped on calm colours) and the repeat warning. */
+export function noteLine(input: CardInput, m: Mistake, note: string | undefined, prefix = '📝 '): string {
+  const rep = input.repeated?.(m) ? REPEATED : ''
+  const n = note ? plain(`${prefix}${note}`, input.tone) : ''
+  return [n, rep].filter(Boolean).join('  ')
 }
 
 /** A round cartoon face: sad with a tear (a lesson with many mistakes), or a big happy grin. */
