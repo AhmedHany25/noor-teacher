@@ -37,7 +37,11 @@ export function ParentMessage({ session, student }: { session: Session; student:
   const [cardError, setCardError] = useState('')
   const { items: designs } = useCardDesigns()
   // A built-in design, or one of the teacher's own; a deleted own design falls back to the notebook.
-  const style: string = CARD_STYLES.some((x) => x.id === student.cardStyle) || designs.some((x) => x.id === student.cardStyle) ? student.cardStyle! : 'notebook'
+  const known = (id?: string): id is string => !!id && (CARD_STYLES.some((x) => x.id === id) || designs.some((x) => x.id === id))
+  // The design set in settings for today's number of mistakes comes first, then the student's own.
+  const levelDesign = levelFor(note?.mistakes?.length ?? 0, profile.cardVerdicts).design
+  const [picked, setPicked] = useState<string | null>(null)
+  const style: string = picked ?? (known(levelDesign) ? levelDesign : known(student.cardStyle) ? student.cardStyle : 'notebook')
   const tone = toneFor(student)
   // Follow the saved notes until the teacher edits the text by hand.
   const [custom, setCustom] = useState<string | null>(null)
@@ -73,7 +77,9 @@ export function ParentMessage({ session, student }: { session: Session; student:
 
   /** Changes this student's picture design or colours, remembers it, and redraws. */
   function setLook(look: { style: string; tone: Tone }) {
-    repos.students.patch(student.id, { cardStyle: look.style, cardTone: look.tone })
+    // With a design for this number of mistakes, a pick here is for this picture only.
+    setPicked(look.style)
+    repos.students.patch(student.id, known(levelDesign) ? { cardTone: look.tone } : { cardStyle: look.style, cardTone: look.tone })
     void makeCard(look)
   }
 

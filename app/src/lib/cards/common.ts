@@ -178,7 +178,8 @@ export type Mood = 'perfect' | 'good' | 'ok' | 'sad'
 export type FaceKind = 'happy' | 'sad' | 'none'
 
 /** One level of the mistakes picture: up to `upTo` mistakes (the last level: any number above the one before). */
-export type CardLevel = { upTo: number; text: string; emoji: string; face: FaceKind }
+/** `design`: the picture's design for this level (a built-in one or the teacher's own id); empty = the student's design. */
+export type CardLevel = { upTo: number; text: string; emoji: string; face: FaceKind; design?: string }
 
 /** The older settings (words for 4 moods, «أحسنت» up to `goodMax`, the sad face), and the levels that replaced them. */
 export type Verdicts = { perfect?: string; good?: string; ok?: string; sad?: string; goodMax?: number; sadFace?: boolean; levels?: CardLevel[] }
@@ -196,19 +197,19 @@ export function levelsFrom(v: Verdicts = {}): CardLevel[] {
   const good = v.goodMax ?? 2
   const text = (k: keyof typeof DEFAULT_VERDICTS) => v[k]?.trim() || DEFAULT_VERDICTS[k]
   return [
-    { upTo: 0, text: text('perfect'), emoji: '🥇🏅🏆🎆🎇🎊', face: 'happy' },
-    { upTo: good, text: text('good'), emoji: '🥈🎊🎆', face: 'happy' },
-    { upTo: Math.max(6, good + 1), text: text('ok'), emoji: '🥉', face: 'none' },
+    { upTo: 0, text: text('perfect'), emoji: '🥇🏅🏆🎆🎇🎊', face: 'happy', design: 'hero-gold' },
+    { upTo: good, text: text('good'), emoji: '🥈🎊🎆', face: 'happy', design: 'hero-silver' },
+    { upTo: Math.max(6, good + 1), text: text('ok'), emoji: '🥉', face: 'none', design: 'hero-bronze' },
     { upTo: 999, text: text('sad'), emoji: '⚠️', face: v.sadFace === false ? 'none' : 'sad' },
   ]
 }
 
 /** The level for this many mistakes, and what the picture shows for it. */
-export function levelFor(mistakes: number, v: Verdicts = {}): { level: CardLevel; mood: Mood; compare: string; emoji: string; face: FaceKind } {
+export function levelFor(mistakes: number, v: Verdicts = {}): { level: CardLevel; mood: Mood; compare: string; emoji: string; face: FaceKind; design?: string } {
   const levels = levelsFrom(v)
   const level = levels.find((l) => mistakes <= l.upTo) ?? levels[levels.length - 1]
   const mood: Mood = mistakes === 0 ? 'perfect' : level.face === 'sad' ? 'sad' : 'good'
-  return { level, mood, compare: level.text.trim(), emoji: level.emoji.trim(), face: level.face }
+  return { level, mood, compare: level.text.trim(), emoji: level.emoji.trim(), face: level.face, design: level.design || undefined }
 }
 
 /** Height of the strip at the top of the picture with the level's face and emoji. */

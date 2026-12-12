@@ -54,7 +54,7 @@ export type Profile = {
     sad?: string
     goodMax?: number
     sadFace?: boolean
-    levels?: { upTo: number; text: string; emoji: string; face: 'happy' | 'sad' | 'none' }[]
+    levels?: { upTo: number; text: string; emoji: string; face: 'happy' | 'sad' | 'none'; design?: string }[]
   }
   /** Working hours for the free-time view, Egypt time "HH:mm". */
   workHours?: { from: string; to: string }

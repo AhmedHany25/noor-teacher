@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useData, useProfile } from '../../data/data'
+import { useCardDesigns, useData, useProfile } from '../../data/data'
 import type { Mistake } from '../../domain/notes'
-import { levelFor, levelsFrom, studentCard, type CardLevel, type FaceKind } from '../../lib/cards'
+import { CARD_STYLES, levelFor, levelsFrom, studentCard, type CardLevel, type CardStyle, type FaceKind } from '../../lib/cards'
 import { toArabicDigits } from '../../lib/format'
 
 const sample = (n: number): Mistake[] => Array.from({ length: n }, (_, i) => ({ s: 112, a: (i % 4) + 1, w: 1, type: 'hifz' as const }))
@@ -32,6 +32,12 @@ export function CardVerdictsSection() {
   const { repos } = useData()
   const { profile } = useProfile()
   const levels = levelsFrom(profile.cardVerdicts)
+  const { items: designs } = useCardDesigns()
+  const choices = [
+    { id: '', label: 'تصميم الطالب (اللي مختاره له)' },
+    ...CARD_STYLES.filter((x) => x.id !== 'stars').map((x) => ({ id: x.id, label: x.label })),
+    ...designs.filter((x) => x.base !== 'stars').map((x) => ({ id: x.id, label: `${x.name} (تصميمك)` })),
+  ]
   const save = (next: CardLevel[]) => repos.profile.patch({ cardVerdicts: { ...profile.cardVerdicts, levels: [...next].sort((a, b) => a.upTo - b.upTo) } })
   const change = (i: number, patch: Partial<CardLevel>) => save(levels.map((l, j) => (j === i ? { ...l, ...patch } : l)))
   const [preview, setPreview] = useState<{ n: number; url: string }>()
@@ -40,7 +46,8 @@ export function CardVerdictsSection() {
 
   async function show(n: number) {
     const v = levelFor(n, { levels })
-    const blob = await studentCard('notebook', {
+    const own = designs.find((x) => x.id === v.design)
+    const blob = await studentCard(own ?? ((v.design as CardStyle) || 'notebook'), {
       name: 'يوسف',
       dateText: 'النهارده',
       mistakes: sample(n),
@@ -65,7 +72,7 @@ export function CardVerdictsSection() {
   return (
     <section className="card settings-section card-verdicts" aria-label="صورة الأخطاء">
       <h2 className="lesson-section-title">صورة الأخطاء: الكلام والإيموجي</h2>
-      <p className="field-hint">حسب عدد غلطات النهارده: الإيموجي والوش بيتحطوا في أول الصورة، والجملة تحت العنوان.</p>
+      <p className="field-hint">حسب عدد غلطات النهارده: التصميم، والإيموجي والوش في أول الصورة (في التصميمات اللي مفيهاش رسمة)، والجملة تحت العنوان.</p>
       {levels.map((l, i) => {
         const last = i === levels.length - 1
         const min = i === 0 ? 0 : levels[i - 1].upTo + 1
@@ -99,6 +106,16 @@ export function CardVerdictsSection() {
             <label className="field">
               <span className="field-label">الجملة</span>
               <input aria-label={`جملة ${rangeLabel(levels, i)}`} value={l.text} onChange={(e) => change(i, { text: e.target.value })} />
+            </label>
+            <label className="field">
+              <span className="field-label">التصميم</span>
+              <select aria-label={`تصميم ${rangeLabel(levels, i)}`} value={l.design ?? ''} onChange={(e) => change(i, { design: e.target.value })}>
+                {choices.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.id === '' && i === 0 ? 'شهادة النجوم' : c.label}
+                  </option>
+                ))}
+              </select>
             </label>
             <div className="level-foot">
               <select aria-label={`وش ${rangeLabel(levels, i)}`} value={l.face} onChange={(e) => change(i, { face: e.target.value as FaceKind })}>
