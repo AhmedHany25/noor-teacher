@@ -210,7 +210,7 @@ function LevelEditor(props: {
   // Show the chosen design in the strip when the level opens.
   const strip = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    strip.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    strip.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
   }, [])
 
   return (
