@@ -1,13 +1,19 @@
 import { useState } from 'react'
-import { DEFAULT_PHRASES, LETTERS, ayahRangeText } from '../../domain/board'
+import { DEFAULT_PHRASES, LETTERS, ayahPieces, ayahRangeText } from '../../domain/board'
+import { GHUNNA, NO_GHUNNA } from '../../domain/boardLessons'
 import { BOARD_THEMES } from '../../domain/boardThemes'
+import type { BoardLesson } from '../../domain/boardLessons'
 import type { Student } from '../../domain/student'
 import type { QuranText } from '../../domain/mushaf'
 import { SURAHS } from '../../domain/surahs'
 import { NOTE_COLORS, type NoteKind } from '../../domain/tajweed'
 import { toArabicDigits } from '../../lib/format'
 
-export type NewText = { text: string; size: number; color?: string; bg?: string }
+/** `keep`: typed text, so the sheet (and the phone keyboard) stays open for the next words. */
+export type NewText = { text: string; size: number; color?: string; bg?: string; keep?: boolean }
+
+/** Buttons next to a typing field must not take the focus, or the phone keyboard closes. */
+const keepFocus = { onPointerDown: (e: React.PointerEvent) => e.preventDefault(), onMouseDown: (e: React.MouseEvent) => e.preventDefault() }
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
@@ -43,6 +49,7 @@ export function TextSheet(props: {
   const [adding, setAdding] = useState<'kind' | 'word' | null>(null)
   const [newText, setNewText] = useState('')
   const [newColor, setNewColor] = useState(NOTE_COLORS[0])
+  const [done, setDone] = useState('')
   const own = props.phrases
   const isOwnKind = (t: string) => props.ownKinds.some((k) => k.text.trim() === t)
   const addNew = () => {
@@ -50,8 +57,9 @@ export function TextSheet(props: {
     if (!t) return
     if (adding === 'kind') props.onAddKind({ text: t, color: newColor })
     else if (!own.includes(t)) props.onSavePhrase(t)
+    // The field stays open (with the keyboard) for the next one, until the teacher closes it.
     setNewText('')
-    setAdding(null)
+    setDone(`اتضافت «${t}» ✓`)
   }
   const addForm = (what: 'kind' | 'word') =>
     adding === what && (
@@ -64,8 +72,9 @@ export function TextSheet(props: {
       >
         <input
           autoFocus
+          enterKeyHint="send"
           value={newText}
-          onChange={(e) => setNewText(e.target.value)}
+          onChange={(e) => (setNewText(e.target.value), setDone(''))}
           placeholder={what === 'kind' ? 'مثلًا: مد عارض للسكون' : 'مثلًا: شاطر يا بطل'}
           aria-label={what === 'kind' ? 'اسم الحكم' : 'الكلمة'}
         />
@@ -74,6 +83,7 @@ export function TextSheet(props: {
             <button
               key={c}
               type="button"
+              {...keepFocus}
               className={`board-color${newColor === c ? ' on' : ''}`}
               style={{ background: c }}
               onClick={() => setNewColor(c)}
@@ -81,12 +91,13 @@ export function TextSheet(props: {
               aria-pressed={newColor === c}
             />
           ))}
-        <button type="submit" className="btn btn-primary" disabled={!newText.trim()}>
+        <button type="submit" {...keepFocus} className="btn btn-primary" disabled={!newText.trim()}>
           أضف
         </button>
-        <button type="button" className="btn" onClick={() => setAdding(null)}>
-          إلغاء
+        <button type="button" className="btn" onClick={() => (setAdding(null), setDone(''))}>
+          خلاص
         </button>
+        {done && <small className="board-done">{done}</small>}
       </form>
     )
   return (
@@ -146,15 +157,19 @@ export function TextSheet(props: {
           className="board-free"
           onSubmit={(e) => {
             e.preventDefault()
-            if (free.trim()) props.onPick({ text: free.trim(), size: 52 })
+            if (!free.trim()) return
+            props.onPick({ text: free.trim(), size: 52, keep: true })
+            setDone(`اتحطت «${free.trim()}» على السبورة ✓`)
+            setFree('')
           }}
         >
-          <input autoFocus value={free} onChange={(e) => setFree(e.target.value)} placeholder="اكتب الكلام" aria-label="كلام حر" />
-          <button type="submit" className="btn btn-primary" disabled={!free.trim()}>
+          <input autoFocus enterKeyHint="send" value={free} onChange={(e) => (setFree(e.target.value), setDone(''))} placeholder="اكتب الكلام" aria-label="كلام حر" />
+          <button type="submit" {...keepFocus} className="btn btn-primary" disabled={!free.trim()}>
             حطه
           </button>
           <button
             type="button"
+            {...keepFocus}
             className="btn"
             disabled={!free.trim() || own.includes(free.trim())}
             onClick={() => {
@@ -164,6 +179,7 @@ export function TextSheet(props: {
           >
             احفظه في الجاهز
           </button>
+          {done && <small className="board-done">{done}</small>}
         </form>
       ) : (
         <button type="button" className="board-type-btn" onClick={() => setTyping(true)}>
@@ -178,13 +194,42 @@ export function TextSheet(props: {
 let lastPick = { s: 1, a: 1, to: 1 }
 
 /** An ayah (or a few) in the mushaf font, picked with lists instead of typing. */
-export function AyahSheet({ quran, onPick, onClose }: { quran?: QuranText; onPick: (s: number, a: number, to: number) => void; onClose: () => void }) {
+/** Words of one ayah coloured in the sheet, and whether only those are shown (`from`…`until`). */
+export type AyahWords = { marks: { w: number; c: string }[]; from?: number; until?: number }
+const WORD_COLORS = [GHUNNA, NO_GHUNNA, '#e11d48', '#ea580c']
+
+export function AyahSheet({ quran, onPick, onClose }: { quran?: QuranText; onPick: (s: number, a: number, to: number, words?: AyahWords) => void; onClose: () => void }) {
+  const [marks, setMarks] = useState<{ w: number; c: string }[]>([])
+  const [color, setColor] = useState(GHUNNA)
+  const [only, setOnly] = useState(false)
   const [s, setS] = useState(lastPick.s)
   const [a, setA] = useState(lastPick.a)
   const [to, setTo] = useState(lastPick.to)
   const count = SURAHS[s - 1][1]
   const last = Math.min(count, a + 9)
-  const preview = quran ? ayahRangeText(quran, s, a, to) : '…'
+  const single = to === a
+  const marked = marks.map((m) => m.w)
+  const words: AyahWords | undefined = single && marks.length ? { marks, ...(only ? { from: Math.min(...marked), until: Math.max(...marked) } : {}) } : undefined
+  const pieces = quran && single ? ayahPieces(quran, { s, a, ...words }).pieces : null
+  const preview = !quran
+    ? '…'
+    : pieces
+      ? pieces.map((p, i) => (
+          <span key={i}>
+            {i > 0 && ' '}
+            {p.c ? (
+              <span className="board-mark" style={{ background: `${p.c}26`, color: p.c }}>
+                {p.text}
+              </span>
+            ) : (
+              p.text
+            )}
+          </span>
+        ))
+      : ayahRangeText(quran, s, a, to)
+  const allWords = quran && single ? ayahPieces(quran, { s, a }).pieces : []
+  const toggle = (w: number) =>
+    setMarks((list) => (list.some((m) => m.w === w && m.c === color) ? list.filter((m) => m.w !== w) : [...list.filter((m) => m.w !== w), { w, c: color }]))
   return (
     <Sheet title="حط آية" onClose={onClose}>
       <div className="board-ayah-pick">
@@ -196,6 +241,7 @@ export function AyahSheet({ quran, onPick, onClose }: { quran?: QuranText; onPic
               setS(+e.target.value)
               setA(1)
               setTo(1)
+              setMarks([])
             }}
           >
             {SURAHS.map(([name], i) => (
@@ -212,6 +258,7 @@ export function AyahSheet({ quran, onPick, onClose }: { quran?: QuranText; onPic
             onChange={(e) => {
               setA(+e.target.value)
               setTo(+e.target.value)
+              setMarks([])
             }}
           >
             {Array.from({ length: count }, (_, i) => (
@@ -223,7 +270,7 @@ export function AyahSheet({ quran, onPick, onClose }: { quran?: QuranText; onPic
         </label>
         <label>
           لحد آية
-          <select value={to} onChange={(e) => setTo(+e.target.value)}>
+          <select value={to} onChange={(e) => (setTo(+e.target.value), setMarks([]))}>
             {Array.from({ length: last - a + 1 }, (_, i) => (
               <option key={i} value={a + i}>
                 {toArabicDigits(a + i)}
@@ -233,13 +280,48 @@ export function AyahSheet({ quran, onPick, onClose }: { quran?: QuranText; onPic
         </label>
       </div>
       <p className="board-ayah-preview">{preview}</p>
+      {single && allWords.length > 0 && (
+        <div className="board-words">
+          <h3>
+            لوّن كلمات <small>(اختياري: دوس على الكلمة)</small>
+          </h3>
+          <div className="board-words-colors">
+            {WORD_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={`board-color${color === c ? ' on' : ''}`}
+                style={{ background: c }}
+                onClick={() => setColor(c)}
+                aria-label="لون الكلمة"
+                aria-pressed={color === c}
+              />
+            ))}
+          </div>
+          <div className="board-words-list">
+            {allWords.map((wd, i) => {
+              const m = marks.find((x) => x.w === i)
+              return (
+                <button key={i} type="button" onClick={() => toggle(i)} aria-pressed={!!m} style={m ? { background: `${m.c}26`, color: m.c, borderColor: m.c } : undefined}>
+                  {wd.text}
+                </button>
+              )
+            })}
+          </div>
+          {marks.length > 0 && (
+            <label className="board-only">
+              <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> اعرض الكلمات الملوّنة بس (مثال قصير)
+            </label>
+          )}
+        </div>
+      )}
       <button
         type="button"
         className="btn btn-primary"
         disabled={!quran}
         onClick={() => {
           lastPick = { s, a, to }
-          onPick(s, a, to)
+          onPick(s, a, to, words)
         }}
       >
         حط على السبورة
@@ -303,6 +385,33 @@ export function StudentSheet(props: { students: Student[]; current: string | nul
         ))}
       </div>
       <p className="board-sheet-note">كل طالب ليه سبورة بتتحفظ معاه، وترجع لها في الحصة الجاية.</p>
+    </Sheet>
+  )
+}
+
+/** Ready lessons the teacher opens in one tap, then explains and writes on. */
+export function LessonSheet({ lessons, onPick, onClose }: { lessons: BoardLesson[]; onPick: (l: BoardLesson) => void; onClose: () => void }) {
+  return (
+    <Sheet title="دروس وقوالب 📚" onClose={onClose}>
+      {(['template', 'ready'] as const).map((kind) => (
+        <div key={kind}>
+          <h3>{kind === 'template' ? 'قوالب تملاها انت ✏️' : 'درس جاهز (مثال)'}</h3>
+          <div className="board-people">
+            {lessons
+              .filter((l) => l.kind === kind)
+              .map((l) => (
+                <button key={l.id} type="button" className="board-lesson" onClick={() => onPick(l)}>
+                  <b>{kind === 'template' ? '🧩' : '📘'}</b>
+                  <span>
+                    {l.title}
+                    <small>{l.hint}</small>
+                  </span>
+                </button>
+              ))}
+          </div>
+        </div>
+      ))}
+      <p className="board-sheet-note">الصفحات بتتحط بعد الصفحة اللي انت فيها. في القالب دوس على أي مربع متقطّع علشان تملاه، وبـ ✋ تحركه أو تكبّره أو تحذفه.</p>
     </Sheet>
   )
 }

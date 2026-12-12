@@ -1,7 +1,7 @@
 /**
  * The teaching whiteboard: pages of items in a fixed coordinate space 1000 units wide × 1600, fitted to the screen. Saved per student (or one general board) in users/{uid}/boards/{id}.
  */
-import { ayahText, type QuranText } from './mushaf'
+import { ayahText, ayahWords, type QuranText } from './mushaf'
 import { toArabicDigits } from '../lib/format'
 
 export const BOARD_W = 1000
@@ -11,15 +11,39 @@ export const BOARD_H = 1600
 /** `ci` is the pen's place in the look's colours (new lines); `color` a fixed colour (older lines). */
 export type BoardStroke = { id: string; t: 'stroke'; tool: 'pen' | 'hl'; color?: string; ci?: number; w: number; /** x0,y0,x1,y1… rounded */ pts: number[] }
 export type BoardText = { id: string; t: 'text'; x: number; y: number; w: number; text: string; color?: string; ci?: number; size: number; bg?: string }
-export type BoardAyah = { id: string; t: 'ayah'; x: number; y: number; w: number; s: number; a: number; /** last ayah of a range */ to?: number; size: number }
+/**
+ * An ayah (or a few) from the mushaf text. `from`/`until` show only some of its words (by their place,
+ * without the opening basmala), and `marks` colours chosen words, as in a ready lesson.
+ */
+export type BoardAyah = {
+  id: string
+  t: 'ayah'
+  x: number
+  y: number
+  w: number
+  s: number
+  a: number
+  /** last ayah of a range */
+  to?: number
+  from?: number
+  until?: number
+  marks?: { w: number; c: string }[]
+  size: number
+}
 export type BoardImage = { id: string; t: 'image'; x: number; y: number; w: number; h: number; src: string }
 /** An arrow, box, circle or straight line, drawn from one corner (x1, y1) to the other. */
 export type BoardShape = { id: string; t: 'shape'; kind: ShapeKind; x1: number; y1: number; x2: number; y2: number; ci: number; w: number }
 export type ShapeKind = 'arrow' | 'rect' | 'ellipse' | 'line'
-export type BoardItem = BoardStroke | BoardShape | BoardText | BoardAyah | BoardImage
+export type BoardItem = BoardStroke | BoardShape | BoardText | BoardAyah | BoardImage | BoardSlot
 /** What is drawn in ink (erased by the eraser) and what is placed (moved by hand). */
 export type BoardInk = BoardStroke | BoardShape
-export type BoardPlaced = BoardText | BoardAyah | BoardImage
+/**
+ * An empty place in a template, waiting to be filled: tapping it opens the right picker (text, ayah or
+ * picture), and what is picked takes its place and its width.
+ */
+export type BoardSlot = { id: string; t: 'slot'; kind: SlotKind; x: number; y: number; w: number; h: number; hint: string; /** text size of what fills it */ size: number }
+export type SlotKind = 'text' | 'ayah' | 'image'
+export type BoardPlaced = BoardText | BoardAyah | BoardImage | BoardSlot
 export const isInk = (i: BoardItem): i is BoardInk => i.t === 'stroke' || i.t === 'shape'
 export type BoardPage = { items: BoardItem[]; bg?: 'lines' | 'grid' }
 
@@ -39,6 +63,15 @@ export const boardSize = (pages: BoardPage[]) => JSON.stringify(pages).length
 /** Ayahs a…to as shown on the board, each followed by its number, without the opening basmala. */
 export const ayahRangeText = (q: QuranText, s: number, a: number, to = a) =>
   Array.from({ length: to - a + 1 }, (_, i) => `${ayahText(q, s, a + i)} ﴿${toArabicDigits(a + i)}﴾`).join(' ')
+
+/** The words an ayah item shows, each with its mark colour; `whole` when the full ayah (with its number) is shown. */
+export function ayahPieces(q: QuranText, it: Pick<BoardAyah, 's' | 'a' | 'from' | 'until' | 'marks'>): { pieces: { text: string; c?: string }[]; whole: boolean } {
+  const words = ayahWords(q, it.s, it.a)
+  const from = it.from ?? 0
+  const until = Math.min(words.length - 1, it.until ?? words.length - 1)
+  const pieces = words.slice(from, until + 1).map((w, i) => ({ text: w.text + w.marks, c: it.marks?.find((m) => m.w === from + i)?.c }))
+  return { pieces, whole: from === 0 && until === words.length - 1 }
+}
 
 let n = 0
 export const itemId = () => `${Date.now().toString(36)}${(n++).toString(36)}`

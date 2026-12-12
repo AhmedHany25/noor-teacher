@@ -6,6 +6,7 @@ import {
   BOARD_H,
   BOARD_MAX_BYTES,
   BOARD_W,
+  ayahPieces,
   ayahRangeText,
   boardIdFor,
   boardSize,
@@ -21,9 +22,11 @@ import {
   type BoardPage,
   type BoardPlaced,
   type BoardShape,
+  type BoardSlot,
   type BoardStroke,
   type ShapeKind,
 } from '../../domain/board'
+import { BOARD_LESSONS, type BoardLesson } from '../../domain/boardLessons'
 import { HL_COLORS, boardTheme, hlColor, type BoardTheme } from '../../domain/boardThemes'
 import type { QuranText } from '../../domain/mushaf'
 import { SURAHS } from '../../domain/surahs'
@@ -31,7 +34,7 @@ import { noteKinds } from '../../domain/tajweed'
 import { toArabicDigits } from '../../lib/format'
 import { useQuran } from '../../lib/quranText'
 import '../../styles/board.css'
-import { AyahSheet, StudentSheet, TextSheet, ThemeSheet, type NewText } from './BoardSheets'
+import { AyahSheet, type AyahWords, LessonSheet, StudentSheet, TextSheet, ThemeSheet, type NewText } from './BoardSheets'
 import { imageToDataUrl } from './boardImage'
 
 type Tool = 'pen' | 'hl' | 'shape' | 'laser' | 'eraser' | 'move'
@@ -57,7 +60,8 @@ type Gesture =
   | { kind: 'shape'; pointerId: number; shape: BoardShape; frame: number }
   | { kind: 'laser'; pointerId: number }
   | { kind: 'erase'; pointerId: number; recorded: boolean; x: number; y: number }
-  | { kind: 'drag'; pointerId: number; id: string; dx: number; dy: number; start: Shown; attached: BoardInk[] }
+  | { kind: 'drag'; pointerId: number; id: string; dx: number; dy: number; start: Shown; attached: BoardInk[]; moved?: boolean }
+  | { kind: 'slot'; pointerId: number; id: string; x: number; y: number }
   | { kind: 'resize'; pointerId: number; id: string; startX: number; start: Shown; attached: BoardInk[] }
 
 const inkColor = (s: BoardInk, t: BoardTheme) => (s.t === 'shape' ? t.pens[s.ci] : s.tool === 'hl' ? hlColor(s.ci ?? 0, t.dark) : s.ci != null ? t.pens[s.ci] : (s.color ?? t.text))
@@ -100,7 +104,7 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
   const [shapeKind, setShapeKind] = useState<ShapeKind>('arrow')
   const [width, setWidth] = useState(WIDTHS[1])
   const [selected, setSelected] = useState<string | null>(null)
-  const [sheet, setSheet] = useState<'text' | 'ayah' | 'menu' | 'theme' | 'student' | null>(null)
+  const [sheet, setSheet] = useState<'text' | 'ayah' | 'menu' | 'theme' | 'student' | 'lessons' | null>(null)
   const [stacks, setStacks] = useState({ undo: 0, redo: 0 })
 
   const pagesRef = useRef(pages)
@@ -189,10 +193,10 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
   const items = page.items
   const ink = useMemo(() => items.filter(isInk), [items])
   // Pictures stay under the words, and the pen is above everything.
-  const shown = useMemo(() => [...items.filter((i) => i.t === 'image'), ...items.filter((i) => i.t === 'text' || i.t === 'ayah')] as Shown[], [items])
+  const shown = useMemo(() => [...items.filter((i) => i.t === 'image' || i.t === 'slot'), ...items.filter((i) => i.t === 'text' || i.t === 'ayah')] as Shown[], [items])
 
   /** Puts a new thing in the middle, a little lower each time so they don't stack, and picks it to move. */
-  const place = (item: BoardItem) => {
+  const place = (item: BoardItem, keepSheet = false) => {
     if (boardSize(pagesRef.current) + JSON.stringify(item).length > BOARD_MAX_BYTES) {
       notify('السبورة دي اتملت. افتح صفحة جديدة أو امسح صورة.')
       return
@@ -200,7 +204,7 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
     setItems((list) => [...list, item])
     setSelected(item.id)
     setTool('move')
-    setSheet(null)
+    if (!keepSheet) setSheet(null)
   }
   /** Under the lowest thing already on the page (an ayah, then its rule under it), or back at the top when full. */
   const nextY = (h = 120) => {
@@ -210,25 +214,76 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
     return y + h > BOARD_H - 60 ? 200 : Math.round(y)
   }
 
-  const addText = (t: NewText) => {
-    const w = Math.min(900, Math.max(t.size * 1.2, t.text.length * t.size * 0.62 + 40))
-    place({
-      id: itemId(),
-      t: 'text',
-      x: Math.round((BOARD_W - w) / 2),
-      y: nextY(t.size * 1.6),
-      w: Math.round(w),
-      text: t.text,
-      size: t.size,
-      ...(t.color ? { color: t.color } : { ci }),
-      ...(t.bg ? { bg: t.bg } : {}),
-    })
+  /** The template place being filled (set when it is tapped, cleared when a sheet is opened another way). */
+  const filling = useRef<BoardSlot | null>(null)
+  const openSlot = (id: string) => {
+    const slot = pagesRef.current[pageIdx].items.find((i): i is BoardSlot => i.id === id && i.t === 'slot')
+    if (!slot) return
+    filling.current = slot
+    setSelected(null)
+    if (slot.kind === 'image') fileRef.current?.click()
+    else setSheet(slot.kind === 'ayah' ? 'ayah' : 'text')
   }
-  const addAyah = (s: number, a: number, to: number) => place({ id: itemId(), t: 'ayah', x: 50, y: nextY(200), w: 900, s, a, ...(to > a ? { to } : {}), size: 54 })
+  /** Puts what was picked in the place of the empty slot (same spot in the page's order). */
+  const fill = (item: BoardItem) => {
+    const slot = filling.current!
+    filling.current = null
+    setItems((list) => list.map((i) => (i.id === slot.id ? item : i)))
+    setSelected(null)
+    setSheet(null)
+  }
+  const openSheet = (s: 'text' | 'ayah') => {
+    filling.current = null
+    setSheet(s)
+  }
+
+  const addText = (t: NewText) => {
+    const slot = filling.current
+    if (slot)
+      return fill({
+        id: itemId(),
+        t: 'text',
+        x: slot.x,
+        y: slot.y,
+        w: slot.w,
+        text: t.text,
+        size: slot.size,
+        ...(t.color ? { color: t.color } : { ci }),
+        ...(t.bg ? { bg: t.bg } : {}),
+      })
+    const w = Math.min(900, Math.max(t.size * 1.2, t.text.length * t.size * 0.62 + 40))
+    place(
+      {
+        id: itemId(),
+        t: 'text',
+        x: Math.round((BOARD_W - w) / 2),
+        y: nextY(t.size * 1.6),
+        w: Math.round(w),
+        text: t.text,
+        size: t.size,
+        ...(t.color ? { color: t.color } : { ci }),
+        ...(t.bg ? { bg: t.bg } : {}),
+      },
+      t.keep,
+    )
+  }
+  const addAyah = (s: number, a: number, to: number, words?: AyahWords) => {
+    const extra = { ...(to > a ? { to } : {}), ...(words?.marks.length ? { marks: words.marks } : {}), ...(words?.from != null ? { from: words.from, until: words.until } : {}) }
+    const slot = filling.current
+    if (slot) return fill({ id: itemId(), t: 'ayah', x: slot.x, y: slot.y, w: slot.w, s, a, ...extra, size: slot.size })
+    place({ id: itemId(), t: 'ayah', x: 50, y: nextY(200), w: 900, s, a, ...extra, size: 54 })
+  }
 
   const pickImage = async (file: File) => {
     try {
       const img = await imageToDataUrl(file)
+      const slot = filling.current
+      if (slot) {
+        // Fitted inside the empty place, in its middle.
+        const r = Math.min(slot.w / img.w, slot.h / img.h)
+        const [w, h] = [Math.round(img.w * r), Math.round(img.h * r)]
+        return fill({ id: itemId(), t: 'image', x: Math.round(slot.x + (slot.w - w) / 2), y: Math.round(slot.y + (slot.h - h) / 2), w, h, src: img.src })
+      }
       const w = img.w >= img.h ? 900 : Math.round(((900 * img.w) / img.h) * 0.8)
       const h = Math.round((w * img.h) / img.w)
       place({ id: itemId(), t: 'image', x: Math.round((BOARD_W - w) / 2), y: nextY(h), w, h, src: img.src })
@@ -344,6 +399,14 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
     }
     rect.current = stageRef.current!.getBoundingClientRect()
     const p = at(e)
+    // A template's empty place: a tap fills it (with any tool but the hand and the eraser).
+    if (tool !== 'move' && tool !== 'eraser') {
+      const slot = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el instanceof HTMLElement && el.dataset.slot) as HTMLElement | undefined
+      if (slot) {
+        gesture.current = { kind: 'slot', pointerId: e.pointerId, id: slot.dataset.slot!, x: e.clientX, y: e.clientY }
+        return
+      }
+    }
     if (tool !== 'move') showRing(e)
     if (tool !== 'move' && tool !== 'laser') showLoupe(e)
     if (tool === 'laser') {
@@ -378,7 +441,7 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
 
   /** The lines and shapes drawn on this picture or ayah, as they are when it is picked up. */
   const drawnOn = (it: Shown): BoardInk[] => {
-    const h = it.t === 'image' ? it.h : (paperRef.current?.querySelector<HTMLElement>(`[data-item="${it.id}"]`)?.offsetHeight ?? 0)
+    const h = it.t === 'image' || it.t === 'slot' ? it.h : (paperRef.current?.querySelector<HTMLElement>(`[data-item="${it.id}"]`)?.offsetHeight ?? 0)
     return inkOn({ x: it.x, y: it.y, w: it.w, h }, ink)
   }
   const withAttached = (attached: BoardInk[], ox: number, oy: number, dx: number, dy: number, r = 1) => new Map(attached.map((a) => [a.id, fitInk(a, ox, oy, dx, dy, r)]))
@@ -414,7 +477,9 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
     }
     const p = at(e)
     if (g.kind === 'erase') eraseAt(p.x, p.y, g)
+    else if (g.kind === 'slot') return
     else if (g.kind === 'drag') {
+      g.moved = true
       const x = Math.round(Math.max(-200, Math.min(BOARD_W - 60, p.x - g.dx)))
       const y = Math.round(Math.max(0, Math.min(BOARD_H - 60, p.y - g.dy)))
       const moved = withAttached(g.attached, g.start.x, g.start.y, x - g.start.x, y - g.start.y)
@@ -423,7 +488,8 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
       const s = g.start
       const w = Math.round(Math.max(60, Math.min(BOARD_W * 1.2, s.w + (p.x - g.startX))))
       const r = w / s.w
-      const resized: BoardItem = s.t === 'image' ? { ...s, w, h: Math.round(s.h * r) } : { ...s, w, size: Math.max(16, Math.round(s.size * r)) }
+      const resized: BoardItem =
+        s.t === 'image' ? { ...s, w, h: Math.round(s.h * r) } : s.t === 'slot' ? { ...s, w, h: Math.round(s.h * r) } : { ...s, w, size: Math.max(16, Math.round(s.size * r)) }
       const grown = withAttached(g.attached, s.x, s.y, 0, 0, r)
       setItems((list) => list.map((i) => (i.id === g.id ? resized : (grown.get(i.id) ?? i))), false)
     }
@@ -436,6 +502,9 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
     if (e.pointerType !== 'mouse') showRing(e, false)
     showLoupe(e, false)
     if (g.kind === 'laser' && laserDot.current) laserDot.current.style.opacity = '0'
+    // A tap (not a drag) on an empty place opens what fills it; on lifting the finger, as phones only open the photo picker then.
+    const tapped = g.kind === 'slot' ? Math.hypot(e.clientX - g.x, e.clientY - g.y) < 12 && g.id : g.kind === 'drag' && !g.moved && g.start.t === 'slot' && g.id
+    if (tapped && e.type !== 'pointercancel') openSlot(tapped)
     if (g.kind === 'shape') {
       cancelAnimationFrame(g.frame)
       paintDraft(null)
@@ -484,6 +553,18 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
     setSheet(null)
     save()
     if (sid !== (studentId ?? null)) navigate(sid ? `/board/${sid}` : '/board', { replace: true })
+  }
+
+  /** Opens a ready lesson: its pages go after this one (or replace an empty board), and the first is shown. */
+  const openLesson = (lesson: BoardLesson) => {
+    const add = lesson.pages()
+    const cur = pagesRef.current
+    const empty = cur.every((p) => !p.items.length)
+    commit(empty ? add : [...cur.slice(0, pageIdx + 1), ...add, ...cur.slice(pageIdx + 1)])
+    setPageIdx(empty ? 0 : pageIdx + 1)
+    setSelected(null)
+    setTool('pen')
+    setSheet(null)
   }
 
   const exit = () => {
@@ -557,6 +638,9 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
                 ↷ رجّع اللي اتلغى
               </button>
             )}
+            <button type="button" role="menuitem" onClick={() => setSheet('lessons')}>
+              📚 دروس وقوالب
+            </button>
             <button type="button" role="menuitem" onClick={() => setSheet('theme')}>
               🎨 شكل السبورة
             </button>
@@ -686,9 +770,9 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
           <ToolBtn icon="🔴" label="مؤشر" on={tool === 'laser'} onClick={() => pickTool('laser')} />
           <ToolBtn icon="🧽" label="ممحاة" on={tool === 'eraser'} onClick={() => pickTool('eraser')} />
           <ToolBtn icon="✋" label="تحريك" on={tool === 'move'} onClick={() => pickTool('move')} />
-          <ToolBtn icon="🔤" label="نص" on={sheet === 'text'} onClick={() => setSheet('text')} />
-          <ToolBtn icon="📖" label="آية" on={sheet === 'ayah'} onClick={() => setSheet('ayah')} />
-          <ToolBtn icon="🖼️" label="صورة" on={false} onClick={() => fileRef.current?.click()} />
+          <ToolBtn icon="🔤" label="نص" on={sheet === 'text'} onClick={() => openSheet('text')} />
+          <ToolBtn icon="📖" label="آية" on={sheet === 'ayah'} onClick={() => openSheet('ayah')} />
+          <ToolBtn icon="🖼️" label="صورة" on={false} onClick={() => ((filling.current = null), fileRef.current?.click())} />
         </nav>
         <input
           ref={fileRef}
@@ -717,6 +801,7 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
         />
       )}
       {sheet === 'ayah' && <AyahSheet quran={quran} onPick={addAyah} onClose={() => setSheet(null)} />}
+      {sheet === 'lessons' && <LessonSheet lessons={BOARD_LESSONS} onPick={openLesson} onClose={() => setSheet(null)} />}
       {sheet === 'theme' && <ThemeSheet current={themeId} onPick={pickTheme} onClose={() => setSheet(null)} />}
       {sheet === 'student' && <StudentSheet students={students.items} current={studentId ?? null} withBoards={withBoards} onPick={pickStudent} onClose={() => setSheet(null)} />}
     </div>
@@ -735,6 +820,8 @@ function ToolBtn({ icon, label, on, onClick }: { icon: string; label: string; on
 function ColorDot({ c, on, pick }: { c: string; on: boolean; pick: () => void }) {
   return <button type="button" className={`board-color${on ? ' on' : ''}`} style={{ background: c }} onClick={pick} aria-label="لون" aria-pressed={on} />
 }
+
+const SLOT_ICON = { text: '✏️', ayah: '📖', image: '🖼️' }
 
 /** One drawn line or shape; it is not redrawn while other things on the page change. */
 const Ink = memo(function Ink({ s, color, plain }: { s: BoardInk; color: string; plain: boolean }) {
@@ -762,6 +849,14 @@ const Items = memo(function Items({ items, quran, theme, selected }: { items: Sh
 const ItemView = memo(function ItemView({ item, quran, theme, selected }: { item: Shown; quran?: QuranText; theme: BoardTheme; selected: boolean }) {
   const handle = selected ? <span className="board-handle" data-handle={item.id} /> : null
   const cls = `board-item${selected ? ' sel' : ''}`
+  if (item.t === 'slot')
+    return (
+      <div className={`${cls} board-slot`} data-item={item.id} data-slot={item.id} style={{ left: item.x, top: item.y, width: item.w, height: item.h }}>
+        <span aria-hidden="true">{SLOT_ICON[item.kind]}</span>
+        <b>{item.hint}</b>
+        {handle}
+      </div>
+    )
   if (item.t === 'image')
     return (
       <div className={cls} data-item={item.id} style={{ left: item.x, top: item.y, width: item.w, height: item.h }}>
@@ -771,14 +866,34 @@ const ItemView = memo(function ItemView({ item, quran, theme, selected }: { item
     )
   if (item.t === 'ayah') {
     const a = theme.ayah
+    const part = quran && (item.from != null || item.until != null || item.marks) ? ayahPieces(quran, item) : null
     return (
       <div
         className={`${cls} board-ayah`}
         data-item={item.id}
         style={{ left: item.x, top: item.y, width: item.w, fontSize: item.size, background: a.bg, borderColor: a.border, color: a.color }}
       >
-        {quran ? ayahRangeText(quran, item.s, item.a, item.to) : '…'}
-        <small style={{ fontSize: Math.max(20, item.size * 0.42), color: a.label }}>{SURAHS[item.s - 1][0]}</small>
+        {!quran
+          ? '…'
+          : part
+            ? part.pieces.map((p, i) => (
+                <span key={i}>
+                  {i > 0 && ' '}
+                  {p.c ? (
+                    <span className="board-mark" style={theme.dark ? { background: p.c, color: '#fff' } : { background: `${p.c}26`, color: p.c }}>
+                      {p.text}
+                    </span>
+                  ) : (
+                    p.text
+                  )}
+                </span>
+              ))
+            : ayahRangeText(quran, item.s, item.a, item.to)}
+        {part?.whole && ` ﴿${toArabicDigits(item.a)}﴾`}
+        <small style={{ fontSize: Math.max(20, item.size * 0.42), color: a.label }}>
+          {SURAHS[item.s - 1][0]}
+          {part && !part.whole && ` ${toArabicDigits(item.a)}`}
+        </small>
         {handle}
       </div>
     )
