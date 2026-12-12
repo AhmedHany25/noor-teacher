@@ -6,7 +6,7 @@ import { noteText } from '../../domain/tajweed'
 import { sortMistakes } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { noteLine, paletteFor, places, plain, QURAN, ring, star, UI, W, wrap, type CardInput } from './common'
+import { drawMark, markHeight, noteLine, paletteFor, places, plain, QURAN, ring, star, UI, W, wrap, type CardInput } from './common'
 
 export type Medal = 'gold' | 'silver' | 'bronze'
 
@@ -33,7 +33,8 @@ function writing(ctx: CanvasRenderingContext2D, input: CardInput, top: number, p
     ctx.fillText(s, x, yy)
     ctx.restore()
   }
-  let y = top + 60
+  if (paint) drawMark(ctx, input, (L + R) / 2, top - 30)
+  let y = top + 60 + markHeight(input)
 
   text(input.title || `مفكرة ${name}`, R, y, `800 58px ${UI}`, P.ink)
   y += 50

@@ -3,7 +3,7 @@
  * a ribbon that says «ممتاز 🏆», and «اللهم بارك، مفيش ولا غلطة النهارده». Made to feel like a win.
  */
 import { surahName } from '../../domain/quran'
-import { UI, W, centered, face, paletteFor, plain, star, type CardInput } from './common'
+import { drawMark, markHeight, UI, W, centered, face, paletteFor, plain, star, type CardInput } from './common'
 
 const CONFETTI = ['#ff5d73', '#ffd34d', '#4cc9f0', '#7bd389', '#b388ff', '#ff9f43']
 
@@ -79,25 +79,13 @@ export function stars(ctx: CanvasRenderingContext2D, input: CardInput, paint: bo
   const P = paletteFor(input)
   const t = (x: string) => plain(x, tone)
 
+  const top = markHeight(input)
   if (paint) {
     const g = ctx.createRadialGradient(W / 2, 330, 80, W / 2, 330, W)
     g.addColorStop(0, '#fff6c9')
     g.addColorStop(1, tone === 'playful' ? '#ffe9f0' : '#f7f3e8')
     ctx.fillStyle = g
     ctx.fillRect(0, 0, W, height)
-    // Sun rays behind the trophy.
-    ctx.save()
-    ctx.translate(W / 2, 330)
-    for (let i = 0; i < 24; i++) {
-      ctx.rotate((Math.PI * 2) / 24)
-      ctx.fillStyle = i % 2 ? 'rgba(255, 211, 77, 0.22)' : 'rgba(255, 255, 255, 0)'
-      ctx.beginPath()
-      ctx.moveTo(0, 0)
-      ctx.lineTo(-60, -620)
-      ctx.lineTo(60, -620)
-      ctx.fill()
-    }
-    ctx.restore()
     if (P.stickers) confetti(ctx, height)
     ctx.strokeStyle = P.gold
     ctx.lineWidth = 12
@@ -111,6 +99,24 @@ export function stars(ctx: CanvasRenderingContext2D, input: CardInput, paint: bo
       [W - 48, height - 48],
     ])
       star(ctx, x, y, 28, P.gold)
+    drawMark(ctx, input, W / 2, 60)
+  }
+  // Everything below moves down to make room for the emoji.
+  ctx.translate(0, top)
+  if (paint) {
+    // Sun rays behind the trophy.
+    ctx.save()
+    ctx.translate(W / 2, 330)
+    for (let i = 0; i < 24; i++) {
+      ctx.rotate((Math.PI * 2) / 24)
+      ctx.fillStyle = i % 2 ? 'rgba(255, 211, 77, 0.22)' : 'rgba(255, 255, 255, 0)'
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.lineTo(-60, -620)
+      ctx.lineTo(60, -620)
+      ctx.fill()
+    }
+    ctx.restore()
     trophy(ctx, W / 2, 190)
     face(ctx, W / 2 - 250, 330, 60, 'happy')
     face(ctx, W / 2 + 250, 330, 60, 'happy')
@@ -157,5 +163,5 @@ export function stars(ctx: CanvasRenderingContext2D, input: CardInput, paint: bo
     for (let i = 0; i < 5; i++) star(ctx, W / 2 - 200 + i * 100, y, i === 2 ? 44 : 32, '#ffc21a')
     centered(ctx, input.closing || 'كمّل كده، ربنا يزيدك حفظًا وإتقانًا', y + 90, `800 38px ${UI}`, P.ink)
   }
-  return y + 170
+  return y + 170 + top
 }

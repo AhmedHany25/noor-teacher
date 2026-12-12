@@ -6,7 +6,7 @@ import { noteText } from '../../domain/tajweed'
 import { sortMistakes } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { noteLine, paletteFor, QURAN, UI, W, places, plain, wrap, type CardInput } from './common'
+import { drawMark, markHeight, noteLine, paletteFor, QURAN, UI, W, places, plain, wrap, type CardInput } from './common'
 
 const MARGIN = 60
 const INNER = 50
@@ -20,7 +20,8 @@ function writing(ctx: CanvasRenderingContext2D, input: CardInput, top: number, p
   const L = MARGIN + INNER
   const mid = W / 2
   const mistakes = sortMistakes(input.mistakes)
-  let y = top + INNER + 50
+  if (paint) drawMark(ctx, input, mid, top + INNER - 20)
+  let y = top + INNER + 50 + markHeight(input)
 
   const center = (text: string, font: string, color: string) => {
     if (!paint) return

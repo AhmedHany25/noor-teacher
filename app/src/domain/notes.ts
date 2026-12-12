@@ -126,6 +126,40 @@ export function toggleWordMistake(list: Mistake[], m: Required<Pick<Mistake, 's'
   return existing?.type === m.type ? rest : [...rest, m]
 }
 
+/**
+ * When a mistake counts as «repeated»: the same word (or the same ayah) was wrong in at least `times`
+ * earlier lessons. `on: false` turns the mark off. `text` is what is written beside it.
+ */
+export type RepeatRule = { on: boolean; by: 'word' | 'ayah'; times: number; text: string }
+export const DEFAULT_REPEAT: RepeatRule = { on: true, by: 'ayah', times: 1, text: '⚠️⚠️ غلطة متكررة' }
+
+/** The saved rule with the defaults filled in. */
+export const repeatRule = (r?: Partial<RepeatRule>): RepeatRule => ({ ...DEFAULT_REPEAT, ...r, text: r?.text?.trim() || DEFAULT_REPEAT.text })
+
+/**
+ * Whether each of today's mistakes is repeated: counted in lessons before `date` only. By word, a mistake
+ * marked on a whole ayah (no word) is compared by ayah.
+ */
+export function repeatChecker(sessions: Session[], studentId: string, date: string, rule: RepeatRule): (m: Pick<Mistake, 's' | 'a' | 'w'>) => boolean {
+  if (!rule.on) return () => false
+  const ayahs = new Map<string, number>()
+  const words = new Map<string, number>()
+  for (const s of sessions) {
+    if (s.date >= date) continue
+    const seenA = new Set<string>()
+    const seenW = new Set<string>()
+    for (const x of s.notes?.[studentId]?.mistakes ?? []) {
+      seenA.add(`${x.s}:${x.a}`)
+      if (x.w !== undefined) seenW.add(`${x.s}:${x.a}:${x.w}`)
+    }
+    // Each lesson counts once, however many marks it had on the ayah.
+    for (const k of seenA) ayahs.set(k, (ayahs.get(k) ?? 0) + 1)
+    for (const k of seenW) words.set(k, (words.get(k) ?? 0) + 1)
+  }
+  const need = Math.max(1, rule.times)
+  return (m) => (rule.by === 'word' && m.w !== undefined ? (words.get(`${m.s}:${m.a}:${m.w}`) ?? 0) : (ayahs.get(`${m.s}:${m.a}`) ?? 0)) >= need
+}
+
 /** Ayahs with mistakes in two or more lessons, most frequent first. */
 export function repeatedMistakes(sessions: Session[], studentId: string): { s: number; a: number; count: number }[] {
   return [...mistakeCounts(sessions, studentId)]

@@ -47,8 +47,8 @@ function loadImage(src: string): Promise<HTMLImageElement | undefined> {
 
 /** Draws the picture in a built-in design, or in one of the teacher's own designs. */
 export async function studentCard(design: CardStyle | CardDesign, input: CardInput): Promise<Blob | null> {
-  // The hero notebook has its own medal and child, so no strip of emoji on top.
-  if (typeof design === 'string' && isHero(design)) return render(heroCard, { ...input, emoji: undefined, face: undefined, image: await loadImage(`/cards/${design}.webp`) })
+  // The hero notebook: a child with a gold, silver or bronze medal beside the page.
+  if (typeof design === 'string' && isHero(design)) return render(heroCard, { ...input, image: await loadImage(`/cards/${design}.webp`) })
   // No mistakes: the star certificate (unless the level picks another design). With mistakes: never (it is a celebration).
   if (input.mood === 'perfect') return render(stars, input)
   if (typeof design === 'string') return render(LAYOUTS[design === 'stars' ? 'notebook' : design], input)

@@ -1,13 +1,6 @@
 import { Link } from 'react-router'
 import { useAllStudents, useData } from '../data/data'
-import {
-  STATUS_TEXT,
-  lessonStatus,
-  quickRecord,
-  sessionId,
-  type AttendanceStatus,
-  type Session,
-} from '../domain/attendance'
+import { STATUS_TEXT, lessonStatus, quickRecord, sessionId, type AttendanceStatus, type Session } from '../domain/attendance'
 import { time12, type Group, type Occurrence } from '../domain/schedule'
 import { lessonLink } from '../domain/student'
 import { toArabicDigits } from '../lib/format'
@@ -58,14 +51,7 @@ export function LessonRow({
   const status = lessonStatus(session)
   const lessonHref = `/lessons/${o.groupId}/${o.date}`
   const href = linkTo ?? lessonHref
-  const classes = [
-    'lesson',
-    isNext && 'is-next',
-    o.cancelledBy && 'is-cancelled',
-    status && 'is-recorded',
-    focused && 'is-focus',
-    compact && 'is-compact',
-  ]
+  const classes = ['lesson', isNext && 'is-next', o.cancelledBy && 'is-cancelled', status && 'is-recorded', focused && 'is-focus', compact && 'is-compact']
     .filter(Boolean)
     .join(' ')
 
@@ -123,14 +109,7 @@ export function LessonRow({
         (group.studentIds.length === 1 ? (
           <span className="att" role="group" aria-label={`حضور ${title}`}>
             {STATUSES.map((s) => (
-              <button
-                key={s}
-                type="button"
-                className={`att-btn att-${s}`}
-                aria-pressed={status === s}
-                aria-label={`${title}: ${STATUS_TEXT[s]}`}
-                onClick={() => record(s)}
-              >
+              <button key={s} type="button" className={`att-btn att-${s}`} aria-pressed={status === s} aria-label={`${title}: ${STATUS_TEXT[s]}`} onClick={() => record(s)}>
                 <span aria-hidden="true">{ICONS[s]}</span> {STATUS_TEXT[s]}
               </button>
             ))}

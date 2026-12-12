@@ -6,7 +6,7 @@ import { noteText } from '../../domain/tajweed'
 import { sortMistakes, type Mistake } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { noteLine, paletteFor, QURAN, UI, W, centered, places, plain, wrap, type CardInput } from './common'
+import { drawMark, markHeight, noteLine, paletteFor, QURAN, UI, W, centered, places, plain, wrap, type CardInput } from './common'
 
 const L = 110
 const R = W - 110
@@ -44,6 +44,9 @@ export function mushafCard(ctx: CanvasRenderingContext2D, input: CardInput, pain
     }
   }
 
+  const top = markHeight(input)
+  if (paint) drawMark(ctx, input, W / 2, 80)
+  ctx.translate(0, top)
   let y = 150
   if (paint) {
     centered(ctx, input.title || `مراجعة ${name}`, y, `800 54px ${UI}`, green)
@@ -155,5 +158,5 @@ export function mushafCard(ctx: CanvasRenderingContext2D, input: CardInput, pain
   // «ورتل القرآن ترتيلا» (المزمل ٤), taken from the mushaf text itself so it is exact.
   const tartil = ayahOf?.(73, 4).slice(-3).join(' ')
   if (paint && tartil) centered(ctx, `﴿ ${tartil} ﴾`, y, `46px ${QURAN}`, green)
-  return y + 110
+  return y + 110 + top
 }

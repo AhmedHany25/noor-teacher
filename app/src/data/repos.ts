@@ -47,6 +47,10 @@ export type Profile = {
   /** The whiteboard look new boards start with (the last one picked). */
   boardTheme?: string
   /** The words on the mistakes picture by number of mistakes, and the sad face (see lib/cards Verdicts). */
+  /** When a mistake is marked «repeated» (lesson list and picture); see domain/notes RepeatRule. */
+  repeatRule?: { on?: boolean; by?: 'word' | 'ayah'; times?: number; text?: string }
+  /** Built-in picture designs the teacher hid. */
+  hiddenCardStyles?: string[]
   cardVerdicts?: {
     perfect?: string
     good?: string

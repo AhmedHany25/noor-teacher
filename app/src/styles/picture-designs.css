@@ -330,7 +330,7 @@
 /* The teacher's own designs. */
 .pd-designs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr));
   gap: 0.6rem;
   margin: 0;
   padding: 0;
@@ -436,4 +436,165 @@
 
 .settings-link small {
   color: var(--ink-muted);
+}
+
+.pd-subtitle {
+  margin: 0.4rem 0 0;
+  font-size: var(--step-0);
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.pd-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+/* An on/off row: the checkbox as a switch beside its words. */
+.pd-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  cursor: pointer;
+}
+
+.pd-switch input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 2.9rem;
+  height: 1.65rem;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--line);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.pd-switch input::after {
+  content: '';
+  position: absolute;
+  top: 0.2rem;
+  inset-inline-start: 0.2rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: inset-inline-start 0.15s ease;
+}
+
+.pd-switch input:checked {
+  background: var(--emerald);
+}
+
+.pd-switch input:checked::after {
+  inset-inline-start: 1.45rem;
+}
+
+.pd-switch input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.pd-switch > span {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.pd-switch small {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.pd-stepper-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.pd-sample {
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  border-radius: 12px;
+  background: #fffaf0;
+  color: #1f9a6a;
+  font-weight: 700;
+  font-size: var(--step--1);
+}
+
+.pd-sample b {
+  color: #c0392b;
+}
+
+.pd-choice:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pd-choice-used {
+  font-size: 0.65rem;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+/* Design tiles with their actions. */
+.pd-design-pic {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.pd-design-pic img {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+  object-position: right center;
+}
+
+.pd-design-pic .pd-design-dot {
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.pd-design-icon {
+  font-size: 2.4rem;
+}
+
+.pd-design-actions {
+  display: flex;
+  gap: 0.9rem;
+  margin-top: 0.15rem;
+}
+
+.pd-design-actions .link-btn {
+  font-size: var(--step--1);
+  text-decoration: none;
+}
+
+.pd-danger {
+  color: #c0392b !important;
+}
+
+.pd-design.is-off .pd-design-pic,
+.pd-design.is-off b {
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pd-switch input,
+  .pd-switch input::after {
+    transition: none;
+  }
 }

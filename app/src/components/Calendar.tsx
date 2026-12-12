@@ -26,13 +26,7 @@ export function Calendar({ selected, today, countOn, onSelect }: Props) {
 
   function dayButton(d: string, variant: 'week' | 'month') {
     const n = countOn(d)
-    const classes = [
-      'cal-day',
-      `cal-${variant}`,
-      d === today && 'is-today',
-      d === selected && 'is-selected',
-      variant === 'month' && d.slice(0, 7) !== month && 'is-outside',
-    ]
+    const classes = ['cal-day', `cal-${variant}`, d === today && 'is-today', d === selected && 'is-selected', variant === 'month' && d.slice(0, 7) !== month && 'is-outside']
       .filter(Boolean)
       .join(' ')
     return (

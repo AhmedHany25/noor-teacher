@@ -1,9 +1,20 @@
 import { noteText } from '../domain/tajweed'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { useData } from '../data/data'
+import { useData, useProfile } from '../data/data'
 import type { Session } from '../domain/attendance'
-import { HOMEWORK_TEXT, RATING_TEXT, mistakeCounts, previousHomework, suggestedStart, type HomeworkStatus, type LessonNote, type Mistake, type Rating } from '../domain/notes'
+import {
+  HOMEWORK_TEXT,
+  RATING_TEXT,
+  previousHomework,
+  repeatChecker,
+  repeatRule,
+  suggestedStart,
+  type HomeworkStatus,
+  type LessonNote,
+  type Mistake,
+  type Rating,
+} from '../domain/notes'
 import { ayahCount, surahName, validRange, type Position, type Range } from '../domain/quran'
 import { SURAHS } from '../domain/surahs'
 import { ayahWords } from '../domain/mushaf'
@@ -84,6 +95,7 @@ function RangeField({ legend, value, onChange, onRemove }: { legend: string; val
 /** Notes for one student who attended: memorisation, review, rating, homework. */
 export function LessonNotes({ session, student, sessions }: { session: Session; student: { id: string; name: string }; sessions: Session[] }) {
   const { repos, notify } = useData()
+  const { profile } = useProfile()
   const saved = session.notes?.[student.id]
   const prevHw = previousHomework(sessions, student.id, session.date)
 
@@ -95,11 +107,9 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
   const [note, setNote] = useState(saved?.note ?? '')
   const [error, setError] = useState('')
   const [mistakes, setMistakes] = useState<Mistake[]>(saved?.mistakes ?? [])
-  // Mistakes on each ayah in other lessons, to flag repeats.
-  const before = mistakeCounts(
-    sessions.filter((x) => x.id !== session.id),
-    student.id,
-  )
+  // Mistakes already made in earlier lessons, by the teacher's rule, to flag repeats.
+  const repeat = repeatRule(profile.repeatRule)
+  const isRepeated = repeatChecker(sessions, student.id, session.date, repeat)
 
   function save() {
     const m = rangeOf(mem)
@@ -161,7 +171,7 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
 
       <MushafLink session={session} studentId={student.id} draft={mem.fs ? mem : (rev ?? mem)} />
 
-      <MistakesField mistakes={mistakes} onChange={setMistakes} defaultSurah={mem.fs || (rev?.fs ?? '')} repeated={(m) => (before.get(`${m.s}:${m.a}`) ?? 0) > 0} />
+      <MistakesField mistakes={mistakes} onChange={setMistakes} defaultSurah={mem.fs || (rev?.fs ?? '')} repeated={isRepeated} repeatText={repeat.text} />
 
       <fieldset className="field">
         <legend>التقييم</legend>
@@ -220,11 +230,13 @@ function MistakesField({
   onChange,
   defaultSurah,
   repeated,
+  repeatText,
 }: {
   mistakes: Mistake[]
   onChange: (m: Mistake[]) => void
   defaultSurah: string
   repeated: (m: Mistake) => boolean
+  repeatText: string
 }) {
   const [surah, setSurah] = useState(defaultSurah)
   const [ayah, setAyah] = useState('')
@@ -256,7 +268,7 @@ function MistakesField({
                   {m.w !== undefined && quran && <span className="mistake-word"> «{ayahWords(quran, m.s, m.a)[m.w]?.text}»</span>}
                   {noteText(m) && <span className="mistake-note"> · {noteText(m)}</span>}
                 </span>
-                {repeated(m) && <span className="tag tag-warn">⚠️⚠️ غلطة متكررة</span>}
+                {repeated(m) && <span className="tag tag-warn">{repeatText}</span>}
                 <button type="button" className="link-btn" aria-label="حذف الخطأ" onClick={() => onChange(mistakes.filter((_, j) => j !== i))}>
                   ×
                 </button>

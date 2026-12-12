@@ -77,3 +77,26 @@ describe('word mistakes', () => {
     expect(toggleWordMistake(one, m)).toEqual([])
   })
 })
+
+describe('repeatChecker', () => {
+  const ses = (id: string, date: string, mistakes: { s: number; a: number; w?: number }[]) =>
+    ({ id, groupId: 'g', date, time: '09:00', kind: 'regular', attendance: {}, notes: { st: { mistakes: mistakes.map((m) => ({ ...m, type: 'hifz' })) } }, updatedAt: 1 }) as never
+  const sessions = [
+    ses('a', '2026-12-01', [
+      { s: 1, a: 2, w: 0 },
+      { s: 1, a: 2, w: 1 },
+    ]),
+    ses('b', '2026-12-04', [{ s: 1, a: 2, w: 0 }]),
+    ses('c', '2026-12-20', [{ s: 1, a: 5, w: 0 }]),
+  ]
+  it('counts earlier lessons only, each lesson once, by ayah or by word, from a number of times', async () => {
+    const { repeatChecker, repeatRule } = await import('./notes')
+    const byAyah = repeatChecker(sessions, 'st', '2026-12-10', repeatRule())
+    expect(byAyah({ s: 1, a: 2, w: 3 })).toBe(true)
+    expect(byAyah({ s: 1, a: 5, w: 0 })).toBe(false) // only in a later lesson
+    const byWord = repeatChecker(sessions, 'st', '2026-12-10', repeatRule({ by: 'word', times: 2 }))
+    expect(byWord({ s: 1, a: 2, w: 0 })).toBe(true)
+    expect(byWord({ s: 1, a: 2, w: 1 })).toBe(false)
+    expect(repeatChecker(sessions, 'st', '2026-12-10', repeatRule({ on: false }))({ s: 1, a: 2, w: 0 })).toBe(false)
+  })
+})

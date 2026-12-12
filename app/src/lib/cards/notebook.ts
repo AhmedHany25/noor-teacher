@@ -6,7 +6,7 @@ import { noteText } from '../../domain/tajweed'
 import { sortMistakes } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { noteLine, paletteFor, W, UI, QURAN, places, plain, ring, star, wrap, type CardInput } from './common'
+import { drawMark, markHeight, noteLine, paletteFor, W, UI, QURAN, places, plain, ring, star, wrap, type CardInput } from './common'
 
 const PAD = 70
 const RIGHT = W - 130 // text starts left of the red margin line (Arabic notebook: margin on the right)
@@ -19,6 +19,8 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
   const INK = P.ink
   const t = (x: string) => plain(x, tone)
   const mistakes = sortMistakes(input.mistakes)
+  // The emoji row takes two lines of the paper, so the writing stays on the lines.
+  const top = markHeight(input) ? LINE * 2 : 0
 
   if (paint) {
     // Paper, lines, margin and binder holes.
@@ -26,7 +28,7 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
     ctx.fillRect(0, 0, W, height)
     ctx.strokeStyle = 'rgba(90, 140, 220, 0.28)'
     ctx.lineWidth = 2
-    for (let y = 250; y < height - 20; y += LINE) {
+    for (let y = 250 + top; y < height - 20; y += LINE) {
       ctx.beginPath()
       ctx.moveTo(0, y)
       ctx.lineTo(W, y)
@@ -45,6 +47,9 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
       ctx.fill()
     }
   }
+
+  if (paint) drawMark(ctx, { ...input }, W / 2 - 40, 10)
+  ctx.translate(0, top)
 
   // Title and date.
   let y = 120
@@ -208,5 +213,5 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
     if (P.stickers) star(ctx, W - 140, y - 20, 22, '#ff9fb8')
     if (P.stickers) star(ctx, PAD + 20, y + 75, 18, '#8fd3c1')
   }
-  return y + 120
+  return y + 120 + top
 }

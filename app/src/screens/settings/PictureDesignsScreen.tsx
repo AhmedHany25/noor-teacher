@@ -4,7 +4,7 @@ import { PageHeader } from '../../components/PageHeader'
 import { useCardDesigns, useData, useProfile } from '../../data/data'
 import { BASE_TEXT, type CardDesign } from '../../domain/cardDesign'
 import { ayahWords } from '../../domain/mushaf'
-import type { Mistake } from '../../domain/notes'
+import { DEFAULT_REPEAT, repeatRule, type Mistake, type RepeatRule } from '../../domain/notes'
 import { CARD_STYLES, levelFor, levelsFrom, studentCard, type CardLevel, type CardStyle, type FaceKind } from '../../lib/cards'
 import { toArabicDigits } from '../../lib/format'
 import { useQuran } from '../../lib/quranText'
@@ -52,12 +52,27 @@ export function PictureDesignsScreen() {
   const save = (next: CardLevel[]) => repos.profile.patch({ cardVerdicts: { ...profile.cardVerdicts, levels: [...next].sort((a, b) => a.upTo - b.upTo) } })
   const change = (i: number, patch: Partial<CardLevel>) => save(levels.map((l, j) => (j === i ? { ...l, ...patch } : l)))
 
+  const hidden = profile.hiddenCardStyles ?? []
+  const builtIns = CARD_STYLES.filter((x) => x.id !== 'stars')
+  const thumbOf = (id: string): Pick<Choice, 'thumb' | 'icon'> => (id.startsWith('hero-') ? { thumb: `/cards/${id}.webp` } : { icon: id === 'mushaf' ? '📖' : '📒' })
   const choices: Choice[] = [
-    ...CARD_STYLES.filter((x) => x.id !== 'stars').map((x) =>
-      x.id.startsWith('hero-') ? { id: x.id, label: x.label, thumb: `/cards/${x.id}.webp` } : { id: x.id, label: x.label, icon: x.id === 'mushaf' ? '📖' : '📒' },
-    ),
+    ...builtIns
+      .filter((x) => !hidden.includes(x.id))
+      .map((x) => (x.id.startsWith('hero-') ? { id: x.id, label: x.label, thumb: `/cards/${x.id}.webp` } : { id: x.id, label: x.label, icon: x.id === 'mushaf' ? '📖' : '📒' })),
     ...designs.filter((x) => x.base !== 'stars').map((x) => ({ id: x.id, label: x.name, thumb: x.photo, dot: x.color ?? 'var(--emerald)' })),
   ]
+  /** Hides or shows a built-in design; a hidden one leaves the levels that used it. */
+  function toggleBuiltIn(id: string) {
+    const hide = !hidden.includes(id)
+    repos.profile.patch({ hiddenCardStyles: hide ? [...hidden, id] : hidden.filter((x) => x !== id) })
+    if (hide && levels.some((l) => l.design === id)) save(levels.map((l) => (l.design === id ? { ...l, design: '' } : l)))
+  }
+  const [deleting, setDeleting] = useState<string | null>(null)
+  function deleteDesign(id: string) {
+    repos.cardDesigns.remove(id)
+    if (levels.some((l) => l.design === id)) save(levels.map((l) => (l.design === id ? { ...l, design: '' } : l)))
+    setDeleting(null)
+  }
   const nameOf = (l: CardLevel, i: number) => (l.design ? (choices.find((c) => c.id === l.design)?.label ?? 'تصميم الطالب') : i === 0 ? 'شهادة النجوم' : 'تصميم الطالب')
 
   /** A new level just before the last one (the last keeps «or more»). */
@@ -92,7 +107,7 @@ export function PictureDesignsScreen() {
                     <b>{r.words}</b>
                     <span>
                       {nameOf(l, i)}
-                      {l.emoji && !l.design?.startsWith('hero-') && <span className="pd-emoji"> {l.emoji}</span>}
+                      {levelFor(i === 0 ? 0 : l.upTo, { levels }).emoji && <span className="pd-emoji"> {l.emoji}</span>}
                     </span>
                   </span>
                   <span className="pd-chevron" aria-hidden="true">
@@ -105,6 +120,7 @@ export function PictureDesignsScreen() {
                     index={i}
                     levels={levels}
                     choices={choices}
+                    usedBy={(id) => (id ? levels.findIndex((x, j) => j !== i && x.design === id) : -1)}
                     designs={designs}
                     onChange={(p) => change(i, p)}
                     onRemove={i > 0 && levels.length > 2 ? () => remove(i) : undefined}
@@ -130,17 +146,61 @@ export function PictureDesignsScreen() {
         </div>
       </section>
 
-      <section className="pd-block" aria-label="تصميماتك">
-        <h2 className="pd-title">تصميماتك</h2>
-        <p className="pd-hint">بكلامك ولونك، أو على خلفية من عندك (من Canva مثلًا). تقدر تختارها لأي مستوى فوق.</p>
+      <RepeatSection />
+
+      <section className="pd-block" aria-label="التصميمات">
+        <h2 className="pd-title">التصميمات</h2>
+        <p className="pd-hint">الجاهزة تقدر تخفيها، وتصميماتك (بكلامك ولونك، أو على خلفية من عندك) تعدلها أو تحذفها. أي تصميم ظاهر هنا تقدر تختاره لمستوى فوق.</p>
+
+        <h3 className="pd-subtitle">الجاهزة</h3>
         <ul className="pd-designs">
+          {builtIns.map((x) => {
+            const off = hidden.includes(x.id)
+            const t = thumbOf(x.id)
+            return (
+              <li key={x.id} className={`pd-design${off ? ' is-off' : ''}`}>
+                <span className="pd-design-pic">{t.thumb ? <img src={t.thumb} alt="" /> : <span className="pd-design-icon">{t.icon}</span>}</span>
+                <b>{x.label}</b>
+                <div className="pd-design-actions">
+                  <button type="button" className="link-btn" aria-pressed={off} onClick={() => toggleBuiltIn(x.id)}>
+                    {off ? 'إظهار' : 'إخفاء'}
+                  </button>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+
+        <h3 className="pd-subtitle">تصميماتك</h3>
+        <ul className="pd-designs" aria-label="تصميماتك">
           {designs.map((d) => (
-            <li key={d.id}>
-              <Link to={`/designs/${d.id}`} className="pd-design">
+            <li key={d.id} className="pd-design">
+              <span className="pd-design-pic">
                 {d.photo ? <img src={d.photo} alt="" /> : <span className="pd-design-dot" style={{ '--dot': d.color ?? 'var(--emerald)' } as React.CSSProperties} />}
-                <b>{d.name}</b>
-                <small>{BASE_TEXT[d.base]}</small>
-              </Link>
+              </span>
+              <b>{d.name}</b>
+              <small>{BASE_TEXT[d.base]}</small>
+              <div className="pd-design-actions">
+                {deleting === d.id ? (
+                  <>
+                    <button type="button" className="link-btn pd-danger" onClick={() => deleteDesign(d.id)}>
+                      أيوه، احذفه
+                    </button>
+                    <button type="button" className="link-btn" onClick={() => setDeleting(null)}>
+                      لأ
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Link to={`/designs/${d.id}`} className="link-btn" aria-label={`تعديل ${d.name}`}>
+                      تعديل
+                    </Link>
+                    <button type="button" className="link-btn pd-danger" aria-label={`حذف ${d.name}`} onClick={() => setDeleting(d.id)}>
+                      حذف
+                    </button>
+                  </>
+                )}
+              </div>
             </li>
           ))}
           <li>
@@ -162,10 +222,13 @@ function LevelEditor(props: {
   levels: CardLevel[]
   choices: Choice[]
   designs: CardDesign[]
+  /** The other level already using a design (-1: none), since each design belongs to one level. */
+  usedBy: (id: string) => number
   onChange: (p: Partial<CardLevel>) => void
   onRemove?: () => void
 }) {
   const { level: l, index: i, levels } = props
+  const show = l.showEmoji ?? !l.design?.startsWith('hero-')
   const { quran } = useQuran()
   const last = i === levels.length - 1
   const min = i === 0 ? 0 : levels[i - 1].upTo + 1
@@ -238,21 +301,26 @@ function LevelEditor(props: {
             التصميم
           </span>
           <div className="pd-choices" ref={strip} role="radiogroup" aria-labelledby={`pd-d-${i}`}>
-            {[{ id: '', label: i === 0 ? 'شهادة النجوم' : 'تصميم الطالب', icon: i === 0 ? '🏆' : '👤' } as Choice, ...props.choices].map((c) => (
-              <button
-                key={c.id || 'none'}
-                type="button"
-                role="radio"
-                aria-checked={(l.design ?? '') === c.id}
-                className="pd-choice"
-                onClick={() => props.onChange({ design: c.id })}
-              >
-                <span className="pd-choice-thumb">
-                  {c.thumb ? <img src={c.thumb} alt="" /> : c.icon ? <span>{c.icon}</span> : <span className="pd-design-dot" style={{ background: c.dot }} />}
-                </span>
-                <span className="pd-choice-name">{c.label}</span>
-              </button>
-            ))}
+            {[{ id: '', label: i === 0 ? 'شهادة النجوم' : 'تصميم الطالب', icon: i === 0 ? '🏆' : '👤' } as Choice, ...props.choices].map((c) => {
+              const other = props.usedBy(c.id)
+              return (
+                <button
+                  key={c.id || 'none'}
+                  type="button"
+                  role="radio"
+                  aria-checked={(l.design ?? '') === c.id}
+                  disabled={other >= 0}
+                  className="pd-choice"
+                  onClick={() => props.onChange({ design: c.id })}
+                >
+                  <span className="pd-choice-thumb">
+                    {c.thumb ? <img src={c.thumb} alt="" /> : c.icon ? <span>{c.icon}</span> : <span className="pd-design-dot" style={{ background: c.dot }} />}
+                  </span>
+                  <span className="pd-choice-name">{c.label}</span>
+                  {other >= 0 && <span className="pd-choice-used">مع {range(levels, other).words}</span>}
+                </button>
+              )
+            })}
           </div>
         </div>
 
@@ -261,30 +329,33 @@ function LevelEditor(props: {
           <input value={l.text} onChange={(e) => props.onChange({ text: e.target.value })} placeholder="مثلًا: أحسنت، بارك الله فيك" />
         </label>
 
-        {l.design?.startsWith('hero-') ? (
-          <p className="pd-hint">«مفكرة البطل» فيها رسمة الطفل والميدالية، فمش محتاجة إيموجي ولا وش.</p>
-        ) : (
-          <>
-            <div className="pd-pair">
-              <label className="pd-field">
-                <span className="pd-label">الإيموجي</span>
-                <input value={l.emoji} onChange={(e) => props.onChange({ emoji: e.target.value })} placeholder="🥇🎊" />
-              </label>
-              <div className="pd-field">
-                <span className="pd-label" id={`pd-f-${i}`}>
-                  الوش
-                </span>
-                <div className="pd-faces" role="radiogroup" aria-labelledby={`pd-f-${i}`}>
-                  {FACES.map((f) => (
-                    <button key={f.id} type="button" role="radio" aria-checked={l.face === f.id} onClick={() => props.onChange({ face: f.id })}>
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
+        <label className="pd-switch">
+          <input type="checkbox" checked={show} onChange={(e) => props.onChange({ showEmoji: e.target.checked })} />
+          <span>
+            <b>إيموجي ووش فوق في الصورة</b>
+            <small>بيتحطوا جوه التصميم في أوله، والكلام بينزل تحتهم</small>
+          </span>
+        </label>
+
+        {show && (
+          <div className="pd-pair">
+            <label className="pd-field">
+              <span className="pd-label">الإيموجي</span>
+              <input value={l.emoji} onChange={(e) => props.onChange({ emoji: e.target.value })} placeholder="🥇🎊" />
+            </label>
+            <div className="pd-field">
+              <span className="pd-label" id={`pd-f-${i}`}>
+                الوش
+              </span>
+              <div className="pd-faces" role="radiogroup" aria-labelledby={`pd-f-${i}`}>
+                {FACES.map((f) => (
+                  <button key={f.id} type="button" role="radio" aria-checked={l.face === f.id} onClick={() => props.onChange({ face: f.id })}>
+                    {f.label}
+                  </button>
+                ))}
               </div>
             </div>
-            <p className="pd-hint">الإيموجي والوش بيظهروا في شريط فوق الصورة.</p>
-          </>
+          </div>
         )}
 
         {props.onRemove && (
@@ -294,5 +365,67 @@ function LevelEditor(props: {
         )}
       </div>
     </div>
+  )
+}
+
+/** When a mistake counts as repeated, and what the picture and the lesson list write beside it. */
+function RepeatSection() {
+  const { repos } = useData()
+  const { profile } = useProfile()
+  const r = repeatRule(profile.repeatRule)
+  const set = (p: Partial<RepeatRule>) => repos.profile.patch({ repeatRule: { ...profile.repeatRule, ...p } })
+  return (
+    <section className="pd-block" aria-label="الغلطة المتكررة">
+      <h2 className="pd-title">الغلطة المتكررة</h2>
+      <div className="pd-card">
+        <label className="pd-switch">
+          <input type="checkbox" checked={r.on} onChange={(e) => set({ on: e.target.checked })} />
+          <span>
+            <b>علّم على الغلطة لو اتكررت</b>
+            <small>في الصورة جنب الملاحظة، وفي أخطاء الحصة</small>
+          </span>
+        </label>
+        {r.on && (
+          <>
+            <div className="pd-field">
+              <span className="pd-label" id="pd-rep-by">
+                تتحسب متكررة لو
+              </span>
+              <div className="pd-faces" role="radiogroup" aria-labelledby="pd-rep-by">
+                <button type="button" role="radio" aria-checked={r.by === 'word'} onClick={() => set({ by: 'word' })}>
+                  نفس الكلمة
+                </button>
+                <button type="button" role="radio" aria-checked={r.by === 'ayah'} onClick={() => set({ by: 'ayah' })}>
+                  نفس الآية
+                </button>
+              </div>
+            </div>
+            <div className="pd-field">
+              <span className="pd-label">غلط فيها قبل كده في</span>
+              <div className="pd-stepper-row">
+                <div className="pd-stepper">
+                  <button type="button" aria-label="أقل" disabled={r.times <= 1} onClick={() => set({ times: r.times - 1 })}>
+                    −
+                  </button>
+                  <output aria-live="polite">{n(r.times)}</output>
+                  <button type="button" aria-label="أكتر" disabled={r.times >= 5} onClick={() => set({ times: r.times + 1 })}>
+                    +
+                  </button>
+                </div>
+                <span>{r.times === 1 ? 'حصة أو أكتر' : r.times === 2 ? 'حصتين أو أكتر' : 'حصص أو أكتر'}</span>
+              </div>
+            </div>
+            <label className="pd-field">
+              <span className="pd-label">العلامة</span>
+              <input value={profile.repeatRule?.text ?? r.text} onChange={(e) => set({ text: e.target.value })} placeholder={DEFAULT_REPEAT.text} />
+            </label>
+            <p className="pd-sample" aria-label="شكلها">
+              <span>📝 ملاحظة: مد بمقدار ٤ حركات</span> <b>{r.text}</b>
+            </p>
+            <p className="pd-hint">بتتحسب من الحصص اللي قبل الحصة دي بس. {r.by === 'word' ? 'الغلطة المتسجلة على آية كاملة من غير كلمة بتتقارن بالآية.' : ''}</p>
+          </>
+        )}
+      </div>
+    </section>
   )
 }

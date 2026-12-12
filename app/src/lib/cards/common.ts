@@ -20,11 +20,12 @@ export type CardInput = {
   compare?: string
   /** «sad»: many mistakes, the line turns red. */
   mood?: Mood
-  /** The level's emoji and face, in a strip at the top of the picture. */
+  /** The level's emoji and face, drawn inside the design at its top. */
   emoji?: string
   face?: FaceKind
-  /** Whether this mistake's ayah was already wrong in an earlier lesson. */
+  /** Whether this mistake was already made in earlier lessons (the teacher's rule), and what to write beside it. */
   repeated?: (m: Mistake) => boolean
+  repeatText?: string
   /** From the teacher's own design: heading and closing line (names already filled in), main colour, stickers. */
   title?: string
   closing?: string
@@ -163,11 +164,8 @@ export async function render(layout: Layout, input: CardInput, minHeight = 900):
     ctx.textBaseline = 'alphabetic'
   }
   prep()
-  const top = input.emoji || input.face === 'happy' || input.face === 'sad' ? BAND : 0
   const height = Math.max(minHeight, Math.ceil(layout(ctx, input, false, 0)))
-  canvas.height = height + top
-  if (top) band(ctx, input)
-  ctx.translate(0, top)
+  canvas.height = height
   prep()
   layout(ctx, input, true, height)
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'))
@@ -179,7 +177,14 @@ export type FaceKind = 'happy' | 'sad' | 'none'
 
 /** One level of the mistakes picture: up to `upTo` mistakes (the last level: any number above the one before). */
 /** `design`: the picture's design for this level (a built-in one or the teacher's own id); empty = the student's design. */
-export type CardLevel = { upTo: number; text: string; emoji: string; face: FaceKind; design?: string }
+export type CardLevel = {
+  upTo: number
+  text: string
+  emoji: string
+  face: FaceKind
+  design?: string
+  /** Emoji and face at the top of the design; unset: on, except on the hero notebook (it has its own medal). */ showEmoji?: boolean
+}
 
 /** The older settings (words for 4 moods, «أحسنت» up to `goodMax`, the sad face), and the levels that replaced them. */
 export type Verdicts = { perfect?: string; good?: string; ok?: string; sad?: string; goodMax?: number; sadFace?: boolean; levels?: CardLevel[] }
@@ -209,36 +214,35 @@ export function levelFor(mistakes: number, v: Verdicts = {}): { level: CardLevel
   const levels = levelsFrom(v)
   const level = levels.find((l) => mistakes <= l.upTo) ?? levels[levels.length - 1]
   const mood: Mood = mistakes === 0 ? 'perfect' : level.face === 'sad' ? 'sad' : 'good'
-  return { level, mood, compare: level.text.trim(), emoji: level.emoji.trim(), face: level.face, design: level.design || undefined }
+  const show = level.showEmoji ?? !level.design?.startsWith('hero-')
+  return { level, mood, compare: level.text.trim(), emoji: show ? level.emoji.trim() : '', face: show ? level.face : 'none', design: level.design || undefined }
 }
 
-/** Height of the strip at the top of the picture with the level's face and emoji. */
-export const BAND = 180
+/** Room the level's emoji and face take at the top of a design (0 when the level shows none). */
+export const markHeight = (input: CardInput) => (input.emoji || input.face === 'happy' || input.face === 'sad' ? MARK_H : 0)
+const MARK_H = 150
 
-/** The strip at the top: the face (if any) beside the emoji, centred. */
-function band(ctx: CanvasRenderingContext2D, input: CardInput) {
-  const P = paletteFor(input)
+/** The level's face beside its emoji, centred on `cx`, inside the design from `top` down. */
+export function drawMark(ctx: CanvasRenderingContext2D, input: CardInput, cx: number, top: number) {
+  if (!markHeight(input)) return
+  const mid = top + MARK_H / 2
   ctx.save()
-  ctx.fillStyle = P.paper
-  ctx.fillRect(0, 0, W, BAND)
-  ctx.fillStyle = input.face === 'sad' ? 'rgba(224, 82, 77, 0.1)' : 'rgba(242, 182, 50, 0.16)'
-  ctx.fillRect(0, 0, W, BAND)
   ctx.direction = 'ltr'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
   ctx.font = `84px ${EMOJI}`
   const emoji = input.emoji ?? ''
   const ew = emoji ? ctx.measureText(emoji).width : 0
-  const fr = 62
+  const fr = 58
   const hasFace = input.face === 'happy' || input.face === 'sad'
-  const total = ew + (hasFace ? fr * 2 + (ew ? 30 : 0) : 0)
-  let x = (W - total) / 2
+  const total = ew + (hasFace ? fr * 2 + (ew ? 26 : 0) : 0)
+  let x = cx - total / 2
   if (hasFace) {
-    face(ctx, x + fr, BAND / 2, fr, input.face as 'happy' | 'sad')
-    x += fr * 2 + 30
+    face(ctx, x + fr, mid, fr, input.face as 'happy' | 'sad')
+    x += fr * 2 + 26
   }
   ctx.fillStyle = '#222'
-  if (emoji) ctx.fillText(emoji, x, BAND / 2 + 6)
+  if (emoji) ctx.fillText(emoji, x, mid + 6)
   ctx.restore()
 }
 
@@ -249,7 +253,7 @@ export const REPEATED = '⚠️⚠️ غلطة متكررة'
 
 /** The mistake's note line for the picture: the note (emoji dropped on calm colours) and the repeat warning. */
 export function noteLine(input: CardInput, m: Mistake, note: string | undefined, prefix = '📝 '): string {
-  const rep = input.repeated?.(m) ? REPEATED : ''
+  const rep = input.repeated?.(m) ? input.repeatText || REPEATED : ''
   const n = note ? plain(`${prefix}${note}`, input.tone) : ''
   return [n, rep].filter(Boolean).join('  ')
 }

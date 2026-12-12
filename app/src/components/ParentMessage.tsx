@@ -3,7 +3,7 @@ import { useCardDesigns, useData, useProfile, useSessions } from '../data/data'
 import type { Session } from '../domain/attendance'
 import { DEFAULT_TIME_ZONE } from '../domain/countries'
 import { parentMessage } from '../domain/message'
-import { mistakeCounts, previousMistakeCount } from '../domain/notes'
+import { previousMistakeCount, repeatChecker, repeatRule } from '../domain/notes'
 import { noteKinds } from '../domain/tajweed'
 import { ayahWords } from '../domain/mushaf'
 import { whatsappNumber, type Student } from '../domain/student'
@@ -23,12 +23,10 @@ export function ParentMessage({ session, student }: { session: Session; student:
   const wordOf = quran ? (s: number, a: number, w: number) => ayahWords(quran, s, a)[w]?.text : undefined
   const { items: sessions } = useSessions()
   const previous = previousMistakeCount(sessions, student.id, session.date)
-  // Ayahs this student got wrong in earlier lessons: their mistakes today are marked «متكررة».
-  const earlier = mistakeCounts(
-    sessions.filter((x) => x.date < session.date),
-    student.id,
-  )
   const { profile } = useProfile()
+  // Mistakes already made in earlier lessons (the teacher's rule) get the «repeated» mark.
+  const repeat = repeatRule(profile.repeatRule)
+  const isRepeated = repeatChecker(sessions, student.id, session.date, repeat)
   const generated = parentMessage({ name: student.name, dateText: longDate(session.date), status, note, wordOf, previous, kinds: noteKinds(profile.noteKinds) })
   // Attended: a picture of the places, or the star certificate when there was no mistake at all.
   const hasMarks = status === 'p'
@@ -37,7 +35,8 @@ export function ParentMessage({ session, student }: { session: Session; student:
   const [cardError, setCardError] = useState('')
   const { items: designs } = useCardDesigns()
   // A built-in design, or one of the teacher's own; a deleted own design falls back to the notebook.
-  const known = (id?: string): id is string => !!id && (CARD_STYLES.some((x) => x.id === id) || designs.some((x) => x.id === id))
+  const builtIns = CARD_STYLES.filter((x) => !profile.hiddenCardStyles?.includes(x.id))
+  const known = (id?: string): id is string => !!id && (builtIns.some((x) => x.id === id) || designs.some((x) => x.id === id))
   // The design set in settings for today's number of mistakes comes first, then the student's own.
   const levelDesign = levelFor(note?.mistakes?.length ?? 0, profile.cardVerdicts).design
   const [picked, setPicked] = useState<string | null>(null)
@@ -65,7 +64,8 @@ export function ParentMessage({ session, student }: { session: Session; student:
         const v = levelFor(mistakes.length, profile.cardVerdicts)
         return { compare: v.compare, mood: v.mood, emoji: v.emoji, face: v.face }
       })(),
-      repeated: (m: { s: number; a: number }) => (earlier.get(`${m.s}:${m.a}`) ?? 0) > 0,
+      repeated: isRepeated,
+      repeatText: repeat.text,
     }
     const own = designs.find((x) => x.id === look.style)
     const blob = await studentCard(own ?? (look.style as CardStyle), input)
@@ -133,7 +133,7 @@ export function ParentMessage({ session, student }: { session: Session; student:
           {!perfect && (
             <div className="card-looks">
               <div className="card-look" role="group" aria-label="شكل الصورة">
-                {[...CARD_STYLES.filter((x) => x.id !== 'stars'), ...designs.filter((x) => x.base !== 'stars').map((x) => ({ id: x.id, label: x.name }))].map((x) => (
+                {[...builtIns.filter((x) => x.id !== 'stars'), ...designs.filter((x) => x.base !== 'stars').map((x) => ({ id: x.id, label: x.name }))].map((x) => (
                   <button key={x.id} type="button" aria-pressed={style === x.id} onClick={() => setLook({ style: x.id, tone })}>
                     {x.label}
                   </button>
