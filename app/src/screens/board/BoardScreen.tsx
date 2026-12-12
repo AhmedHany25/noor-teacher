@@ -9,6 +9,8 @@ import {
   ayahRangeText,
   boardIdFor,
   boardSize,
+  fitInk,
+  inkOn,
   isInk,
   itemId,
   shapePath,
@@ -42,6 +44,10 @@ const SHAPES: [ShapeKind, string, string][] = [
 ]
 /** How long the pointer's red trail stays on the screen. */
 const LASER_MS = 700
+/** The magnifier above the finger: its size on screen, and how much bigger than the page it shows. */
+const LOUPE = 130
+const LOUPE_ZOOM = 2.2
+const LENS_KEY = 'noor.board.lens'
 const WIDTHS = [4, 9, 16]
 const HL_WIDTH = 30
 const ERASE_R = 22
@@ -51,8 +57,8 @@ type Gesture =
   | { kind: 'shape'; pointerId: number; shape: BoardShape; frame: number }
   | { kind: 'laser'; pointerId: number }
   | { kind: 'erase'; pointerId: number; recorded: boolean; x: number; y: number }
-  | { kind: 'drag'; pointerId: number; id: string; dx: number; dy: number }
-  | { kind: 'resize'; pointerId: number; id: string; startX: number; start: Shown }
+  | { kind: 'drag'; pointerId: number; id: string; dx: number; dy: number; start: Shown; attached: BoardInk[] }
+  | { kind: 'resize'; pointerId: number; id: string; startX: number; start: Shown; attached: BoardInk[] }
 
 const inkColor = (s: BoardInk, t: BoardTheme) => (s.t === 'shape' ? t.pens[s.ci] : s.tool === 'hl' ? hlColor(s.ci ?? 0, t.dark) : s.ci != null ? t.pens[s.ci] : (s.color ?? t.text))
 const inkPath = (s: BoardInk) => (s.t === 'shape' ? shapePath(s) : strokePath(s.pts))
@@ -107,6 +113,11 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
   const stageRef = useRef<HTMLDivElement>(null)
   const areaRef = useRef<HTMLDivElement>(null)
   const draftRef = useRef<SVGPathElement>(null)
+  const paperRef = useRef<HTMLDivElement>(null)
+  const loupeRef = useRef<HTMLDivElement>(null)
+  const loupeInner = useRef<HTMLDivElement>(null)
+  const loupeDraft = useRef<SVGPathElement>(null)
+  const [lens, setLens] = useState(() => localStorage.getItem(LENS_KEY) !== 'off')
   const ringRef = useRef<HTMLDivElement>(null)
   const laserRef = useRef<SVGPathElement>(null)
   const laserDot = useRef<HTMLDivElement>(null)
@@ -194,7 +205,7 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
   /** Under the lowest thing already on the page (an ayah, then its rule under it), or back at the top when full. */
   const nextY = (h = 120) => {
     let bottom = 0
-    stageRef.current?.querySelectorAll<HTMLElement>('[data-item]').forEach((el) => (bottom = Math.max(bottom, el.offsetTop + el.offsetHeight)))
+    paperRef.current?.querySelectorAll<HTMLElement>('[data-item]').forEach((el) => (bottom = Math.max(bottom, el.offsetTop + el.offsetHeight)))
     const y = bottom ? bottom + 40 : 200
     return y + h > BOARD_H - 60 ? 200 : Math.round(y)
   }
@@ -247,16 +258,45 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
 
   /** The line being drawn is painted straight on its own path, without re-rendering the page. */
   const paintDraft = (s: BoardInk | null) => {
-    const el = draftRef.current
-    if (!el) return
-    if (!s) {
-      el.setAttribute('d', '')
+    for (const el of [draftRef.current, loupeDraft.current]) {
+      if (!el) continue
+      if (!s) {
+        el.setAttribute('d', '')
+        continue
+      }
+      el.setAttribute('d', inkPath(s))
+      el.setAttribute('stroke', inkColor(s, theme))
+      el.setAttribute('stroke-width', String(s.w))
+      el.setAttribute('class', s.t === 'stroke' && s.tool === 'hl' && !theme.dark ? 'hl' : '')
+    }
+  }
+
+  /**
+   * The magnifier: a round, zoomed-in view of the spot under the finger, shown just above it (below it near
+   * the top), so the word under the finger is never hidden. Only its position changes as the finger moves.
+   */
+  const showLoupe = (e: { clientX: number; clientY: number }, on = true) => {
+    const box = loupeRef.current
+    const inner = loupeInner.current
+    const r = rect.current
+    if (!box || !inner || !r) return
+    if (!on) {
+      box.style.opacity = '0'
       return
     }
-    el.setAttribute('d', inkPath(s))
-    el.setAttribute('stroke', inkColor(s, theme))
-    el.setAttribute('stroke-width', String(s.w))
-    el.setAttribute('class', s.t === 'stroke' && s.tool === 'hl' && !theme.dark ? 'hl' : '')
+    const sx = e.clientX - r.left
+    const sy = e.clientY - r.top
+    const z = k * LOUPE_ZOOM
+    const left = Math.max(0, Math.min(r.width - LOUPE, sx - LOUPE / 2))
+    const top = sy > LOUPE + 60 ? sy - LOUPE - 50 : sy + 60
+    box.style.opacity = '1'
+    box.style.transform = `translate(${left}px, ${top}px)`
+    inner.style.transform = `translate(${LOUPE / 2 - (sx / k) * z}px, ${LOUPE / 2 - (sy / k) * z}px) scale(${z})`
+  }
+  const toggleLens = () => {
+    localStorage.setItem(LENS_KEY, lens ? 'off' : 'on')
+    setLens(!lens)
+    setSheet(null)
   }
 
   /** A ring around the finger (bigger than the finger, in the pen's colour), so you see where the line goes. */
@@ -305,6 +345,7 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
     rect.current = stageRef.current!.getBoundingClientRect()
     const p = at(e)
     if (tool !== 'move') showRing(e)
+    if (tool !== 'move' && tool !== 'laser') showLoupe(e)
     if (tool === 'laser') {
       gesture.current = { kind: 'laser', pointerId: e.pointerId }
       laserTo(e)
@@ -330,10 +371,17 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
       setSelected(it.id)
       remember()
       gesture.current = hit?.dataset.handle
-        ? { kind: 'resize', pointerId: e.pointerId, id: it.id, startX: p.x, start: it }
-        : { kind: 'drag', pointerId: e.pointerId, id: it.id, dx: p.x - it.x, dy: p.y - it.y }
+        ? { kind: 'resize', pointerId: e.pointerId, id: it.id, startX: p.x, start: it, attached: drawnOn(it) }
+        : { kind: 'drag', pointerId: e.pointerId, id: it.id, dx: p.x - it.x, dy: p.y - it.y, start: it, attached: drawnOn(it) }
     }
   }
+
+  /** The lines and shapes drawn on this picture or ayah, as they are when it is picked up. */
+  const drawnOn = (it: Shown): BoardInk[] => {
+    const h = it.t === 'image' ? it.h : (paperRef.current?.querySelector<HTMLElement>(`[data-item="${it.id}"]`)?.offsetHeight ?? 0)
+    return inkOn({ x: it.x, y: it.y, w: it.w, h }, ink)
+  }
+  const withAttached = (attached: BoardInk[], ox: number, oy: number, dx: number, dy: number, r = 1) => new Map(attached.map((a) => [a.id, fitInk(a, ox, oy, dx, dy, r)]))
 
   const onMove = (e: React.PointerEvent) => {
     const g = gesture.current
@@ -343,6 +391,7 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
     }
     if (!g || g.pointerId !== e.pointerId) return
     if (tool !== 'move') showRing(e)
+    if (tool !== 'move' && tool !== 'laser') showLoupe(e)
     if (g.kind === 'laser') return laserTo(e)
     if (g.kind === 'shape') {
       const p = at(e)
@@ -368,13 +417,15 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
     else if (g.kind === 'drag') {
       const x = Math.round(Math.max(-200, Math.min(BOARD_W - 60, p.x - g.dx)))
       const y = Math.round(Math.max(0, Math.min(BOARD_H - 60, p.y - g.dy)))
-      setItems((list) => list.map((i) => (i.id === g.id && !isInk(i) ? { ...i, x, y } : i)), false)
+      const moved = withAttached(g.attached, g.start.x, g.start.y, x - g.start.x, y - g.start.y)
+      setItems((list) => list.map((i) => (i.id === g.id && !isInk(i) ? { ...i, x, y } : (moved.get(i.id) ?? i))), false)
     } else {
       const s = g.start
       const w = Math.round(Math.max(60, Math.min(BOARD_W * 1.2, s.w + (p.x - g.startX))))
       const r = w / s.w
       const resized: BoardItem = s.t === 'image' ? { ...s, w, h: Math.round(s.h * r) } : { ...s, w, size: Math.max(16, Math.round(s.size * r)) }
-      setItems((list) => list.map((i) => (i.id === g.id ? resized : i)), false)
+      const grown = withAttached(g.attached, s.x, s.y, 0, 0, r)
+      setItems((list) => list.map((i) => (i.id === g.id ? resized : (grown.get(i.id) ?? i))), false)
     }
   }
 
@@ -383,6 +434,7 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
     if (!g || g.pointerId !== e.pointerId) return
     gesture.current = null
     if (e.pointerType !== 'mouse') showRing(e, false)
+    showLoupe(e, false)
     if (g.kind === 'laser' && laserDot.current) laserDot.current.style.opacity = '0'
     if (g.kind === 'shape') {
       cancelAnimationFrame(g.frame)
@@ -508,6 +560,9 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
             <button type="button" role="menuitem" onClick={() => setSheet('theme')}>
               🎨 شكل السبورة
             </button>
+            <button type="button" role="menuitem" onClick={toggleLens}>
+              🔍 عدسة فوق الصباع: {lens ? 'شغالة' : 'مقفولة'}
+            </button>
             <button type="button" role="menuitem" onClick={clearPage} disabled={!items.length}>
               🧹 امسح الصفحة دي
             </button>
@@ -534,7 +589,7 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
           aria-label="السبورة"
           role="application"
         >
-          <div className={`board-paper${theme.dark ? ' dark' : ''}`} style={{ transform: `scale(${k})`, background: theme.paper, boxShadow: theme.frame }}>
+          <div ref={paperRef} className={`board-paper${theme.dark ? ' dark' : ''}`} style={{ transform: `scale(${k})`, background: theme.paper, boxShadow: theme.frame }}>
             <Decor theme={theme} bg={page.bg} />
             <Items items={shown} quran={quran} theme={theme} selected={tool === 'move' ? selected : null} />
             <svg className="board-ink" viewBox={`0 0 ${BOARD_W} ${BOARD_H}`} aria-hidden="true">
@@ -545,6 +600,21 @@ function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: s
               <path ref={laserRef} className="laser" />
             </svg>
           </div>
+          {lens && (
+            <div ref={loupeRef} className="board-loupe" aria-hidden="true">
+              <div ref={loupeInner} className={`board-paper${theme.dark ? ' dark' : ''}`} style={{ background: theme.paper, boxShadow: theme.frame }}>
+                <Decor theme={theme} bg={page.bg} />
+                <Items items={shown} quran={quran} theme={theme} selected={null} />
+                <svg className="board-ink" viewBox={`0 0 ${BOARD_W} ${BOARD_H}`}>
+                  {ink.map((s) => (
+                    <Ink key={s.id} s={s} color={inkColor(s, theme)} plain={!!theme.dark} />
+                  ))}
+                  <path ref={loupeDraft} />
+                </svg>
+              </div>
+              <i className="board-loupe-mark" style={{ '--ring': tool === 'hl' ? hlColor(hi) : tool === 'eraser' ? '#64748b' : theme.pens[ci] } as React.CSSProperties} />
+            </div>
+          )}
           <div
             ref={ringRef}
             className={`board-ring ring-${tool}`}

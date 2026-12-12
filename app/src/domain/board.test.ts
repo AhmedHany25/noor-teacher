@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boardIdFor, nearStroke, shapePath, strokePath, touchesInk, type BoardStroke } from './board'
+import { boardIdFor, fitInk, inkOn, nearStroke, shapePath, strokePath, touchesInk, type BoardStroke } from './board'
 
 const line: BoardStroke = { id: 's', t: 'stroke', tool: 'pen', color: '#000', w: 10, pts: [0, 0, 100, 0] }
 
@@ -30,5 +30,18 @@ describe('board shapes', () => {
     expect(touchesInk(box, 50, 2, 4)).toBe(true)
     expect(touchesInk(box, 50, 25, 4)).toBe(false)
     expect(touchesInk({ ...box, kind: 'ellipse' }, 100, 25, 4)).toBe(true)
+  })
+})
+
+describe('drawings on a picture', () => {
+  const pic = { x: 100, y: 100, w: 200, h: 100 }
+  const on: BoardStroke = { id: 'on', t: 'stroke', tool: 'pen', w: 4, pts: [120, 120, 180, 150] }
+  const off: BoardStroke = { id: 'off', t: 'stroke', tool: 'pen', w: 4, pts: [400, 400, 420, 420] }
+  it('finds the lines drawn on it', () => {
+    expect(inkOn(pic, [on, off]).map((s) => s.id)).toEqual(['on'])
+  })
+  it('moves and grows them with the picture', () => {
+    expect(fitInk(on, 100, 100, 50, 10).pts).toEqual([170, 130, 230, 160])
+    expect(fitInk(on, 100, 100, 0, 0, 2)).toMatchObject({ pts: [140, 140, 260, 200], w: 8 })
   })
 })

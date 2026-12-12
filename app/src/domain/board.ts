@@ -78,6 +78,39 @@ export function shapeOutline(s: BoardShape): number[] {
 export const touchesInk = (it: BoardInk, x: number, y: number, r: number) =>
   nearStroke(it.t === 'stroke' ? it : { id: it.id, t: 'stroke', tool: 'pen', w: it.w, pts: shapeOutline(it) }, x, y, r)
 
+export type Rect = { x: number; y: number; w: number; h: number }
+
+/** The box around a line or shape. */
+export function inkBox(it: BoardInk): Rect {
+  const p = it.t === 'stroke' ? it.pts : [it.x1, it.y1, it.x2, it.y2]
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (let i = 0; i + 1 < p.length; i += 2) {
+    x0 = Math.min(x0, p[i])
+    x1 = Math.max(x1, p[i])
+    y0 = Math.min(y0, p[i + 1])
+    y1 = Math.max(y1, p[i + 1])
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+}
+
+/** Lines and shapes drawn on a picture or an ayah: their middle lies on it. They move and resize with it. */
+export function inkOn(r: Rect, ink: BoardInk[]): BoardInk[] {
+  return ink.filter((it) => {
+    const b = inkBox(it)
+    const cx = b.x + b.w / 2
+    const cy = b.y + b.h / 2
+    return cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h
+  })
+}
+
+/** A line or shape moved by (dx, dy) and grown r times around (ox, oy), as its picture was. */
+export function fitInk<T extends BoardInk>(it: T, ox: number, oy: number, dx: number, dy: number, r = 1): T {
+  const fx = (x: number) => Math.round(ox + dx + (x - ox) * r)
+  const fy = (y: number) => Math.round(oy + dy + (y - oy) * r)
+  if (it.t === 'stroke') return { ...it, pts: it.pts.map((v, i) => (i % 2 ? fy(v) : fx(v))), w: Math.max(2, Math.round(it.w * r)) }
+  return { ...it, x1: fx(it.x1), y1: fy(it.y1), x2: fx(it.x2), y2: fy(it.y2), w: Math.max(2, Math.round(it.w * r)) }
+}
+
 /** Distance from a point to a stroke (its nearest segment), to erase by touching it. */
 export function nearStroke(s: BoardStroke, x: number, y: number, r: number): boolean {
   const p = s.pts
