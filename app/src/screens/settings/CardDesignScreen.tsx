@@ -44,7 +44,7 @@ export function CardDesignScreen() {
 
 function DesignForm({ design }: { design?: CardDesign }) {
   const { repos, notify } = useData()
-  const goBack = useGoBack('/settings')
+  const goBack = useGoBack('/designs')
   const { quran } = useQuran()
   const { profile } = useProfile()
   const [d, setD] = useState<CardDesignInput>(() => {

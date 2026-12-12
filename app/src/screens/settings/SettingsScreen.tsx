@@ -1,11 +1,10 @@
 import { PageHeader } from '../../components/PageHeader'
+import '../../styles/picture-designs.css'
 import { NoteKindsSection } from './NoteKindsSection'
-import { CardVerdictsSection } from './CardVerdictsSection'
 import { useState, type ChangeEvent } from 'react'
 import { useAuth } from '../../auth/auth'
-import { useAllStudents, useAcademies, useCardDesigns, useData, useGroups, usePayments, useSessions, useStudents } from '../../data/data'
+import { useAllStudents, useAcademies, useData, useGroups, usePayments, useSessions, useStudents } from '../../data/data'
 import { Link } from 'react-router'
-import { BASE_TEXT } from '../../domain/cardDesign'
 import { DEFAULT_BASE_CURRENCY } from '../../domain/dues'
 import { exportBackup, parseBackup, type BackupData, type ImportSummary } from '../../domain/importData'
 import { useClock } from '../../lib/clock'
@@ -70,8 +69,7 @@ export function SettingsScreen() {
       <CalendarSection />
       <AppearanceSection />
       <NoteKindsSection />
-      <CardVerdictsSection />
-      <CardDesignsSection />
+      <PictureLink />
       <ImportSection />
       <BackupSection />
       <p className="app-version">النسخة: {versionText()}</p>
@@ -79,28 +77,17 @@ export function SettingsScreen() {
   )
 }
 
-/** The teacher's own designs for the mistakes picture sent to students. */
-function CardDesignsSection() {
-  const { items } = useCardDesigns()
+/** The mistakes picture has its own page; here only the way to it. */
+function PictureLink() {
   return (
-    <section className="settings-block" aria-label="تصميمات صورة الأخطاء">
-      <h2 className="section-title">تصميمات صورة الأخطاء</h2>
-      <p className="field-hint">اعمل تصميم بكلامك ولونك، أو حط خلفية من عندك (من Canva مثلًا) والأخطاء تتكتب عليها. هيظهر مع الأشكال الجاهزة لما تعمل صورة لطالب.</p>
-      {items.length > 0 && (
-        <ul className="design-list">
-          {items.map((d) => (
-            <li key={d.id}>
-              <Link to={`/designs/${d.id}`}>
-                {d.photo ? <img src={d.photo} alt="" /> : <span className="design-dot" style={{ background: d.color ?? 'var(--emerald)' }} />}
-                <b>{d.name}</b>
-                <small>{BASE_TEXT[d.base]}</small>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Link to="/designs/new" className="btn btn-quiet">
-        + تصميم جديد
+    <section className="settings-block" aria-label="صورة الأخطاء">
+      <h2 className="section-title">صورة الأخطاء</h2>
+      <Link to="/designs" className="settings-link">
+        <span>
+          <b>شكل الصورة حسب عدد الغلطات، وتصميماتك</b>
+          <small>الميداليات، والجمل، والإيموجي، والخلفيات</small>
+        </span>
+        <span aria-hidden="true">‹</span>
       </Link>
     </section>
   )

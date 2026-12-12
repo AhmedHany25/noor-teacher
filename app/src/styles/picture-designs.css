@@ -1,0 +1,439 @@
+/*
+ * The mistakes-picture page: a ladder of medals from no mistakes to many, each opening its editor with a
+ * live preview, then the teacher's own designs as a grid of thumbnails.
+ */
+.pd-block {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 1.25rem 1.75rem;
+}
+
+.pd-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.pd-hint {
+  margin: 0;
+  font-size: var(--step--1);
+  line-height: 1.7;
+  color: var(--ink-muted);
+  max-width: 60ch;
+}
+
+/* The ladder: one line runs through the medals. */
+.pd-ladder {
+  position: relative;
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pd-ladder::before {
+  content: '';
+  position: absolute;
+  inset-block: 1.6rem;
+  inset-inline-start: calc(0.9rem + 1.6rem - 1px);
+  width: 2px;
+  background: var(--line);
+}
+
+.pd-step {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.pd-step.is-open {
+  border-color: color-mix(in srgb, var(--emerald) 55%, var(--line));
+}
+
+.pd-row {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pd-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.pd-medal {
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 50%;
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12);
+}
+
+.is-gold .pd-medal {
+  background: radial-gradient(circle at 35% 30%, #fff4c2, #e9b949 55%, #b9851d);
+  color: #5a3d00;
+}
+.is-silver .pd-medal {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #c9d1d6 55%, #8d989f);
+  color: #2e3a40;
+}
+.is-bronze .pd-medal {
+  background: radial-gradient(circle at 35% 30%, #ffe0c2, #c98a54 55%, #8a5226);
+  color: #3d1f08;
+}
+.is-red .pd-medal {
+  background: radial-gradient(circle at 35% 30%, #ffd0cc, #e0524d 55%, #a8312c);
+  color: #fff;
+}
+.is-plain .pd-medal {
+  background: var(--emerald-soft);
+  color: var(--emerald-strong);
+  box-shadow: inset 0 0 0 2px var(--emerald);
+}
+
+.pd-row-text {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.pd-row-text b {
+  font-size: var(--step-0);
+  font-weight: 800;
+}
+
+.pd-row-text > span {
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pd-chevron {
+  color: var(--ink-muted);
+  font-size: 1.4rem;
+  transition: transform 0.2s ease;
+}
+
+.is-open .pd-chevron {
+  transform: rotate(-90deg);
+}
+
+/* The open level. */
+.pd-editor {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem 0.9rem 1.1rem;
+  border-top: 1px solid var(--line);
+}
+
+.pd-preview {
+  display: grid;
+  place-items: center;
+  min-height: 8rem;
+}
+
+.pd-preview img {
+  width: 100%;
+  max-width: 240px;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.pd-preview-wait {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.pd-fields {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.pd-field {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.pd-label {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.pd-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.pd-stepper {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.pd-stepper button {
+  width: 2.75rem;
+  height: 2.5rem;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.pd-stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pd-stepper output {
+  min-width: 3rem;
+  font-size: var(--step-1);
+  font-weight: 800;
+  text-align: center;
+}
+
+/* Designs to pick: a strip of thumbnails. */
+.pd-choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 5.4rem;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.35rem;
+  scroll-snap-type: x proximity;
+}
+
+.pd-choice {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.3rem;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  scroll-snap-align: start;
+  cursor: pointer;
+}
+
+.pd-choice[aria-checked='true'] {
+  border-color: var(--emerald);
+  background: var(--emerald-soft);
+}
+
+.pd-choice-thumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1 / 1.1;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+  font-size: 1.8rem;
+}
+
+.pd-choice-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+}
+
+.pd-choice-thumb .pd-design-dot {
+  width: 60%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.pd-choice-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.pd-pair {
+  display: grid;
+  gap: 1rem;
+}
+
+.pd-faces {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.pd-faces button {
+  flex: 1;
+  padding: 0.6rem 0.4rem;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+
+.pd-faces button + button {
+  border-inline-start: 1px solid var(--line);
+}
+
+.pd-faces button[aria-checked='true'] {
+  background: var(--emerald);
+  color: #fff;
+  font-weight: 700;
+}
+
+.pd-remove {
+  justify-self: start;
+  color: #c0392b;
+}
+
+.pd-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* The teacher's own designs. */
+.pd-designs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pd-design {
+  display: grid;
+  gap: 0.3rem;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.pd-design img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+/* A design without a picture: its colour as a disc on paper. */
+.pd-design > .pd-design-dot {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: var(--paper) !important;
+  position: relative;
+}
+
+.pd-design > .pd-design-dot::after {
+  content: '';
+  position: absolute;
+  inset: 28%;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.pd-design b {
+  font-size: var(--step--1);
+}
+
+.pd-design small {
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+}
+
+.pd-design-new {
+  place-content: center;
+  justify-items: center;
+  min-height: 9rem;
+  border-style: dashed;
+  color: var(--emerald-strong);
+}
+
+.pd-design-new span {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+@media (min-width: 480px) {
+  .pd-pair {
+    grid-template-columns: 9rem minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 760px) {
+  .pd-editor {
+    grid-template-columns: 240px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pd-chevron {
+    transition: none;
+  }
+}
+
+/* Settings: the link to this page. */
+.settings-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.settings-link > span:first-child {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.settings-link small {
+  color: var(--ink-muted);
+}

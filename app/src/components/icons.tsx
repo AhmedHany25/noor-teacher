@@ -175,3 +175,13 @@ export function GamesIcon() {
     </svg>
   )
 }
+
+export function PictureIcon() {
+  return (
+    <svg {...base}>
+      <rect x="3.5" y="4" width="17" height="16" rx="2" />
+      <circle cx="12" cy="10.5" r="3" />
+      <path d="M10 13.2 8.5 18l3.5-1.6 3.5 1.6-1.5-4.8" />
+    </svg>
+  )
+}

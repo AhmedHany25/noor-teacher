@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { BoardIcon, CircleIcon, GamesIcon, ReportIcon, SettingsIcon, WeekIcon } from '../components/icons'
+import { BoardIcon, CircleIcon, GamesIcon, ReportIcon, SettingsIcon, WeekIcon, PictureIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 
 const LINKS = [
@@ -7,6 +7,7 @@ const LINKS = [
   { to: '/commitments', label: 'التزاماتي', hint: 'تسميع على شيخ، شغل، دراسة…', icon: <CircleIcon /> },
   { to: '/board', label: 'السبورة', hint: 'اشرح بالقلم والآيات والصور، من غير كيبورد', icon: <BoardIcon /> },
   { to: '/games', label: 'الألعاب', hint: 'ألعاب الحفظ والمعاني للحصة، ومحتواها', icon: <GamesIcon /> },
+  { to: '/designs', label: 'صورة الأخطاء', hint: 'شكلها حسب عدد الغلطات، وتصميماتك', icon: <PictureIcon /> },
   { to: '/ratings', label: 'التقييمات', hint: 'ترتيب الطلاب في الحضور والمستوى، وتطور كل طالب', icon: <ReportIcon /> },
   { to: '/settings', label: 'الإعدادات', hint: 'الإشعارات، والمظهر، والنسخة الاحتياطية', icon: <SettingsIcon /> },
 ]
