@@ -12,6 +12,8 @@ export type Mistake = {
   w?: number
   type: MistakeType
   note?: string
+  /** Marked «repeated» by the teacher in the mushaf, whatever the rule says. */
+  repeated?: boolean
   /** Older marks only: a tajweed rule picked with a colour brush. The colour now comes from the note. */
   rule?: string
 }
@@ -140,8 +142,9 @@ export const repeatRule = (r?: Partial<RepeatRule>): RepeatRule => ({ ...DEFAULT
  * Whether each of today's mistakes is repeated: counted in lessons before `date` only. By word, a mistake
  * marked on a whole ayah (no word) is compared by ayah.
  */
-export function repeatChecker(sessions: Session[], studentId: string, date: string, rule: RepeatRule): (m: Pick<Mistake, 's' | 'a' | 'w'>) => boolean {
-  if (!rule.on) return () => false
+export function repeatChecker(sessions: Session[], studentId: string, date: string, rule: RepeatRule): (m: Pick<Mistake, 's' | 'a' | 'w' | 'repeated'>) => boolean {
+  // The teacher's own mark always counts.
+  if (!rule.on) return (m) => !!m.repeated
   const ayahs = new Map<string, number>()
   const words = new Map<string, number>()
   for (const s of sessions) {
@@ -157,7 +160,7 @@ export function repeatChecker(sessions: Session[], studentId: string, date: stri
     for (const k of seenW) words.set(k, (words.get(k) ?? 0) + 1)
   }
   const need = Math.max(1, rule.times)
-  return (m) => (rule.by === 'word' && m.w !== undefined ? (words.get(`${m.s}:${m.a}:${m.w}`) ?? 0) : (ayahs.get(`${m.s}:${m.a}`) ?? 0)) >= need
+  return (m) => !!m.repeated || (rule.by === 'word' && m.w !== undefined ? (words.get(`${m.s}:${m.a}:${m.w}`) ?? 0) : (ayahs.get(`${m.s}:${m.a}`) ?? 0)) >= need
 }
 
 /** Ayahs with mistakes in two or more lessons, most frequent first. */

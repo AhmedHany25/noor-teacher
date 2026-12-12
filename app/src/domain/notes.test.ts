@@ -98,5 +98,7 @@ describe('repeatChecker', () => {
     expect(byWord({ s: 1, a: 2, w: 0 })).toBe(true)
     expect(byWord({ s: 1, a: 2, w: 1 })).toBe(false)
     expect(repeatChecker(sessions, 'st', '2026-12-10', repeatRule({ on: false }))({ s: 1, a: 2, w: 0 })).toBe(false)
+    // The teacher's own mark always counts, even with the rule off.
+    expect(repeatChecker(sessions, 'st', '2026-12-10', repeatRule({ on: false }))({ s: 9, a: 9, w: 0, repeated: true })).toBe(true)
   })
 })

@@ -41,6 +41,8 @@ export function WordNotes({
   kinds,
   marked,
   onPick,
+  onRepeat,
+  repeatText,
   onClose,
 }: {
   pop: { x: number; y: number }
@@ -48,6 +50,10 @@ export function WordNotes({
   marked: Mistake | undefined
   /** A note's words; '' for a mistake with no note; null takes the mistake off. */
   onPick: (text: string | null) => void
+  /** Marks the word «repeated» (or takes that off), marking it as a mistake too if it was not. */
+  onRepeat: () => void
+  /** The repeated mark's words, from the teacher's setting. */
+  repeatText: string
   onClose: () => void
 }) {
   useEffect(() => {
@@ -77,6 +83,9 @@ export function WordNotes({
             </button>
           ))}
         </div>
+        <button type="button" className={`word-repeat${marked?.repeated ? ' is-on' : ''}`} aria-pressed={!!marked?.repeated} onClick={onRepeat}>
+          {marked?.repeated ? `✓ ${repeatText}` : repeatText}
+        </button>
         <div className="word-notes-actions">
           <button type="button" className="btn btn-quiet btn-sm" onClick={() => onPick('')}>
             {marked ? 'من غير ملاحظة' : 'غلطة من غير ملاحظة'}

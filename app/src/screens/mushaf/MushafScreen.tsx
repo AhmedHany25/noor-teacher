@@ -7,7 +7,7 @@ import type { Session } from '../../domain/attendance'
 import { findLessonTarget, noteWrite } from '../../domain/lessonTarget'
 import { basmala, hasBasmalaHeading, type QuranText } from '../../domain/mushaf'
 import { SURAH_PAGE, juzOf, letterBudget, pageStarts, surahUnits, type Unit } from '../../domain/mushafPages'
-import { mistakeCounts, toggleWordMistake, wordMistakeCounts, type Mistake } from '../../domain/notes'
+import { mistakeCounts, repeatRule, toggleWordMistake, wordMistakeCounts, type Mistake } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { MistakeLog } from './MistakeLog'
 import { RuleFocusBox } from './RuleFocusBox'
@@ -179,6 +179,17 @@ export function MushafScreen() {
     setPop(undefined)
   }
 
+  /** Marks a word «repeated» by hand (a mistake too, if it was not one), or takes the mark off. */
+  function repeatWord(a: number, w: number) {
+    const same = (x: Mistake) => x.s === s && x.a === a && x.w === w
+    const existing = lessonMistakes.find(same)
+    const m: Mistake = { ...(existing ?? { s, a, w, type: 'hifz' as const }) }
+    if (existing?.repeated) delete m.repeated
+    else m.repeated = true
+    saveMarks([...lessonMistakes.filter((x) => !same(x)), m], reviewSurahs)
+    setPop(undefined)
+  }
+
   /** Saves (or clears) the lesson's passage for the student. */
   function savePassage(p: { s: number; from: number; to: number } | undefined) {
     if (!student || !target) return
@@ -262,6 +273,8 @@ export function MushafScreen() {
       kinds={kinds}
       marked={lessonMistakes.find((m) => m.s === s && m.a === pop.a && m.w === pop.w)}
       onPick={(text) => noteWord(pop.a, pop.w, text)}
+      onRepeat={() => repeatWord(pop.a, pop.w)}
+      repeatText={repeatRule(profile.repeatRule).text}
       onClose={() => setPop(undefined)}
     />
   )
@@ -660,6 +673,7 @@ function UnitView({
     'qw',
     count >= 2 ? 'w-c3' : count === 1 ? 'w-c1' : '',
     marked ? (rule ? 'is-marked mk-rule' : `is-marked mk-${marked.type}`) : rule ? 'w-rule' : '',
+    marked?.repeated ? 'is-repeated' : '',
     inRange ? 'in-range' : dim ? 'out-range' : '',
   ]
     .filter(Boolean)

@@ -169,6 +169,28 @@ describe('Mushaf', () => {
     expect(screen.getByRole('article').querySelectorAll('.mk-rule')).toHaveLength(1)
   })
 
+  it('marks a word as a repeated mistake from its menu, and takes the mark off again', async () => {
+    const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [lesson('2026-11-27')] }, { now: NOW })
+    const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
+    const open = () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const word = within(text).getAllByRole('button')[2]
+      fireEvent.pointerDown(word, { clientX: 10, clientY: 10 })
+      act(() => vi.advanceTimersByTime(500))
+      fireEvent.pointerUp(word)
+      fireEvent.click(word)
+      vi.useRealTimers()
+      return screen.getByRole('dialog', { name: 'ملاحظة الكلمة' })
+    }
+    await userEvent.click(within(open()).getByRole('button', { name: '⚠️⚠️ غلطة متكررة' }))
+    expect(repos.sessions.all()[0].notes?.s1?.mistakes).toEqual([{ s: 112, a: 1, w: 2, type: 'hifz', repeated: true }])
+    expect(text.querySelectorAll('.is-repeated')).toHaveLength(1)
+    const box = open()
+    expect(within(box).getByRole('button', { pressed: true })).toHaveTextContent('غلطة متكررة')
+    await userEvent.click(within(box).getByRole('button', { pressed: true }))
+    expect(repos.sessions.all()[0].notes?.s1?.mistakes).toEqual([{ s: 112, a: 1, w: 2, type: 'hifz' }])
+  })
+
   it('opens on the lesson passage and dims the rest', async () => {
     const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [lesson('2026-11-27')] }, { now: NOW })
     await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
