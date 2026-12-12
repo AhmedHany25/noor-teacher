@@ -8,18 +8,23 @@ export const BOARD_W = 1000
 /** Every board has the same shape (a tall phone page), so it looks the same when opened again. */
 export const BOARD_H = 1600
 
-export type BoardStroke = { id: string; t: 'stroke'; tool: 'pen' | 'hl'; color: string; w: number; /** x0,y0,x1,y1… rounded */ pts: number[] }
-export type BoardText = { id: string; t: 'text'; x: number; y: number; w: number; text: string; color: string; size: number; bg?: string }
+/** `ci` is the pen's place in the look's colours (new lines); `color` a fixed colour (older lines). */
+export type BoardStroke = { id: string; t: 'stroke'; tool: 'pen' | 'hl'; color?: string; ci?: number; w: number; /** x0,y0,x1,y1… rounded */ pts: number[] }
+export type BoardText = { id: string; t: 'text'; x: number; y: number; w: number; text: string; color?: string; ci?: number; size: number; bg?: string }
 export type BoardAyah = { id: string; t: 'ayah'; x: number; y: number; w: number; s: number; a: number; /** last ayah of a range */ to?: number; size: number }
 export type BoardImage = { id: string; t: 'image'; x: number; y: number; w: number; h: number; src: string }
-export type BoardItem = BoardStroke | BoardText | BoardAyah | BoardImage
+/** An arrow, box, circle or straight line, drawn from one corner (x1, y1) to the other. */
+export type BoardShape = { id: string; t: 'shape'; kind: ShapeKind; x1: number; y1: number; x2: number; y2: number; ci: number; w: number }
+export type ShapeKind = 'arrow' | 'rect' | 'ellipse' | 'line'
+export type BoardItem = BoardStroke | BoardShape | BoardText | BoardAyah | BoardImage
+/** What is drawn in ink (erased by the eraser) and what is placed (moved by hand). */
+export type BoardInk = BoardStroke | BoardShape
+export type BoardPlaced = BoardText | BoardAyah | BoardImage
+export const isInk = (i: BoardItem): i is BoardInk => i.t === 'stroke' || i.t === 'shape'
 export type BoardPage = { items: BoardItem[]; bg?: 'lines' | 'grid' }
 
-export type Board = { id: string; pages: BoardPage[]; updatedAt: number }
+export type Board = { id: string; pages: BoardPage[]; /** BOARD_THEMES id */ theme?: string; updatedAt: number }
 export type BoardInput = Omit<Board, 'id'>
-
-export const PEN_COLORS = ['#1f2937', '#e5484d', '#2563eb', '#1f9d55'] as const
-export const HL_COLOR = 'rgba(250, 204, 21, 0.45)'
 
 /** Ready words besides the tajweed notes; the teacher adds their own. */
 export const DEFAULT_PHRASES = ['أحسنت', 'ركّز هنا', 'راجع ده', 'تمام ✓', 'غلط ✗', 'كمّل']
@@ -40,6 +45,38 @@ export const itemId = () => `${Date.now().toString(36)}${(n++).toString(36)}`
 
 /** The board's id: the student's, or the shared one. */
 export const boardIdFor = (studentId?: string | null) => studentId || 'general'
+
+/** The SVG path of a shape; the arrow's head grows with the pen. */
+export function shapePath(s: Pick<BoardShape, 'kind' | 'x1' | 'y1' | 'x2' | 'y2' | 'w'>): string {
+  const { x1, y1, x2, y2 } = s
+  if (s.kind === 'rect') return `M${x1} ${y1}H${x2}V${y2}H${x1}Z`
+  if (s.kind === 'ellipse') {
+    const rx = Math.abs(x2 - x1) / 2
+    const ry = Math.abs(y2 - y1) / 2
+    const cx = (x1 + x2) / 2
+    const cy = (y1 + y2) / 2
+    return `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0`
+  }
+  const line = `M${x1} ${y1}L${x2} ${y2}`
+  if (s.kind === 'line') return line
+  const a = Math.atan2(y2 - y1, x2 - x1)
+  const head = Math.max(34, s.w * 4)
+  const wing = (d: number) => `M${x2} ${y2}L${Math.round(x2 - head * Math.cos(a + d))} ${Math.round(y2 - head * Math.sin(a + d))}`
+  return `${line}${wing(0.5)}${wing(-0.5)}`
+}
+
+/** Points along a shape's outline, so the eraser finds it like a drawn line. */
+export function shapeOutline(s: BoardShape): number[] {
+  const { x1, y1, x2, y2 } = s
+  if (s.kind === 'rect') return [x1, y1, x2, y1, x2, y2, x1, y2, x1, y1]
+  if (s.kind !== 'ellipse') return [x1, y1, x2, y2]
+  const [cx, cy, rx, ry] = [(x1 + x2) / 2, (y1 + y2) / 2, Math.abs(x2 - x1) / 2, Math.abs(y2 - y1) / 2]
+  return Array.from({ length: 25 }, (_, i) => [cx + rx * Math.cos((i / 24) * 2 * Math.PI), cy + ry * Math.sin((i / 24) * 2 * Math.PI)]).flat()
+}
+
+/** Whether the eraser at (x, y) touches this line or shape. */
+export const touchesInk = (it: BoardInk, x: number, y: number, r: number) =>
+  nearStroke(it.t === 'stroke' ? it : { id: it.id, t: 'stroke', tool: 'pen', w: it.w, pts: shapeOutline(it) }, x, y, r)
 
 /** Distance from a point to a stroke (its nearest segment), to erase by touching it. */
 export function nearStroke(s: BoardStroke, x: number, y: number, r: number): boolean {

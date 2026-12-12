@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boardIdFor, nearStroke, strokePath, type BoardStroke } from './board'
+import { boardIdFor, nearStroke, shapePath, strokePath, touchesInk, type BoardStroke } from './board'
 
 const line: BoardStroke = { id: 's', t: 'stroke', tool: 'pen', color: '#000', w: 10, pts: [0, 0, 100, 0] }
 
@@ -17,5 +17,18 @@ describe('board', () => {
   it('keeps one board per student and a shared one', () => {
     expect(boardIdFor('st1')).toBe('st1')
     expect(boardIdFor(undefined)).toBe('general')
+  })
+})
+
+describe('board shapes', () => {
+  const box = { id: 'b', t: 'shape' as const, kind: 'rect' as const, x1: 0, y1: 0, x2: 100, y2: 50, ci: 0, w: 6 }
+  it('draws a box and an arrow with a head', () => {
+    expect(shapePath(box)).toBe('M0 0H100V50H0Z')
+    expect(shapePath({ ...box, kind: 'arrow', x1: 0, y1: 0, x2: 100, y2: 0 }).match(/M/g)).toHaveLength(3)
+  })
+  it('erases a box by its edge, not its middle', () => {
+    expect(touchesInk(box, 50, 2, 4)).toBe(true)
+    expect(touchesInk(box, 50, 25, 4)).toBe(false)
+    expect(touchesInk({ ...box, kind: 'ellipse' }, 100, 25, 4)).toBe(true)
   })
 })

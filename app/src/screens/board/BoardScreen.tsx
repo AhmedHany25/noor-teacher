@@ -1,91 +1,130 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import '@fontsource/amiri-quran/arabic-400.css'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { useAllStudents, useBoards, useData, useProfile } from '../../data/data'
+import { useBoards, useData, useProfile, useStudents } from '../../data/data'
 import {
   BOARD_H,
   BOARD_MAX_BYTES,
   BOARD_W,
-  HL_COLOR,
-  PEN_COLORS,
   ayahRangeText,
   boardIdFor,
   boardSize,
+  isInk,
   itemId,
-  nearStroke,
+  shapePath,
   strokePath,
+  touchesInk,
+  type BoardInk,
   type BoardItem,
   type BoardPage,
+  type BoardPlaced,
+  type BoardShape,
   type BoardStroke,
+  type ShapeKind,
 } from '../../domain/board'
+import { HL_COLORS, boardTheme, hlColor, type BoardTheme } from '../../domain/boardThemes'
 import type { QuranText } from '../../domain/mushaf'
 import { SURAHS } from '../../domain/surahs'
 import { noteKinds } from '../../domain/tajweed'
 import { toArabicDigits } from '../../lib/format'
 import { useQuran } from '../../lib/quranText'
-import '@fontsource/amiri-quran/arabic-400.css'
 import '../../styles/board.css'
-import { AyahSheet, TextSheet, type NewText } from './BoardSheets'
+import { AyahSheet, StudentSheet, TextSheet, ThemeSheet, type NewText } from './BoardSheets'
 import { imageToDataUrl } from './boardImage'
 
-type Tool = 'pen' | 'hl' | 'eraser' | 'move'
+type Tool = 'pen' | 'hl' | 'shape' | 'laser' | 'eraser' | 'move'
+type Shown = BoardPlaced
+const SHAPES: [ShapeKind, string, string][] = [
+  ['arrow', '➜', 'سهم'],
+  ['rect', '▭', 'مربع'],
+  ['ellipse', '◯', 'دايرة'],
+  ['line', '―', 'خط'],
+]
+/** How long the pointer's red trail stays on the screen. */
+const LASER_MS = 700
 const WIDTHS = [4, 9, 16]
 const HL_WIDTH = 30
-const ERASE_R = 16
+const ERASE_R = 22
 
 type Gesture =
-  | { kind: 'draw'; pointerId: number; stroke: BoardStroke }
+  | { kind: 'draw'; pointerId: number; stroke: BoardStroke; frame: number }
+  | { kind: 'shape'; pointerId: number; shape: BoardShape; frame: number }
+  | { kind: 'laser'; pointerId: number }
   | { kind: 'erase'; pointerId: number; recorded: boolean; x: number; y: number }
   | { kind: 'drag'; pointerId: number; id: string; dx: number; dy: number }
-  | { kind: 'resize'; pointerId: number; id: string; startX: number; start: BoardItem }
+  | { kind: 'resize'; pointerId: number; id: string; startX: number; start: Shown }
+
+const inkColor = (s: BoardInk, t: BoardTheme) => (s.t === 'shape' ? t.pens[s.ci] : s.tool === 'hl' ? hlColor(s.ci ?? 0, t.dark) : s.ci != null ? t.pens[s.ci] : (s.color ?? t.text))
+const inkPath = (s: BoardInk) => (s.t === 'shape' ? shapePath(s) : strokePath(s.pts))
 
 /** /board (one shared board) and /board/:studentId (each student keeps their own). */
 export function BoardScreen() {
   const { studentId } = useParams()
   const boards = useBoards()
+  const { profile } = useProfile()
   if (boards.loading) return <div className="board" role="status" aria-label="جارٍ تحميل السبورة" />
   const saved = boards.items.find((b) => b.id === boardIdFor(studentId))
-  return <Board key={studentId ?? ''} studentId={studentId} initial={saved?.pages.length ? saved.pages : [{ items: [] }]} />
+  return (
+    <Board
+      key={studentId ?? ''}
+      studentId={studentId}
+      initial={saved?.pages.length ? saved.pages : [{ items: [] }]}
+      initialTheme={saved?.theme ?? profile.boardTheme ?? 'white'}
+      withBoards={boards.items.filter((b) => b.pages.some((p) => p.items.length)).map((b) => b.id)}
+    />
+  )
 }
 
-function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[] }) {
+function Board({ studentId, initial, initialTheme, withBoards }: { studentId?: string; initial: BoardPage[]; initialTheme: string; withBoards: string[] }) {
   const id = boardIdFor(studentId)
   const navigate = useNavigate()
   const { repos, notify } = useData()
-  const students = useAllStudents()
+  const students = useStudents()
   const { profile } = useProfile()
   const { quran } = useQuran()
   const name = students.items.find((s) => s.id === studentId)?.name
 
   const [pages, setPages] = useState<BoardPage[]>(initial)
+  const [themeId, setThemeId] = useState(initialTheme)
+  const theme = boardTheme(themeId)
   const [pageIdx, setPageIdx] = useState(0)
   const [tool, setTool] = useState<Tool>('pen')
-  const [color, setColor] = useState<string>(PEN_COLORS[1])
+  const [ci, setCi] = useState(1)
+  const [hi, setHi] = useState(0)
+  const [shapeKind, setShapeKind] = useState<ShapeKind>('arrow')
   const [width, setWidth] = useState(WIDTHS[1])
   const [selected, setSelected] = useState<string | null>(null)
-  const [sheet, setSheet] = useState<'text' | 'ayah' | 'menu' | null>(null)
-  const [draft, setDraft] = useState<BoardStroke | null>(null)
+  const [sheet, setSheet] = useState<'text' | 'ayah' | 'menu' | 'theme' | 'student' | null>(null)
   const [stacks, setStacks] = useState({ undo: 0, redo: 0 })
 
   const pagesRef = useRef(pages)
+  const themeRef = useRef(themeId)
   const dirty = useRef(false)
   const past = useRef<BoardPage[][]>([])
   const future = useRef<BoardPage[][]>([])
   const gesture = useRef<Gesture | null>(null)
+  const rect = useRef<DOMRect | null>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const areaRef = useRef<HTMLDivElement>(null)
+  const draftRef = useRef<SVGPathElement>(null)
+  const ringRef = useRef<HTMLDivElement>(null)
+  const laserRef = useRef<SVGPathElement>(null)
+  const laserDot = useRef<HTMLDivElement>(null)
+  const trail = useRef<{ x: number; y: number; t: number }[]>([])
+  const trailFrame = useRef(0)
   const fileRef = useRef<HTMLInputElement>(null)
   const [k, setK] = useState(0.35)
 
   const save = useCallback(() => {
     if (!dirty.current) return
     dirty.current = false
-    repos.boards.put(id, { pages: JSON.parse(JSON.stringify(pagesRef.current)) as BoardPage[], updatedAt: Date.now() })
+    repos.boards.put(id, { pages: JSON.parse(JSON.stringify(pagesRef.current)) as BoardPage[], theme: themeRef.current, updatedAt: Date.now() })
   }, [repos, id])
 
   useEffect(() => {
     const t = setTimeout(save, 800)
     return () => clearTimeout(t)
-  }, [pages, save])
+  }, [pages, themeId, save])
   useEffect(() => save, [save])
 
   // Fit the 1000 × 1600 page into the space between the bars.
@@ -99,23 +138,18 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
     return () => ro.disconnect()
   }, [])
 
-  const commit = useCallback((next: BoardPage[], record = true) => {
-    if (record) {
-      past.current = [...past.current.slice(-49), pagesRef.current]
-      future.current = []
-      setStacks({ undo: past.current.length, redo: future.current.length })
-    }
-    dirty.current = true
-    pagesRef.current = next
-    setPages(next)
-  }, [])
-
+  const syncStacks = () => setStacks({ undo: past.current.length, redo: future.current.length })
   const remember = () => {
     past.current = [...past.current.slice(-49), pagesRef.current]
     future.current = []
-    setStacks({ undo: past.current.length, redo: future.current.length })
+    syncStacks()
   }
-
+  const commit = (next: BoardPage[], record = true) => {
+    if (record) remember()
+    dirty.current = true
+    pagesRef.current = next
+    setPages(next)
+  }
   const setItems = (fn: (items: BoardItem[]) => BoardItem[], record = true) =>
     commit(
       pagesRef.current.map((p, i) => (i === pageIdx ? { ...p, items: fn(p.items) } : p)),
@@ -129,7 +163,7 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
     setSelected(null)
     commit(prev, false)
     setPageIdx((i) => Math.min(i, prev.length - 1))
-    setStacks({ undo: past.current.length, redo: future.current.length })
+    syncStacks()
   }
   const redo = () => {
     const next = future.current.pop()
@@ -137,11 +171,14 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
     past.current.push(pagesRef.current)
     commit(next, false)
     setPageIdx((i) => Math.min(i, next.length - 1))
-    setStacks({ undo: past.current.length, redo: future.current.length })
+    syncStacks()
   }
 
   const page = pages[pageIdx] ?? pages[0]
   const items = page.items
+  const ink = useMemo(() => items.filter(isInk), [items])
+  // Pictures stay under the words, and the pen is above everything.
+  const shown = useMemo(() => [...items.filter((i) => i.t === 'image'), ...items.filter((i) => i.t === 'text' || i.t === 'ayah')] as Shown[], [items])
 
   /** Puts a new thing in the middle, a little lower each time so they don't stack, and picks it to move. */
   const place = (item: BoardItem) => {
@@ -154,7 +191,13 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
     setTool('move')
     setSheet(null)
   }
-  const nextY = () => 260 + ((items.filter((i) => i.t !== 'stroke').length * 130) % 1000)
+  /** Under the lowest thing already on the page (an ayah, then its rule under it), or back at the top when full. */
+  const nextY = (h = 120) => {
+    let bottom = 0
+    stageRef.current?.querySelectorAll<HTMLElement>('[data-item]').forEach((el) => (bottom = Math.max(bottom, el.offsetTop + el.offsetHeight)))
+    const y = bottom ? bottom + 40 : 200
+    return y + h > BOARD_H - 60 ? 200 : Math.round(y)
+  }
 
   const addText = (t: NewText) => {
     const w = Math.min(900, Math.max(t.size * 1.2, t.text.length * t.size * 0.62 + 40))
@@ -162,31 +205,30 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
       id: itemId(),
       t: 'text',
       x: Math.round((BOARD_W - w) / 2),
-      y: nextY(),
+      y: nextY(t.size * 1.6),
       w: Math.round(w),
       text: t.text,
       size: t.size,
-      color: t.color ?? color,
+      ...(t.color ? { color: t.color } : { ci }),
       ...(t.bg ? { bg: t.bg } : {}),
     })
   }
-  const addAyah = (s: number, a: number, to: number) => place({ id: itemId(), t: 'ayah', x: 50, y: nextY(), w: 900, s, a, ...(to > a ? { to } : {}), size: 54 })
+  const addAyah = (s: number, a: number, to: number) => place({ id: itemId(), t: 'ayah', x: 50, y: nextY(200), w: 900, s, a, ...(to > a ? { to } : {}), size: 54 })
 
   const pickImage = async (file: File) => {
     try {
-      let img = await imageToDataUrl(file)
-      if (img.src.length > 350_000) img = await imageToDataUrl(file, 800, 0.6)
-      const w = img.w >= img.h ? 900 : Math.round((900 * img.w) / img.h) * 0.8
+      const img = await imageToDataUrl(file)
+      const w = img.w >= img.h ? 900 : Math.round(((900 * img.w) / img.h) * 0.8)
       const h = Math.round((w * img.h) / img.w)
-      place({ id: itemId(), t: 'image', x: Math.round((BOARD_W - w) / 2), y: 120, w: Math.round(w), h, src: img.src })
+      place({ id: itemId(), t: 'image', x: Math.round((BOARD_W - w) / 2), y: nextY(h), w, h, src: img.src })
     } catch {
       notify('مقدرتش أفتح الصورة دي. جرّب صورة تانية.')
     }
   }
 
   // ---- touch / mouse on the page ----
-  const toBoard = (e: React.PointerEvent) => {
-    const r = stageRef.current!.getBoundingClientRect()
+  const at = (e: { clientX: number; clientY: number }) => {
+    const r = rect.current!
     return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }
   }
 
@@ -197,32 +239,82 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
     g.x = x
     g.y = y
     const list = pagesRef.current[pageIdx].items
-    const keep = list.filter((it) => !(it.t === 'stroke' && spots.some(([sx, sy]) => nearStroke(it, sx, sy, ERASE_R))))
+    const keep = list.filter((it) => !(isInk(it) && spots.some(([sx, sy]) => touchesInk(it, sx, sy, ERASE_R))))
     if (keep.length === list.length) return
     setItems(() => keep, !g.recorded)
     g.recorded = true
   }
 
+  /** The line being drawn is painted straight on its own path, without re-rendering the page. */
+  const paintDraft = (s: BoardInk | null) => {
+    const el = draftRef.current
+    if (!el) return
+    if (!s) {
+      el.setAttribute('d', '')
+      return
+    }
+    el.setAttribute('d', inkPath(s))
+    el.setAttribute('stroke', inkColor(s, theme))
+    el.setAttribute('stroke-width', String(s.w))
+    el.setAttribute('class', s.t === 'stroke' && s.tool === 'hl' && !theme.dark ? 'hl' : '')
+  }
+
+  /** A ring around the finger (bigger than the finger, in the pen's colour), so you see where the line goes. */
+  const showRing = (e: { clientX: number; clientY: number }, on = true) => {
+    const el = ringRef.current
+    const r = rect.current
+    if (!el || !r) return
+    el.style.opacity = on ? '1' : '0'
+    el.style.transform = `translate(${e.clientX - r.left}px, ${e.clientY - r.top}px)`
+  }
+
+  /** The pointer: a red dot with a short trail that fades by itself, to show the student where to look. */
+  const paintLaser = (now: number) => {
+    trail.current = trail.current.filter((p) => now - p.t < LASER_MS)
+    const pts = trail.current
+    laserRef.current?.setAttribute('d', pts.length ? strokePath(pts.flatMap((p) => [p.x, p.y])) : '')
+    trailFrame.current = pts.length ? requestAnimationFrame(paintLaser) : 0
+  }
+  const laserTo = (e: { clientX: number; clientY: number; timeStamp: number }) => {
+    const p = at(e)
+    trail.current.push({ x: Math.round(p.x), y: Math.round(p.y), t: e.timeStamp })
+    if (laserDot.current) {
+      const r = rect.current!
+      laserDot.current.style.opacity = '1'
+      laserDot.current.style.transform = `translate(${e.clientX - r.left}px, ${e.clientY - r.top}px)`
+    }
+    if (!trailFrame.current) trailFrame.current = requestAnimationFrame(paintLaser)
+  }
+  useEffect(() => () => cancelAnimationFrame(trailFrame.current), [])
+
   const onDown = (e: React.PointerEvent) => {
     if (gesture.current) {
       // A second finger: drop the line being drawn (a pinch or a resting palm).
-      if (gesture.current.kind === 'draw') setDraft(null)
+      if (gesture.current.kind === 'draw') {
+        cancelAnimationFrame(gesture.current.frame)
+        paintDraft(null)
+      }
       gesture.current = null
       return
     }
-    e.currentTarget.setPointerCapture(e.pointerId)
-    const p = toBoard(e)
-    if (tool === 'pen' || tool === 'hl') {
-      const stroke: BoardStroke = {
-        id: itemId(),
-        t: 'stroke',
-        tool,
-        color: tool === 'hl' ? HL_COLOR : color,
-        w: tool === 'hl' ? HL_WIDTH : width,
-        pts: [Math.round(p.x), Math.round(p.y)],
-      }
-      gesture.current = { kind: 'draw', pointerId: e.pointerId, stroke }
-      setDraft(stroke)
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      // The pointer is already gone (a very short tap): nothing to keep.
+    }
+    rect.current = stageRef.current!.getBoundingClientRect()
+    const p = at(e)
+    if (tool !== 'move') showRing(e)
+    if (tool === 'laser') {
+      gesture.current = { kind: 'laser', pointerId: e.pointerId }
+      laserTo(e)
+    } else if (tool === 'shape') {
+      const [x, y] = [Math.round(p.x), Math.round(p.y)]
+      gesture.current = { kind: 'shape', pointerId: e.pointerId, shape: { id: itemId(), t: 'shape', kind: shapeKind, x1: x, y1: y, x2: x, y2: y, ci, w: width + 2 }, frame: 0 }
+    } else if (tool === 'pen' || tool === 'hl') {
+      const stroke: BoardStroke = { id: itemId(), t: 'stroke', tool, ci: tool === 'hl' ? hi : ci, w: tool === 'hl' ? HL_WIDTH : width, pts: [Math.round(p.x), Math.round(p.y)] }
+      gesture.current = { kind: 'draw', pointerId: e.pointerId, stroke, frame: 0 }
+      paintDraft(stroke)
     } else if (tool === 'eraser') {
       const g = { kind: 'erase' as const, pointerId: e.pointerId, recorded: false, x: p.x, y: p.y }
       gesture.current = g
@@ -230,8 +322,8 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
     } else {
       const hit = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el instanceof HTMLElement && (el.dataset.handle || el.dataset.item)) as HTMLElement | undefined
       const hid = hit?.dataset.handle || hit?.dataset.item
-      const it = hid ? items.find((i) => i.id === hid) : undefined
-      if (!it || it.t === 'stroke') {
+      const it = shown.find((i) => i.id === hid)
+      if (!it) {
         setSelected(null)
         return
       }
@@ -245,23 +337,40 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
 
   const onMove = (e: React.PointerEvent) => {
     const g = gesture.current
+    if (!g && e.pointerType === 'mouse' && tool !== 'move') {
+      rect.current ??= stageRef.current!.getBoundingClientRect()
+      showRing(e)
+    }
     if (!g || g.pointerId !== e.pointerId) return
-    const p = toBoard(e)
+    if (tool !== 'move') showRing(e)
+    if (g.kind === 'laser') return laserTo(e)
+    if (g.kind === 'shape') {
+      const p = at(e)
+      g.shape = { ...g.shape, x2: Math.round(p.x), y2: Math.round(p.y) }
+      if (!g.frame) g.frame = requestAnimationFrame(() => ((g.frame = 0), paintDraft((gesture.current as typeof g | null)?.shape ?? null)))
+      return
+    }
     if (g.kind === 'draw') {
+      // Every point the screen reported since the last frame, for smooth fast strokes.
+      const events = e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent]
       const pts = g.stroke.pts
-      const x = Math.round(p.x)
-      const y = Math.round(p.y)
-      if (Math.hypot(x - pts[pts.length - 2], y - pts[pts.length - 1]) < 3) return
-      g.stroke = { ...g.stroke, pts: [...pts, x, y] }
-      setDraft(g.stroke)
-    } else if (g.kind === 'erase') eraseAt(p.x, p.y, g)
+      for (const ev of events.length ? events : [e.nativeEvent]) {
+        const p = at(ev)
+        const x = Math.round(p.x)
+        const y = Math.round(p.y)
+        if (Math.hypot(x - pts[pts.length - 2], y - pts[pts.length - 1]) >= 2.5) pts.push(x, y)
+      }
+      if (!g.frame) g.frame = requestAnimationFrame(() => ((g.frame = 0), paintDraft(g.stroke)))
+      return
+    }
+    const p = at(e)
+    if (g.kind === 'erase') eraseAt(p.x, p.y, g)
     else if (g.kind === 'drag') {
       const x = Math.round(Math.max(-200, Math.min(BOARD_W - 60, p.x - g.dx)))
       const y = Math.round(Math.max(0, Math.min(BOARD_H - 60, p.y - g.dy)))
-      setItems((list) => list.map((i) => (i.id === g.id && i.t !== 'stroke' ? { ...i, x, y } : i)), false)
+      setItems((list) => list.map((i) => (i.id === g.id && !isInk(i) ? { ...i, x, y } : i)), false)
     } else {
       const s = g.start
-      if (s.t === 'stroke') return
       const w = Math.round(Math.max(60, Math.min(BOARD_W * 1.2, s.w + (p.x - g.startX))))
       const r = w / s.w
       const resized: BoardItem = s.t === 'image' ? { ...s, w, h: Math.round(s.h * r) } : { ...s, w, size: Math.max(16, Math.round(s.size * r)) }
@@ -273,9 +382,18 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
     const g = gesture.current
     if (!g || g.pointerId !== e.pointerId) return
     gesture.current = null
+    if (e.pointerType !== 'mouse') showRing(e, false)
+    if (g.kind === 'laser' && laserDot.current) laserDot.current.style.opacity = '0'
+    if (g.kind === 'shape') {
+      cancelAnimationFrame(g.frame)
+      paintDraft(null)
+      const s = g.shape
+      if (e.type !== 'pointercancel' && Math.hypot(s.x2 - s.x1, s.y2 - s.y1) > 12) setItems((list) => [...list, s])
+    }
     if (g.kind === 'draw') {
-      setDraft(null)
-      if (e.type !== 'pointercancel') setItems((list) => [...list, g.stroke])
+      cancelAnimationFrame(g.frame)
+      if (e.type !== 'pointercancel') setItems((list) => [...list, { ...g.stroke, pts: [...g.stroke.pts] }])
+      paintDraft(null)
     }
   }
 
@@ -304,6 +422,17 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
     setSelected(null)
     setSheet(null)
   }
+  const pickTheme = (t: string) => {
+    themeRef.current = t
+    dirty.current = true
+    setThemeId(t)
+    if (profile.boardTheme !== t) repos.profile.patch({ boardTheme: t })
+  }
+  const pickStudent = (sid: string | null) => {
+    setSheet(null)
+    save()
+    if (sid !== (studentId ?? null)) navigate(sid ? `/board/${sid}` : '/board', { replace: true })
+  }
 
   const exit = () => {
     save()
@@ -311,27 +440,29 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
     else navigate('/')
   }
 
-  const sel = items.find((i) => i.id === selected && i.t !== 'stroke')
+  const sel = shown.find((i) => i.id === selected)
   const pickTool = (t: Tool) => {
     setTool(t)
     if (t !== 'move') setSelected(null)
   }
-  const pickColor = (c: string) => {
-    setColor(c)
-    if (sel && sel.t === 'text') setItems((list) => list.map((i) => (i.id === sel.id ? { ...sel, color: c } : i)))
-    if (tool !== 'pen' && !sel) setTool('pen')
+  const pickColor = (i: number) => {
+    setCi(i)
+    if (sel && sel.t === 'text' && !sel.bg) setItems((list) => list.map((x) => (x.id === sel.id ? { ...sel, ci: i, color: undefined } : x)))
+    else if (tool !== 'pen' && !sel) setTool('pen')
   }
 
   const phrases = profile.boardPhrases ?? []
-  const strokes = items.filter((i): i is BoardStroke => i.t === 'stroke')
+  const look = { '--accent': theme.accent } as React.CSSProperties
 
   return (
-    <div className="board" dir="rtl">
+    <div className={`board${theme.kids ? ' kids' : ''}`} dir="rtl" style={look}>
       <header className="board-top">
         <button type="button" className="board-btn" onClick={exit} aria-label="اخرج من السبورة">
           ✕
         </button>
-        <span className="board-title">{name ? `سبورة ${name}` : 'السبورة'}</span>
+        <button type="button" className="board-title" onClick={() => setSheet('student')} aria-label="اختار سبورة طالب أو العامة">
+          <span>{name ?? 'العامة'}</span> ▾
+        </button>
         <span className="board-pages">
           <button type="button" className="board-btn" onClick={() => goPage(pageIdx - 1)} disabled={pageIdx === 0} aria-label="الصفحة اللي قبل">
             ›
@@ -349,18 +480,18 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
         <button type="button" className="board-btn" onClick={undo} disabled={!stacks.undo} aria-label="رجوع">
           ↶
         </button>
-        <button type="button" className="board-btn" onClick={redo} disabled={!stacks.redo} aria-label="إعادة">
-          ↷
+        <button type="button" className="board-btn" onClick={() => setSheet('theme')} aria-label="شكل السبورة">
+          🎨
         </button>
         <button type="button" className="board-btn" onClick={() => setSheet(sheet === 'menu' ? null : 'menu')} aria-label="خيارات الصفحة" aria-expanded={sheet === 'menu'}>
           ⋯
         </button>
         {sheet === 'menu' && (
           <div className="board-menu" role="menu">
-            <span className="board-menu-label">خلفية الصفحة</span>
+            <span className="board-menu-label">خطوط الصفحة</span>
             <div className="board-seg">
               <button type="button" role="menuitemradio" aria-checked={!page.bg} onClick={() => setBg(undefined)}>
-                فاضية
+                من غير
               </button>
               <button type="button" role="menuitemradio" aria-checked={page.bg === 'lines'} onClick={() => setBg('lines')}>
                 سطور
@@ -369,6 +500,14 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
                 مربعات
               </button>
             </div>
+            {stacks.redo > 0 && (
+              <button type="button" role="menuitem" onClick={redo}>
+                ↷ رجّع اللي اتلغى
+              </button>
+            )}
+            <button type="button" role="menuitem" onClick={() => setSheet('theme')}>
+              🎨 شكل السبورة
+            </button>
             <button type="button" role="menuitem" onClick={clearPage} disabled={!items.length}>
               🧹 امسح الصفحة دي
             </button>
@@ -391,20 +530,28 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
           onPointerMove={onMove}
           onPointerUp={onUp}
           onPointerCancel={onUp}
+          onPointerLeave={(e) => e.pointerType === 'mouse' && showRing(e, false)}
           aria-label="السبورة"
           role="application"
         >
-          <div className={`board-paper${page.bg ? ` bg-${page.bg}` : ''}`} style={{ transform: `scale(${k})` }}>
-            {/* Pictures stay under the words, and the pen is above everything. */}
-            {[...items.filter((i) => i.t === 'image'), ...items.filter((i) => i.t === 'text' || i.t === 'ayah')].map((it) => (
-              <ItemView key={it.id} item={it as Exclude<BoardItem, BoardStroke>} quran={quran} selected={it.id === selected && tool === 'move'} />
-            ))}
+          <div className={`board-paper${theme.dark ? ' dark' : ''}`} style={{ transform: `scale(${k})`, background: theme.paper, boxShadow: theme.frame }}>
+            <Decor theme={theme} bg={page.bg} />
+            <Items items={shown} quran={quran} theme={theme} selected={tool === 'move' ? selected : null} />
             <svg className="board-ink" viewBox={`0 0 ${BOARD_W} ${BOARD_H}`} aria-hidden="true">
-              {[...strokes, ...(draft ? [draft] : [])].map((s) => (
-                <path key={s.id} d={strokePath(s.pts)} stroke={s.color} strokeWidth={s.w} className={s.tool === 'hl' ? 'hl' : undefined} />
+              {ink.map((s) => (
+                <Ink key={s.id} s={s} color={inkColor(s, theme)} plain={!!theme.dark} />
               ))}
+              <path ref={draftRef} />
+              <path ref={laserRef} className="laser" />
             </svg>
           </div>
+          <div
+            ref={ringRef}
+            className={`board-ring ring-${tool}`}
+            style={{ '--ring': tool === 'hl' ? hlColor(hi) : tool === 'eraser' ? '#64748b' : tool === 'laser' ? '#ef4444' : theme.pens[ci] } as React.CSSProperties}
+            aria-hidden="true"
+          />
+          <div ref={laserDot} className="board-laser-dot" aria-hidden="true" />
         </div>
       </div>
 
@@ -413,10 +560,17 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
           {tool === 'eraser' ? (
             <span className="board-hint">امسح بصباعك على الخط</span>
           ) : tool === 'hl' ? (
-            <span className="board-hint">علّم على الكلام بالأصفر</span>
+            <>
+              {HL_COLORS.map((_, i) => (
+                <ColorDot key={i} c={hlColor(i)} on={hi === i} pick={() => setHi(i)} />
+              ))}
+              <span className="board-hint">علّم على الكلام</span>
+            </>
+          ) : tool === 'laser' ? (
+            <span className="board-hint">حرّك صباعك والطالب يشوف بتشاور على فين، ومش بيتكتب حاجة</span>
           ) : tool === 'move' && sel ? (
             <>
-              {sel.t === 'text' && PEN_COLORS.map((c) => <ColorDot key={c} c={c} on={sel.color === c} pick={pickColor} />)}
+              {sel.t === 'text' && !sel.bg && theme.pens.map((c, i) => <ColorDot key={c} c={c} on={sel.ci === i} pick={() => pickColor(i)} />)}
               <button type="button" className="board-del" onClick={() => (setItems((list) => list.filter((i) => i.id !== sel.id)), setSelected(null))}>
                 🗑 احذف
               </button>
@@ -426,8 +580,25 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
             <span className="board-hint">دوس على كلام أو صورة علشان تحركها</span>
           ) : (
             <>
-              {PEN_COLORS.map((c) => (
-                <ColorDot key={c} c={c} on={color === c} pick={pickColor} />
+              {tool === 'shape' && (
+                <>
+                  {SHAPES.map(([kind, icon, label]) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      className={`board-shape${shapeKind === kind ? ' on' : ''}`}
+                      onClick={() => setShapeKind(kind)}
+                      aria-label={label}
+                      aria-pressed={shapeKind === kind}
+                    >
+                      {icon}
+                    </button>
+                  ))}
+                  <span className="board-sep" />
+                </>
+              )}
+              {theme.pens.map((c, i) => (
+                <ColorDot key={c} c={c} on={ci === i} pick={() => pickColor(i)} />
               ))}
               <span className="board-sep" />
               {WIDTHS.map((w) => (
@@ -441,6 +612,8 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
         <nav className="board-tools" aria-label="أدوات السبورة">
           <ToolBtn icon="✏️" label="قلم" on={tool === 'pen'} onClick={() => pickTool('pen')} />
           <ToolBtn icon="🖍️" label="هايلايت" on={tool === 'hl'} onClick={() => pickTool('hl')} />
+          <ToolBtn icon="➜" label="أشكال" on={tool === 'shape'} onClick={() => pickTool('shape')} />
+          <ToolBtn icon="🔴" label="مؤشر" on={tool === 'laser'} onClick={() => pickTool('laser')} />
           <ToolBtn icon="🧽" label="ممحاة" on={tool === 'eraser'} onClick={() => pickTool('eraser')} />
           <ToolBtn icon="✋" label="تحريك" on={tool === 'move'} onClick={() => pickTool('move')} />
           <ToolBtn icon="🔤" label="نص" on={sheet === 'text'} onClick={() => setSheet('text')} />
@@ -463,14 +636,19 @@ function Board({ studentId, initial }: { studentId?: string; initial: BoardPage[
       {sheet === 'text' && (
         <TextSheet
           kinds={noteKinds(profile.noteKinds)}
+          ownKinds={profile.noteKinds ?? []}
           phrases={phrases}
           onPick={addText}
+          onAddKind={(kind) => repos.profile.patch({ noteKinds: [...(profile.noteKinds ?? []).filter((x) => x.text.trim() !== kind.text), kind] })}
+          onRemoveKind={(t) => repos.profile.patch({ noteKinds: (profile.noteKinds ?? []).filter((x) => x.text.trim() !== t) })}
           onSavePhrase={(t) => repos.profile.patch({ boardPhrases: [...phrases, t] })}
           onRemovePhrase={(t) => repos.profile.patch({ boardPhrases: phrases.filter((p) => p !== t) })}
           onClose={() => setSheet(null)}
         />
       )}
       {sheet === 'ayah' && <AyahSheet quran={quran} onPick={addAyah} onClose={() => setSheet(null)} />}
+      {sheet === 'theme' && <ThemeSheet current={themeId} onPick={pickTheme} onClose={() => setSheet(null)} />}
+      {sheet === 'student' && <StudentSheet students={students.items} current={studentId ?? null} withBoards={withBoards} onPick={pickStudent} onClose={() => setSheet(null)} />}
     </div>
   )
 }
@@ -484,38 +662,66 @@ function ToolBtn({ icon, label, on, onClick }: { icon: string; label: string; on
   )
 }
 
-function ColorDot({ c, on, pick }: { c: string; on: boolean; pick: (c: string) => void }) {
-  return <button type="button" className={`board-color${on ? ' on' : ''}`} style={{ background: c }} onClick={() => pick(c)} aria-label="لون" aria-pressed={on} />
+function ColorDot({ c, on, pick }: { c: string; on: boolean; pick: () => void }) {
+  return <button type="button" className={`board-color${on ? ' on' : ''}`} style={{ background: c }} onClick={pick} aria-label="لون" aria-pressed={on} />
 }
 
-function ItemView({ item, quran, selected }: { item: Exclude<BoardItem, BoardStroke>; quran?: QuranText; selected: boolean }) {
+/** One drawn line or shape; it is not redrawn while other things on the page change. */
+const Ink = memo(function Ink({ s, color, plain }: { s: BoardInk; color: string; plain: boolean }) {
+  return <path d={inkPath(s)} stroke={color} strokeWidth={s.w} className={s.t === 'stroke' && s.tool === 'hl' && !plain ? 'hl' : undefined} />
+})
+
+/** The look's corner pictures and the page's lines, under everything. */
+const Decor = memo(function Decor({ theme, bg }: { theme: BoardTheme; bg?: BoardPage['bg'] }) {
+  return (
+    <>
+      {bg && <div className={`board-pattern ${bg}`} style={{ '--line': theme.line === 'transparent' ? 'rgba(0,0,0,0.08)' : theme.line } as React.CSSProperties} />}
+      {theme.deco?.map((d) => (
+        <span key={d.e + d.x} className="board-deco" style={{ left: d.x, top: d.y, fontSize: d.s, transform: d.r ? `rotate(${d.r}deg)` : undefined }} aria-hidden="true">
+          {d.e}
+        </span>
+      ))}
+    </>
+  )
+})
+
+const Items = memo(function Items({ items, quran, theme, selected }: { items: Shown[]; quran?: QuranText; theme: BoardTheme; selected: string | null }) {
+  return items.map((it) => <ItemView key={it.id} item={it} quran={quran} theme={theme} selected={it.id === selected} />)
+})
+
+const ItemView = memo(function ItemView({ item, quran, theme, selected }: { item: Shown; quran?: QuranText; theme: BoardTheme; selected: boolean }) {
   const handle = selected ? <span className="board-handle" data-handle={item.id} /> : null
   const cls = `board-item${selected ? ' sel' : ''}`
   if (item.t === 'image')
     return (
       <div className={cls} data-item={item.id} style={{ left: item.x, top: item.y, width: item.w, height: item.h }}>
-        <img src={item.src} alt="" draggable={false} />
+        <img src={item.src} alt="" draggable={false} decoding="async" />
         {handle}
       </div>
     )
   if (item.t === 'ayah') {
-    const text = quran ? ayahRangeText(quran, item.s, item.a, item.to) : '…'
+    const a = theme.ayah
     return (
-      <div className={`${cls} board-ayah`} data-item={item.id} style={{ left: item.x, top: item.y, width: item.w, fontSize: item.size }}>
-        {text}
-        <small style={{ fontSize: Math.max(20, item.size * 0.42) }}>{SURAHS[item.s - 1][0]}</small>
+      <div
+        className={`${cls} board-ayah`}
+        data-item={item.id}
+        style={{ left: item.x, top: item.y, width: item.w, fontSize: item.size, background: a.bg, borderColor: a.border, color: a.color }}
+      >
+        {quran ? ayahRangeText(quran, item.s, item.a, item.to) : '…'}
+        <small style={{ fontSize: Math.max(20, item.size * 0.42), color: a.label }}>{SURAHS[item.s - 1][0]}</small>
         {handle}
       </div>
     )
   }
+  const color = item.ci != null ? theme.pens[item.ci] : (item.color ?? theme.text)
   return (
     <div
       className={`${cls} board-text${item.bg ? ' pill' : ''}`}
       data-item={item.id}
-      style={{ left: item.x, top: item.y, width: item.w, fontSize: item.size, color: item.color, background: item.bg }}
+      style={{ left: item.x, top: item.y, width: item.w, fontSize: item.size, color, background: item.bg }}
     >
       {item.text}
       {handle}
     </div>
   )
-}
+})

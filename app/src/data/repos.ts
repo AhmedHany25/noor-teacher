@@ -44,6 +44,8 @@ export type Profile = {
   receivedHidden?: string[]
   /** The teacher's own ready words on the whiteboard. */
   boardPhrases?: string[]
+  /** The whiteboard look new boards start with (the last one picked). */
+  boardTheme?: string
   /** The words on the mistakes picture by number of mistakes, and the sad face (see lib/cards Verdicts). */
   cardVerdicts?: { perfect?: string; good?: string; ok?: string; sad?: string; goodMax?: number; sadFace?: boolean }
   /** Working hours for the free-time view, Egypt time "HH:mm". */
