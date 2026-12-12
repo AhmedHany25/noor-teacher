@@ -64,6 +64,7 @@ export function Bell() {
 const greeting = (nowTime: string) => (nowTime < '12:00' ? 'صباح الخير' : 'مساء الخير')
 
 const QUICK_ADD = [
+  { to: '/board', label: 'السبورة' },
   { to: '/students/new', label: 'طالب جديد' },
   { to: '/groups/new', label: 'حلقة جديدة' },
   { to: '/trial/new', label: 'حصة تجريبية' },

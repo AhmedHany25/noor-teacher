@@ -156,6 +156,15 @@ export function TrialIcon() {
   )
 }
 
+export function BoardIcon() {
+  return (
+    <svg {...base}>
+      <rect x="3" y="4" width="18" height="12" rx="1.5" />
+      <path d="M7 12.5c1.5-3 3-3 4 0s2.5 3 4.5-1M9 20l3-4 3 4" />
+    </svg>
+  )
+}
+
 export function GamesIcon() {
   return (
     <svg {...base}>

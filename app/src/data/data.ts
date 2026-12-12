@@ -1,3 +1,4 @@
+import type { Board } from '../domain/board'
 import type { Commitment } from '../domain/commitment'
 import type { CardDesign } from '../domain/cardDesign'
 import type { GameContent } from '../domain/gameContent'
@@ -65,6 +66,7 @@ export const useReminderMarks = (): Live<ReminderMark> => useLive(useData().repo
 export const useGameContent = (): Live<GameContent> => useLive(useData().repos.gameContent)
 export const useCardDesigns = (): Live<CardDesign> => useLive(useData().repos.cardDesigns)
 export const useCommitments = (): Live<Commitment> => useLive(useData().repos.commitments)
+export const useBoards = (): Live<Board> => useLive(useData().repos.boards)
 
 /** Delivered reminders (last few days, newest first). */
 export function useNotifications(): { items: NotificationEntry[]; loading: boolean } {

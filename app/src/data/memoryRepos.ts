@@ -1,3 +1,4 @@
+import type { Board, BoardInput } from '../domain/board'
 import type { Commitment, CommitmentInput } from '../domain/commitment'
 import type { CardDesign, CardDesignInput } from '../domain/cardDesign'
 import type { GameContent, GameContentInput } from '../domain/gameContent'
@@ -75,6 +76,7 @@ export function memoryRepos(
     gameContent?: GameContent[]
     cardDesigns?: CardDesign[]
     commitments?: Commitment[]
+    boards?: Board[]
     profile?: Profile
     notifications?: NotificationEntry[]
   } = {},
@@ -93,6 +95,7 @@ export function memoryRepos(
     gameContent: memRepo<GameContent, GameContentInput>('c', seed.gameContent ?? []),
     cardDesigns: memRepo<CardDesign, CardDesignInput>('cd', seed.cardDesigns ?? []),
     commitments: memRepo<Commitment, CommitmentInput>('k', seed.commitments ?? []),
+    boards: memRepo<Board, BoardInput>('b', seed.boards ?? []),
   }
   return {
     ...repos,

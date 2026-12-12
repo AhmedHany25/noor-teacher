@@ -154,6 +154,9 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
               <Link to={`/mushaf?student=${people[0].id}${session ? `&session=${session.id}` : ''}`} className="btn btn-ghost-light">
                 المصحف
               </Link>
+              <Link to={people.length === 1 ? `/board/${people[0].id}` : '/board'} className="btn btn-ghost-light">
+                السبورة
+              </Link>
               <Link to={`/games?student=${people[0].id}`} className="btn btn-ghost-light">
                 الألعاب
               </Link>

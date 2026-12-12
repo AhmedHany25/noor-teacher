@@ -77,6 +77,9 @@ export function StudentProfileScreen() {
         <Link className="btn btn-quiet" to={`/mushaf?student=${s.id}&s=${p.lastPosition?.s ?? 1}${p.lastPosition ? `&a=${p.lastPosition.a}` : ''}`}>
           المصحف بأخطائه
         </Link>
+        <Link className="btn btn-quiet" to={`/board/${s.id}`}>
+          السبورة
+        </Link>
         <Link className="btn btn-quiet" to={`/groups/new?student=${s.id}`}>
           حلقة جديدة
         </Link>

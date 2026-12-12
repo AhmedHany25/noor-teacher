@@ -17,11 +17,9 @@ import {
 import { NOTIFY_KEEP_DAYS, type CollectionRepo, type NotificationEntry, type Profile, type Repos } from './repos'
 
 /** Firestore rejects `undefined`: on create drop such keys, on update delete the stored field. */
-const forCreate = (input: object): DocumentData =>
-  Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined))
+const forCreate = (input: object): DocumentData => Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined))
 
-const forUpdate = (input: object): DocumentData =>
-  Object.fromEntries(Object.entries(input).map(([k, v]) => [k, v === undefined ? deleteField() : v]))
+const forUpdate = (input: object): DocumentData => Object.fromEntries(Object.entries(input).map(([k, v]) => [k, v === undefined ? deleteField() : v]))
 
 /** Firestore documents are limited to 1 MiB; leave room for field names. */
 const MAX_LEGACY_CHARS = 900_000
@@ -35,8 +33,7 @@ function repo<T extends { id: string }, I extends object>(
 ): CollectionRepo<T, I> {
   const col = collection(db, path[0], ...path.slice(1))
   return {
-    subscribe: (cb, onError) =>
-      onSnapshot(col, (snap) => cb(snap.docs.map((d) => ({ ...(d.data() as Omit<T, 'id'>), id: d.id }) as T)), onError),
+    subscribe: (cb, onError) => onSnapshot(col, (snap) => cb(snap.docs.map((d) => ({ ...(d.data() as Omit<T, 'id'>), id: d.id }) as T)), onError),
     create: (input) => {
       const ref = doc(col)
       setDoc(ref, { ...forCreate(input), ...extraOnCreate() }).catch(onWriteError)
@@ -71,6 +68,7 @@ export function firestoreRepos(db: Firestore, uid: string, onWriteError: (e: Err
     gameContent: repo(db, [...base, 'gameContent'], onWriteError),
     cardDesigns: repo(db, [...base, 'cardDesigns'], onWriteError),
     commitments: repo(db, [...base, 'commitments'], onWriteError),
+    boards: repo(db, [...base, 'boards'], onWriteError),
     notifications: {
       subscribe: (cb, onError) =>
         onSnapshot(

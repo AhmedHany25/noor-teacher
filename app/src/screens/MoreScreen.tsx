@@ -1,10 +1,11 @@
 import { Link } from 'react-router'
-import { CircleIcon, GamesIcon, ReportIcon, SettingsIcon, WeekIcon } from '../components/icons'
+import { BoardIcon, CircleIcon, GamesIcon, ReportIcon, SettingsIcon, WeekIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 
 const LINKS = [
   { to: '/schedule', label: 'جدولي', hint: 'الحلقات ومواعيدها والوقت الفاضي في الأسبوع', icon: <WeekIcon /> },
   { to: '/commitments', label: 'التزاماتي', hint: 'تسميع على شيخ، شغل، دراسة…', icon: <CircleIcon /> },
+  { to: '/board', label: 'السبورة', hint: 'اشرح بالقلم والآيات والصور، من غير كيبورد', icon: <BoardIcon /> },
   { to: '/games', label: 'الألعاب', hint: 'ألعاب الحفظ والمعاني للحصة، ومحتواها', icon: <GamesIcon /> },
   { to: '/ratings', label: 'التقييمات', hint: 'ترتيب الطلاب في الحضور والمستوى، وتطور كل طالب', icon: <ReportIcon /> },
   { to: '/settings', label: 'الإعدادات', hint: 'الإشعارات، والمظهر، والنسخة الاحتياطية', icon: <SettingsIcon /> },

@@ -2,6 +2,7 @@ import type { NoteKind } from '../domain/tajweed'
 import type { Academy, AcademyInput } from '../domain/academy'
 import type { Session, SessionInput } from '../domain/attendance'
 import type { CalendarSettings, CalendarStatus } from '../domain/calendarSync'
+import type { Board, BoardInput } from '../domain/board'
 import type { CardDesign, CardDesignInput } from '../domain/cardDesign'
 import type { Commitment, CommitmentInput } from '../domain/commitment'
 import type { Payment, PaymentInput } from '../domain/dues'
@@ -41,6 +42,8 @@ export type Profile = {
   clashHidden?: string[]
   /** Payments taken out of «استلمت الشهر ده» by the reset button (ids). */
   receivedHidden?: string[]
+  /** The teacher's own ready words on the whiteboard. */
+  boardPhrases?: string[]
   /** The words on the mistakes picture by number of mistakes, and the sad face (see lib/cards Verdicts). */
   cardVerdicts?: { perfect?: string; good?: string; ok?: string; sad?: string; goodMax?: number; sadFace?: boolean }
   /** Working hours for the free-time view, Egypt time "HH:mm". */
@@ -93,6 +96,8 @@ export type Repos = {
   gameContent: CollectionRepo<GameContent, GameContentInput>
   cardDesigns: CollectionRepo<CardDesign, CardDesignInput>
   commitments: CollectionRepo<Commitment, CommitmentInput>
+  /** Whiteboards, one per student (id = student id) and «general». */
+  boards: CollectionRepo<Board, BoardInput>
   profile: ProfileRepo
   /** Delivered reminders of the last 30 days, newest first. */
   notifications: { subscribe: (cb: (list: NotificationEntry[]) => void, onError: (e: Error) => void) => Unsubscribe }
