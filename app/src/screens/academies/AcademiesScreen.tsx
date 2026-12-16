@@ -9,7 +9,7 @@ import { monthDues, monthPlan } from '../../domain/dues'
 import { addMonths, monthLabel } from '../../domain/schedule'
 import { money } from '../../domain/statement'
 import { useClock } from '../../lib/clock'
-import { longDate, toArabicDigits } from '../../lib/format'
+import { toArabicDigits } from '../../lib/format'
 import { PayerItem } from './PayerCard'
 import { lessonsText, monthName, perCurrency, type PayerRow } from './duesRows'
 import { usePayerRows } from './payersData'
@@ -21,8 +21,6 @@ import { usePayerRows } from './payersData'
  */
 export function AcademiesScreen() {
   const { today } = useClock()
-  const { repos, notify } = useData()
-  const { profile } = useProfile()
   const thisMonth = today.slice(0, 7)
   const { rows, input, loading } = usePayerRows(thisMonth)
   const [open, setOpen] = useState<string>()
@@ -38,14 +36,6 @@ export function AcademiesScreen() {
   const clearRows = rows.filter((r) => !owes(r)).sort((a, b) => a.p.name.localeCompare(b.p.name, 'ar'))
   const item = (r: PayerRow) => <PayerItem key={r.p.key} row={r} open={open === r.p.key} onToggle={() => setOpen(open === r.p.key ? undefined : r.p.key)} />
   const cancelled = plan.cancelled.student + plan.cancelled.teacher
-  // Data from before months were counted in lessons: offer starting them fresh from this month.
-  const offerStart = profile.cyclesFrom === undefined && input.sessions.some((x) => x.date < `${thisMonth}-01`)
-
-  function startFresh() {
-    repos.profile.patch({ cyclesFrom: `${thisMonth}-01` })
-    notify(`حساب الشهور بقى يبدأ من أول ${monthLabel(thisMonth)}`)
-  }
-
   return (
     <>
       <PageHeader title="المستحقات" />
@@ -57,23 +47,6 @@ export function AcademiesScreen() {
         </section>
       ) : (
         <>
-          {offerStart && (
-            <section className="du-setup card" aria-label="ابدأ حساب الشهور">
-              <p>
-                <b>ابدأ حساب الشهور من أول {monthLabel(thisMonth)}</b>
-                شهر كل طالب بيبدأ من أول حصة له في {monthName(thisMonth, today)} ويخلص لما ياخد حصص شهره. اللي قبل كده مش هيتحسب.
-              </p>
-              <div className="du-setup-actions">
-                <button type="button" className="btn btn-primary btn-sm" onClick={startFresh}>
-                  ابدأ من أول {monthName(thisMonth, today)}
-                </button>
-                <button type="button" className="link-btn" onClick={() => repos.profile.patch({ cyclesFrom: '' })}>
-                  لأ، احسب كل اللي فات
-                </button>
-              </div>
-            </section>
-          )}
-
           <section className="du-owed" aria-label="حساب الشهر ده">
             <div className="du-owed-text">
               <h2>حساب شهر {monthName(thisMonth, today)}</h2>
@@ -167,24 +140,6 @@ export function AcademiesScreen() {
                 </li>
               ))}
             </ul>
-          )}
-          {(academies.length > 0 || students.length > 0) && (
-            <div className="du-start">
-              <p className="field-hint">
-                {profile.cyclesFrom ? `حساب الشهور بادئ من ${longDate(profile.cyclesFrom)}.` : 'حساب الشهور بادئ من أول حصة.'} لو عايز تبدأ على نظيف: شهر كل طالب يبدأ من أول حصة له
-                في الشهر ده، واللي قبله مايتحسبش.
-              </p>
-              <button
-                type="button"
-                className="btn btn-quiet"
-                onClick={() => {
-                  if (!window.confirm(`حساب الشهور هيبدأ من أول ${monthLabel(thisMonth)}، واللي قبله مش هيتحسب. موافق؟`)) return
-                  startFresh()
-                }}
-              >
-                ابدأ حساب الشهور من أول {monthLabel(thisMonth)}
-              </button>
-            </div>
           )}
         </div>
       </details>

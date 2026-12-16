@@ -172,16 +172,21 @@ describe('Dues screen', () => {
     expect(repos.profileNow().receivedHidden).toEqual([])
   })
 
-  it('offers starting the months fresh from this month, once, for data from before', async () => {
-    const old = { ...seed, sessions: [ses('g1', 's1', '2026-10-30'), ...seed.sessions] }
-    const { repos } = renderApp('/academies', old, { now: NOW })
-    const setup = screen.getByRole('region', { name: 'ابدأ حساب الشهور' })
-    await userEvent.click(within(setup).getByRole('button', { name: 'ابدأ من أول نوفمبر' }))
-    expect(repos.profileNow().cyclesFrom).toBe('2026-11-01')
-    // October's lesson is left out: November is this month again, and nothing is old.
-    expect(screen.queryByRole('region', { name: 'ابدأ حساب الشهور' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /حساب قديم/ })).not.toBeInTheDocument()
-    expect(within(payer('الفرقان')).getByRole('group', { name: 'حساب الشهر ده' })).toHaveTextContent('نوفمبر: ٣ من ٤ حصص')
+  it('moves lessons of an old month to this month, whatever their dates', async () => {
+    // Yusuf started on 30 October: by itself it is October's month, still running in November.
+    const late = { ...seed, sessions: [ses('g1', 's1', '2026-10-30'), ses('g1', 's1', '2026-11-06')] }
+    const { repos } = renderApp('/academies/old', late, { now: NOW })
+    const furqanOld = screen.getByRole('region', { name: 'الفرقان' })
+    expect(furqanOld).toHaveTextContent('أكتوبر: ٢ من ٤ حصص')
+    await userEvent.click(within(furqanOld).getByRole('button', { name: 'انقل حصص لشهر نوفمبر' }))
+    const panel = screen.getByRole('group', { name: 'نقل حصص يوسف لشهر نوفمبر' })
+    // The last lesson is picked; picking the first takes the one after it too.
+    await userEvent.click(within(panel).getAllByRole('checkbox')[0])
+    await userEvent.click(within(panel).getByRole('button', { name: 'انقل حصتين' }))
+    expect(repos.students.all().find((x) => x.id === 's1')!.cycleStarts).toEqual({ '2026-10-30|17:00|g1_2026-10-30': '2026-11' })
+    expect(screen.getByRole('heading', { name: 'مفيش حساب قديم' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'ارجع للمستحقات' }))
+    expect(within(payer('الفرقان')).getByRole('group', { name: 'حساب الشهر ده' })).toHaveTextContent('نوفمبر: ٢ من ٤ حصص')
   })
 
   it('an academy paid by the month: one amount for each student month', async () => {

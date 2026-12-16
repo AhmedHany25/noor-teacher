@@ -403,6 +403,7 @@ export function studentCycles(s: Student, input: DuesInput): Cycle[] {
   const from = input.cyclesFrom
   const all = billableKeyed(s, input.sessions, input.groups).filter((l) => !from || l.date >= from)
   const cuts = [...(s.cycleCuts ?? [])].sort()
+  const starts = s.cycleStarts ?? {}
   const out: Cycle[] = []
   let cur: Cycle | undefined
   let ci = 0
@@ -416,11 +417,18 @@ export function studentCycles(s: Student, input: DuesInput): Cycle[] {
       if (cur) cur.cut = true
       close()
     }
+    // Lessons moved to a later month by hand: that month starts here, and the one before ends.
+    const moved = starts[l.key]
+    if (moved) {
+      if (cur) cur.cut = true
+      close()
+    }
     if (!cur) {
       const prev = out.at(-1)?.month
       const own = l.date.slice(0, 7)
       const next = prev ? addMonths(prev, 1) : own
-      cur = { month: next > own ? next : own, items: [], size, done: 0, minutes: 0, complete: false, cut: false }
+      const name = moved && (!prev || moved > prev) ? moved : next > own ? next : own
+      cur = { month: name, items: [], size, done: 0, minutes: 0, complete: false, cut: false }
     }
     cur.items.push({ ...l, cycle: cur.month })
     cur.done += l.lessons

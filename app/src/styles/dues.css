@@ -607,3 +607,24 @@
 .du-sizes input {
   max-width: 5rem;
 }
+
+.du-ml-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+}
+
+.du-move-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
+
+.du-move-list label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}

@@ -14,6 +14,8 @@ import { lessonsText, monthCount, monthName, monthState, type PayerRow } from '.
 export function MonthLines({ part, all, payerKey, currency, label }: { part: PayerPart; all: CycleLine[]; payerKey: string; currency: string; label: string }) {
   const { today } = useClock()
   const [closing, setClosing] = useState<string>()
+  const [moving, setMoving] = useState<string>()
+  const thisMonth = today.slice(0, 7)
   if (!part.lines.length && !part.credit) return null
   return (
     <div className="du-months" role="group" aria-label={label}>
@@ -32,12 +34,22 @@ export function MonthLines({ part, all, payerKey, currency, label }: { part: Pay
                 </span>
                 <b className="du-ml-amount">{l.lessons ? money(l.amount, currency) : 'اتدفع'}</b>
               </div>
-              {open && l.done > 0 && closing !== id && (
-                <button type="button" className="link-btn du-close" onClick={() => setClosing(id)}>
-                  اقفله على كده
-                </button>
+              {closing !== id && moving !== id && (
+                <div className="du-ml-actions">
+                  {open && l.done > 0 && (
+                    <button type="button" className="link-btn du-close" onClick={() => setClosing(id)}>
+                      اقفله على كده
+                    </button>
+                  )}
+                  {l.month < thisMonth && l.items.length > 0 && (
+                    <button type="button" className="link-btn du-close" onClick={() => setMoving(id)}>
+                      انقل حصص لشهر {monthName(thisMonth, today)}
+                    </button>
+                  )}
+                </div>
               )}
               {closing === id && <CloseMonth line={l} all={all} payerKey={payerKey} currency={currency} onDone={() => setClosing(undefined)} />}
+              {moving === id && <MoveLessons line={l} onDone={() => setMoving(undefined)} />}
             </li>
           )
         })}
@@ -106,6 +118,58 @@ function CloseMonth({ line, all, payerKey, currency, onDone }: { line: CycleLine
 }
 
 const round = (x: number) => Math.round(x * 100) / 100
+
+/**
+ * Moves the last lessons of an old month to this month, whatever their dates: this month starts at the
+ * first one picked, and the old month ends before it. Only a month's last lessons can move, so the
+ * lessons after a picked one go with it.
+ */
+function MoveLessons({ line, onDone }: { line: CycleLine; onDone: () => void }) {
+  const { repos, notify } = useData()
+  const { items: students } = useAllStudents()
+  const { today } = useClock()
+  const thisMonth = today.slice(0, 7)
+  const [from, setFrom] = useState(line.items.length - 1)
+  const picked = line.items.slice(from)
+  const count = picked.reduce((n, x) => n + x.lessons, 0)
+  const target = monthName(thisMonth, today)
+
+  function move() {
+    const s = students.find((x) => x.id === line.studentId)
+    const key = picked[0].key
+    repos.students.patch(line.studentId, {
+      cycleStarts: { ...(s?.cycleStarts ?? {}), [key]: thisMonth },
+      // The old month now ends before these lessons, wherever it was closed by hand.
+      cycleCuts: (s?.cycleCuts ?? []).filter((c) => c < key),
+    })
+    notify(`اتنقلت ${lessonsText(count)} لـ${line.name} لشهر ${target}`)
+    onDone()
+  }
+
+  return (
+    <div className="du-closing" role="group" aria-label={`نقل حصص ${line.name} لشهر ${target}`}>
+      <p>اختار الحصص اللي تتحسب في شهر {target}. الحصص اللي بعدها بتتنقل معاها.</p>
+      <ul className="du-move-list">
+        {line.items.map((x, i) => (
+          <li key={x.key}>
+            <label>
+              <input type="checkbox" checked={i >= from} onChange={(e) => setFrom(e.target.checked ? i : Math.min(i + 1, line.items.length - 1))} />
+              <span>{x.key.endsWith('|opening') ? `${lessonsText(x.lessons)} قبل التطبيق` : longDate(x.date)}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="du-closing-actions">
+        <button type="button" className="btn btn-primary btn-sm" onClick={move}>
+          انقل {lessonsText(count)}
+        </button>
+        <button type="button" className="link-btn" onClick={onDone}>
+          رجوع
+        </button>
+      </div>
+    </div>
+  )
+}
 
 /** How many lessons make each student's month: 4 weeks of their lessons, unless set by hand. */
 function MonthSizes({ payerKey, students }: { payerKey: string; students: PayerRow['students'] }) {

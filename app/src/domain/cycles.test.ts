@@ -76,6 +76,20 @@ describe("a student's month is a number of lessons", () => {
     ])
   })
 
+  it('lessons moved by hand to a later month start it, whatever their dates; the old month ends before them', () => {
+    // 29 November was the first lesson: by itself it would be November's month.
+    const late = ['2026-11-29', '2026-12-02', '2026-12-06'].map(ses)
+    expect(studentCycles(ahmad, input(late)).map((c) => c.month)).toEqual(['2026-11'])
+    const moved = { ...ahmad, cycleStarts: { '2026-11-29|17:00|g1_2026-11-29': '2026-12' } }
+    expect(studentCycles(moved, input(late, moved)).map((c) => [c.month, c.done])).toEqual([['2026-12', 3]])
+    // Moving the last two of a month: the month keeps the rest and is closed.
+    const tail = { ...ahmad, cycleStarts: { '2026-11-15|17:00|g1_2026-11-15': '2026-12' } }
+    expect(studentCycles(tail, input(NOV.slice(0, 6).map(ses), tail)).map((c) => [c.month, c.done, c.cut])).toEqual([
+      ['2026-11', 4, true],
+      ['2026-12', 2, false],
+    ])
+  })
+
   it('a pause skips names: the month after it is named after its first lesson', () => {
     const cycles = studentCycles(ahmad, input([...NOV.slice(0, 8), '2027-03-01'].map(ses)))
     expect(cycles.map((c) => c.month)).toEqual(['2026-11', '2027-03'])
