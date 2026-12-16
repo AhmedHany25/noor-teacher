@@ -48,7 +48,7 @@ describe('a student who stops', () => {
     expect(repos.students.all()[0].guardianPhone).toBeUndefined()
     expect(repos.groups.all()[0]).toMatchObject({ endDate: '2026-11-26', archived: false })
     await userEvent.click(screen.getByRole('link', { name: 'المستحقات' }))
-    expect(screen.getByRole('region', { name: 'الفرقان' })).toHaveTextContent('المتبقي ليك: ٤٠ ريال')
+    expect(screen.getByRole('button', { name: /الفرقان/ })).toHaveTextContent('٤٠ ريال')
   })
 
   it('does nothing when the deletion is not confirmed', async () => {

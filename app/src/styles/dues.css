@@ -1,0 +1,363 @@
+/* The dues page: what is still out there, the month, then one line per payer. */
+
+/* «ليك برة»: the one number the page is for, set like the total at the foot of a ledger. */
+.du-owed {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0.6rem 1rem;
+  margin-bottom: 1rem;
+  padding: 1.1rem 1.1rem 1rem;
+  border-radius: var(--card-radius, 16px);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-inline-start: 5px solid var(--gold);
+}
+
+.du-owed.is-clear {
+  border-inline-start-color: var(--emerald);
+}
+
+.du-owed-text h2 {
+  margin: 0;
+  font-size: var(--step-1);
+  font-weight: 800;
+}
+
+.du-owed-text p {
+  margin: 0.15rem 0 0;
+  font-size: var(--step--1);
+  color: var(--ink-muted);
+}
+
+.du-owed-sum {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 9vw, 2.8rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--gold);
+}
+
+.du-record {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+/* The month: what was done, what is expected, what came in. */
+.du-month {
+  margin-bottom: 1.25rem;
+  padding: 0.75rem 0.9rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius, 16px);
+  background: var(--surface);
+}
+
+.du-month .month-nav {
+  margin-bottom: 0.5rem;
+}
+
+.du-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.du-stats > div {
+  display: grid;
+  align-content: start;
+  gap: 0.2rem;
+  padding-inline-start: 0.7rem;
+  border-inline-start: 3px solid var(--line);
+}
+
+.du-stats > div:first-child {
+  border-color: var(--emerald);
+}
+
+.du-stats > .du-received {
+  border-color: var(--gold);
+}
+
+.du-stats dt {
+  font-size: var(--step--1);
+  color: var(--ink-muted);
+}
+
+.du-stats dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.7rem;
+  margin: 0;
+  font-weight: 800;
+  font-size: var(--step-1);
+}
+
+.du-stats .link-btn {
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+
+.du-amounts {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.du-forecast {
+  display: grid;
+  gap: 0.3rem;
+  width: 100%;
+}
+
+.du-bar {
+  display: block;
+  height: 0.35rem;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.du-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--emerald);
+}
+
+.du-note {
+  margin: 0.6rem 0 0;
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+/* Payers: who owes first, then who is clear. */
+.du-group {
+  margin-bottom: 1.25rem;
+}
+
+.du-group-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+  font-size: var(--step-0);
+  font-weight: 800;
+}
+
+.du-group-title span {
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.du-payers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius, 16px);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.du-payer + .du-payer {
+  border-top: 1px solid var(--line);
+}
+
+.du-payer.is-open {
+  background: color-mix(in srgb, var(--emerald-soft) 45%, var(--surface));
+}
+
+.du-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline-end: 0.7rem;
+}
+
+.du-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 0.8rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.du-who:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.du-name {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.du-name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.du-name small,
+.du-amount small {
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+}
+
+.du-amount {
+  display: grid;
+  justify-items: end;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.du-payer.is-owed .du-amount b {
+  color: var(--gold-ink, var(--gold));
+  font-size: var(--step-0);
+}
+
+.du-amount .du-paid {
+  color: var(--emerald);
+  font-weight: 700;
+}
+
+.du-take {
+  flex: none;
+  min-height: 2.4rem;
+  padding-inline: 0.8rem;
+}
+
+/* The opened payer. */
+.du-detail {
+  display: grid;
+  gap: 0.85rem;
+  padding: 0 0.9rem 1rem;
+}
+
+.du-left {
+  margin: 0;
+  font-weight: 800;
+}
+
+.du-block h4 {
+  margin: 0 0 0.35rem;
+  font-size: var(--step--1);
+  color: var(--ink-muted);
+}
+
+.du-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.du-lines li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.du-lines li > span {
+  flex: 1;
+}
+
+.du-lines small {
+  color: var(--ink-muted);
+}
+
+.du-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.du-start-from summary,
+.du-start-from .track-from {
+  font-size: var(--step--1);
+}
+
+.du-start-from summary {
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.du-start-from .track-from {
+  margin-top: 0.5rem;
+}
+
+.du-start {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 1rem;
+  justify-items: start;
+}
+
+@media (min-width: 900px) {
+  .du-owed {
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+  }
+  .du-owed-sum {
+    grid-column: auto;
+  }
+  .du-record {
+    grid-column: auto;
+  }
+}
+
+.du-payer > section {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.du-detail .payer-batch {
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  border-radius: 12px;
+  background: var(--gold-soft, var(--paper));
+  border: 0;
+}
+
+.du-detail .payer-batch .batch-head {
+  margin: 0 0 0.3rem;
+}
+
+.du-actions {
+  align-items: center;
+}
+
+.du-detail[hidden] {
+  display: none;
+}
+
+.du-payer .du-detail .payer-batch {
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+}
+
+.du-actions .btn-primary {
+  flex: 1 1 100%;
+}

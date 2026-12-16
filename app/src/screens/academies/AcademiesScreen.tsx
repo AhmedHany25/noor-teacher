@@ -1,8 +1,8 @@
+import '../../styles/dues.css'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { PageHeader } from '../../components/PageHeader'
-import { ViewSwitch } from '../../components/ViewSwitch'
 import { useAcademies, useData, useGroups, usePayments, useProfile, useSessions, useAllStudents } from '../../data/data'
 import { rateText, sortAcademies } from '../../domain/academy'
 import { DEFAULT_BASE_CURRENCY, monthDues, monthForecast, payerKey, payerBatch, type PayerDues } from '../../domain/dues'
@@ -11,10 +11,8 @@ import { money } from '../../domain/statement'
 import type { Student } from '../../domain/student'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
-import { useSavedView } from '../../lib/savedView'
-import { DuesBoard, DuesList, DuesTable } from './DuesViews'
-import { PayerCard } from './PayerCard'
-import { DUES_VIEWS, perCurrency, type PayerRow } from './duesRows'
+import { PayerItem } from './PayerCard'
+import { lessonsText, perCurrency, type PayerRow } from './duesRows'
 
 /** Route: /academies — what each payer owes this month, what's still owed overall, and the academies. */
 export function AcademiesScreen() {
@@ -28,7 +26,7 @@ export function AcademiesScreen() {
   const { items: payments } = usePayments()
   const thisMonth = today.slice(0, 7)
   const [month, setMonth] = useState(thisMonth)
-  const [view, setView] = useSavedView('noor-dues-view', DUES_VIEWS)
+  const [open, setOpen] = useState<string>()
   if (loading || l2) return null
 
   const input = { students, academies, groups, sessions, baseCurrency: DEFAULT_BASE_CURRENCY }
@@ -64,7 +62,11 @@ export function AcademiesScreen() {
   const receivedThisMonth = perCurrency(counted)
   const resetCount = inMonth.length - counted.length
   const forecast = month === thisMonth ? monthForecast({ ...input, month, today }).filter((f) => f.expected > 0) : []
-  const owing = rows.filter((r) => r.batch.total > 0).sort((a, b) => b.batch.total - a.batch.total)
+
+  const owingRows = rows.filter((r) => r.batch.total > 0).sort((a, b) => a.p.currency.localeCompare(b.p.currency) || b.batch.total - a.batch.total)
+  const clearRows = rows.filter((r) => r.batch.total <= 0).sort((a, b) => a.p.name.localeCompare(b.p.name, 'ar'))
+  const unpaidLessons = owingRows.reduce((n, r) => n + r.batch.lessons, 0)
+  const isNow = month === thisMonth
 
   return (
     <>
@@ -77,7 +79,32 @@ export function AcademiesScreen() {
         </section>
       ) : (
         <>
-          <section className="dues-hero">
+          {/* The one question: how much is still out there for me. */}
+          <section className={`du-owed${owed.length ? '' : ' is-clear'}`} aria-label="ليك برة">
+            <div className="du-owed-text">
+              <h2>{owed.length ? 'ليك برة' : 'كله خالص'}</h2>
+              {owed.length ? (
+                <p>
+                  عند {owingRows.length === 1 ? 'جهة واحدة' : owingRows.length === 2 ? 'جهتين' : `${toArabicDigits(owingRows.length)} جهات`}
+                  {unpaidLessons > 0 && `، ${lessonsText(unpaidLessons)} لسه ماتدفعتش`}
+                </p>
+              ) : (
+                <p>مفيش حد عليه فلوس ليك دلوقتي.</p>
+              )}
+            </div>
+            {owed.length > 0 && (
+              <ul className="du-owed-sum" aria-label="اللي لسه ماستلمتوش">
+                {owed.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            )}
+            <Link to="/payments/new" className="btn btn-primary du-record">
+              استلمت مبلغ
+            </Link>
+          </section>
+
+          <section className="du-month" aria-label="الشهر">
             <div className="month-nav">
               <button type="button" className="icon-btn" aria-label="الشهر السابق" onClick={() => setMonth(addMonths(month, -1))}>
                 ›
@@ -87,55 +114,44 @@ export function AcademiesScreen() {
                 ‹
               </button>
             </div>
-
-            {dues.length > 0 ? (
-              <>
-                <p className="hero-label">{month === thisMonth ? 'مستحقات الشهر ده (الحصص اللي اتعملت)' : 'مستحقات الشهر'}</p>
-                <ul className="totals" aria-label="إجمالي الشهر">
-                  {[...totals].map(([cur, total]) => (
-                    <li key={cur}>{money(total, cur)}</li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="dues-hero-empty">مفيش حصص محسوبة في الشهر ده لسه. المستحقات بتتحسب من الحضور.</p>
-            )}
-
-            {forecast.length > 0 && (
-              <div className="month-forecast" role="group" aria-label="المتوقع للشهر">
-                {forecast.map((f) => {
-                  const share = f.expected > 0 ? Math.min(1, f.earned / f.expected) : 0
-                  return (
-                    <div key={f.currency} className="forecast-line">
-                      <p>
-                        <span>المتوقع للشهر كله بالحصص اللي جاية</span>
-                        <b>{money(f.expected, f.currency)}</b>
-                      </p>
-                      <div className="forecast-bar" aria-hidden="true">
-                        <span style={{ width: `${Math.round(share * 100)}%` }} />
-                      </div>
-                      <small>
-                        حصص اتعملت منه لحد دلوقتي {money(f.earned, f.currency)} ({toArabicDigits(Math.round(share * 100))}٪)، وفاضل حصص بـ{' '}
-                        {money(Math.max(0, f.expected - f.earned), f.currency)}
-                      </small>
-                    </div>
-                  )
-                })}
+            <dl className="du-stats">
+              <div>
+                <dt>{isNow ? 'اتعمل لحد دلوقتي' : 'اتعمل في الشهر'}</dt>
+                <dd>
+                  {totals.size ? (
+                    <ul className="du-amounts" aria-label="إجمالي الشهر">
+                      {[...totals].map(([cur, total]) => (
+                        <li key={cur}>{money(total, cur)}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    '٠'
+                  )}
+                </dd>
               </div>
-            )}
-
-            {(receivedThisMonth.length > 0 || resetCount > 0) && (
-              <div className="dues-hero-row">
-                <div>
-                  <span>استلمت في {monthLabel(month)}</span>
-                  {receivedThisMonth.length ? receivedThisMonth.map((x) => <b key={x}>{x}</b>) : <b>٠</b>}
-                  <small className="received-hint">المبالغ اللي يوم استلامها جوه الشهر بس</small>
+              {forecast.length > 0 && (
+                <div role="group" aria-label="المتوقع للشهر">
+                  <dt>المتوقع للشهر كله</dt>
+                  <dd>
+                    {forecast.map((f) => (
+                      <span key={f.currency} className="du-forecast">
+                        <b>{money(f.expected, f.currency)}</b>
+                        <span className="du-bar" aria-hidden="true">
+                          <span style={{ width: `${Math.round(Math.min(1, f.earned / f.expected) * 100)}%` }} />
+                        </span>
+                      </span>
+                    ))}
+                  </dd>
                 </div>
-                <div className="received-actions">
+              )}
+              <div className="du-received">
+                <dt>استلمت في {monthLabel(month)}</dt>
+                <dd>
+                  {receivedThisMonth.length ? receivedThisMonth.map((x) => <b key={x}>{x}</b>) : <b>٠</b>}
                   {counted.length > 0 && (
                     <button
                       type="button"
-                      className="btn btn-quiet btn-sm"
+                      className="link-btn"
                       onClick={() => {
                         repos.profile.patch({ receivedHidden: [...hidden, ...counted.map((x) => x.id)] })
                         notify('اتصفّر «استلمت»، واللي هتستلمه بعد كده بس اللي هيتحسب')
@@ -153,52 +169,35 @@ export function AcademiesScreen() {
                       رجّع اللي اتصفّر ({toArabicDigits(resetCount)})
                     </button>
                   )}
-                </div>
+                </dd>
               </div>
-            )}
+            </dl>
+            {dues.length === 0 && <p className="du-note">مفيش حصص محسوبة في الشهر ده. المستحقات بتتحسب من الحضور.</p>}
           </section>
 
-          <Link to="/payments/new" className="btn btn-quiet record-any">
-            تسجيل مبلغ من أي أكاديمية أو طالب
-          </Link>
-
-          {owed.length > 0 && (
-            <details className="more owed-all">
-              <summary>
-                اللي لسه ماستلمتوش من كل الشهور: <b>{owed.join(' + ')}</b>
-              </summary>
-              <div className="more-body">
-                <ul className="owed-list" aria-label="اللي لسه ماستلمتوش">
-                  {owing.map((r) => (
-                    <li key={r.p.key}>
-                      <span>{r.p.name}</span>
-                      <b>{money(r.batch.total, r.p.currency)}</b>
-                    </li>
-                  ))}
-                </ul>
-                <p className="field-hint">ده كل الحصص اللي لسه ماتدفعتش، حتى اللي من شهور قبل كده، ناقص المبالغ اللي تحت الحساب.</p>
-                <button
-                  type="button"
-                  className="btn btn-quiet"
-                  onClick={() => {
-                    const start = `${thisMonth}-01`
-                    if (!window.confirm(`كل الحسابات هتبدأ من ${longDate(start)}، وأي حصة قبله هتتعتبر مدفوعة. موافق؟`)) return
-                    for (const a of academies.filter((x) => !x.archived)) repos.academies.patch(a.id, { trackFrom: start })
-                    for (const s of students.filter((x) => !x.academyId && !x.deletedAt)) repos.students.patch(s.id, { trackFrom: start })
-                    notify(`كل الحسابات بقت تبدأ من ${longDate(start)}`)
-                  }}
-                >
-                  ابدأ كل الحسابات من أول {monthLabel(thisMonth)}
-                </button>
-              </div>
-            </details>
+          {owingRows.length > 0 && (
+            <section className="du-group" aria-label="عليهم فلوس">
+              <h2 className="du-group-title">عليهم فلوس</h2>
+              <ul className="du-payers">
+                {owingRows.map((r) => (
+                  <PayerItem key={r.p.key} row={r} open={open === r.p.key} onToggle={() => setOpen(open === r.p.key ? undefined : r.p.key)} />
+                ))}
+              </ul>
+            </section>
           )}
 
-          {rows.length > 0 && <ViewSwitch label="شكل المستحقات" views={DUES_VIEWS} value={view} onChange={setView} />}
-          {view === 'cards' && rows.map((r) => <PayerCard key={r.p.key} {...r} />)}
-          {rows.length > 0 && view === 'list' && <DuesList rows={rows} />}
-          {rows.length > 0 && view === 'table' && <DuesTable rows={rows} />}
-          {rows.length > 0 && view === 'board' && <DuesBoard rows={rows} />}
+          {clearRows.length > 0 && (
+            <section className="du-group" aria-label="خالصين">
+              <h2 className="du-group-title">
+                خالصين <span>{toArabicDigits(clearRows.length)}</span>
+              </h2>
+              <ul className="du-payers">
+                {clearRows.map((r) => (
+                  <PayerItem key={r.p.key} row={r} open={open === r.p.key} onToggle={() => setOpen(open === r.p.key ? undefined : r.p.key)} />
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
 
@@ -224,6 +223,24 @@ export function AcademiesScreen() {
                 </li>
               ))}
             </ul>
+          )}
+          {(academies.length > 0 || students.length > 0) && (
+            <div className="du-start">
+              <p className="field-hint">لو عايز تبدأ على نظيف: كل الحسابات تبدأ من أول الشهر، وأي حصة قبله تتعتبر مدفوعة.</p>
+              <button
+                type="button"
+                className="btn btn-quiet"
+                onClick={() => {
+                  const start = `${thisMonth}-01`
+                  if (!window.confirm(`كل الحسابات هتبدأ من ${longDate(start)}، وأي حصة قبله هتتعتبر مدفوعة. موافق؟`)) return
+                  for (const a of academies.filter((x) => !x.archived)) repos.academies.patch(a.id, { trackFrom: start })
+                  for (const s of students.filter((x) => !x.academyId && !x.deletedAt)) repos.students.patch(s.id, { trackFrom: start })
+                  notify(`كل الحسابات بقت تبدأ من ${longDate(start)}`)
+                }}
+              >
+                ابدأ كل الحسابات من أول {monthLabel(thisMonth)}
+              </button>
+            </div>
           )}
         </div>
       </details>
