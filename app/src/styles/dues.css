@@ -628,3 +628,69 @@
   align-items: center;
   gap: 0.5rem;
 }
+
+/* On Today: months done and waiting for their money. */
+.du-finished {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  border-inline-start: 4px solid var(--gold);
+}
+
+.du-finished h2 {
+  margin: 0;
+  font-size: var(--step-0);
+}
+
+.du-finished ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.du-finished li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: var(--step--1);
+}
+
+.du-finished small {
+  color: var(--ink-muted);
+}
+
+.du-missed {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.du-past {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.du-past li {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.du-past small,
+.du-past-money {
+  font-size: var(--step--1);
+  color: var(--ink-muted);
+}
+
+.du-past em {
+  font-style: normal;
+  color: var(--gold);
+}

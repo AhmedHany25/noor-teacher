@@ -68,6 +68,15 @@ export function payRule(s: Student, academies: Academy[]): { mode: PayMode; rate
 
 const round2 = (x: number) => Math.round(x * 100) / 100
 
+/**
+ * Which lessons are paid for: regular ones and make-ups (a make-up stands in for a cancelled lesson, which
+ * is not counted, so the student's month still ends after its number of lessons); a trial only when it was
+ * agreed to be paid.
+ */
+function countsKind(kind: Session['kind'], g: Group | undefined): boolean {
+  return kind === 'regular' || kind === 'makeup' || (kind === 'trial' && !!g?.trial?.paid)
+}
+
 type Billable = { date: string; lessons: number; minutes: number; /** The student's month this lesson belongs to. */ cycle?: string }
 
 /** Billable regular lessons of one student (plus lessons taken before the app), optionally from a date on. */
@@ -77,8 +86,13 @@ function billable(student: Student, sessions: Session[], groups: Group[], from?:
   if (o && o.count > 0 && (!from || o.date >= from)) out.push({ date: o.date, lessons: o.count, minutes: o.minutes })
   for (const s of sessions) {
     if (!s.attendance[student.id]?.billable) continue
-    // Regular lessons count; a trial only when it was agreed to be paid.
-    if (s.kind !== 'regular' && !(s.kind === 'trial' && groups.find((g) => g.id === s.groupId)?.trial?.paid)) continue
+    if (
+      !countsKind(
+        s.kind,
+        groups.find((g) => g.id === s.groupId),
+      )
+    )
+      continue
     if (from && s.date < from) continue
     const minutes = s.actualDurationMin ?? groups.find((g) => g.id === s.groupId)?.durationMin ?? 0
     out.push({ date: s.date, lessons: 1, minutes })
@@ -169,7 +183,7 @@ export function monthForecast(input: DuesInput & { month: string; today: string 
       for (const o of upcoming) {
         const g = input.groups.find((x) => x.id === o.groupId)
         if (!g?.studentIds.includes(s.id)) continue
-        if (o.kind !== 'regular' && !(o.kind === 'trial' && g.trial?.paid)) continue
+        if (!countsKind(o.kind, g)) continue
         lessons += 1
         minutes += o.durationMin
       }
@@ -226,7 +240,13 @@ function billableKeyed(student: Student, sessions: Session[], groups: Group[]): 
   if (o && o.count > 0) out.push({ date: o.date, lessons: o.count, minutes: o.minutes, key: keyOf(o.date, '00:00', 'opening') })
   for (const s of sessions) {
     if (!s.attendance[student.id]?.billable) continue
-    if (s.kind !== 'regular' && !(s.kind === 'trial' && groups.find((g) => g.id === s.groupId)?.trial?.paid)) continue
+    if (
+      !countsKind(
+        s.kind,
+        groups.find((g) => g.id === s.groupId),
+      )
+    )
+      continue
     const minutes = s.actualDurationMin ?? groups.find((g) => g.id === s.groupId)?.durationMin ?? 0
     out.push({ date: s.date, lessons: 1, minutes, key: keyOf(s.date, s.time ?? '', s.id) })
   }
@@ -553,7 +573,7 @@ export function monthPlan(input: DuesInput & { month: string; today: string }): 
     if (active) {
       const ups = upcoming.filter((o) => {
         const g = input.groups.find((x) => x.id === o.groupId)
-        return !!g?.studentIds.includes(s.id) && (o.kind === 'regular' || (o.kind === 'trial' && !!g.trial?.paid))
+        return !!g?.studentIds.includes(s.id) && countsKind(o.kind, g)
       })
       const run = runningMonth(cycles)
       const closed = mine.some((c) => c.cut || c.complete)
@@ -590,4 +610,29 @@ export function monthPlan(input: DuesInput & { month: string; today: string }): 
     })
   }
   return { money: [...out].map(([currency, v]) => ({ currency, ...v })), done: doneAll, size: sizeAll, cancelled }
+}
+
+export type PastMonth = { month: string; lessons: number; money: { currency: string; earned: number; paid: number }[] }
+
+/** Students' months before `before`, newest first: lessons done, what they came to, and how much is paid. */
+export function pastMonths(input: DuesInput, payments: Payment[], before: string): PastMonth[] {
+  const out = new Map<string, { lessons: number; money: Map<string, { earned: number; paid: number }> }>()
+  for (const s of input.students) {
+    const through = paidThrough(s, input.academies, payments)
+    const currency = payRule(s, input.academies).currency ?? input.baseCurrency
+    for (const c of studentCycles(s, input)) {
+      if (c.month >= before) continue
+      const earned = lessonsAmount(s, input.academies, c.items)
+      const unpaid = lessonsAmount(
+        s,
+        input.academies,
+        c.items.filter((l) => !through || l.key > through),
+      )
+      const m = out.get(c.month) ?? { lessons: 0, money: new Map() }
+      const cur = m.money.get(currency) ?? { earned: 0, paid: 0 }
+      m.money.set(currency, { earned: round2(cur.earned + earned), paid: round2(cur.paid + earned - unpaid) })
+      out.set(c.month, { lessons: m.lessons + c.done, money: m.money })
+    }
+  }
+  return [...out].sort((a, b) => b[0].localeCompare(a[0])).map(([month, v]) => ({ month, lessons: v.lessons, money: [...v.money].map(([currency, x]) => ({ currency, ...x })) }))
 }

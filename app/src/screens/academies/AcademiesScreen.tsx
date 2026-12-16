@@ -3,16 +3,17 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { PageHeader } from '../../components/PageHeader'
-import { useData, usePayments, useProfile } from '../../data/data'
+import { usePayments } from '../../data/data'
 import { rateText, sortAcademies } from '../../domain/academy'
-import { monthDues, monthPlan } from '../../domain/dues'
-import { addMonths, monthLabel } from '../../domain/schedule'
+import { monthPlan, pastMonths } from '../../domain/dues'
+import { monthLabel } from '../../domain/schedule'
 import { money } from '../../domain/statement'
 import { useClock } from '../../lib/clock'
 import { toArabicDigits } from '../../lib/format'
 import { PayerItem } from './PayerCard'
 import { lessonsText, monthName, perCurrency, type PayerRow } from './duesRows'
 import { usePayerRows } from './payersData'
+import { useMissedLessons } from '../../data/useMissed'
 
 /**
  * Route: /academies — this month's account: each student's month is a number of lessons (4 weeks of their
@@ -23,6 +24,7 @@ export function AcademiesScreen() {
   const { today } = useClock()
   const thisMonth = today.slice(0, 7)
   const { rows, input, loading } = usePayerRows(thisMonth)
+  const missed = useMissedLessons().missed.length
   const [open, setOpen] = useState<string>()
   if (loading) return null
   const { academies, students } = input
@@ -54,6 +56,11 @@ export function AcademiesScreen() {
                 اتعمل {toArabicDigits(plan.done)} من {lessonsText(plan.size)}
                 {cancelled > 0 && ` · اتلغى ${lessonsText(cancelled)}`}
               </p>
+              {missed > 0 && (
+                <Link to="/attendance?status=none&preset=month" className="tag tag-warn du-missed">
+                  {missed === 1 ? 'حصة فاتت ومتسجلتش' : `${lessonsText(missed)} فاتت ومتسجلتش`}، سجّلها علشان تتحسب
+                </Link>
+              )}
             </div>
             {plan.money.length > 0 && (
               <ul className="du-plan" aria-label="المتوقع للشهر">
@@ -114,7 +121,7 @@ export function AcademiesScreen() {
             </section>
           )}
 
-          <CalendarMonths />
+          <PastMonths />
         </>
       )}
 
@@ -147,78 +154,30 @@ export function AcademiesScreen() {
   )
 }
 
-/** The calendar months, for looking back: lessons done and money received in each. */
-function CalendarMonths() {
+/** The students' months before this one, for looking back: lessons, what they came to, and what is paid. */
+function PastMonths() {
   const { today } = useClock()
-  const { repos, notify } = useData()
-  const { profile } = useProfile()
   const { items: payments } = usePayments()
-  const thisMonth = today.slice(0, 7)
-  const [month, setMonth] = useState(thisMonth)
-  const { input } = usePayerRows(month)
-  const hidden = new Set(profile.receivedHidden ?? [])
-  const inMonth = payments.filter((x) => x.date.startsWith(month))
-  const counted = inMonth.filter((x) => !hidden.has(x.id))
-  const dues = monthDues({ ...input, month })
-  const totals = new Map<string, number>()
-  for (const d of dues) totals.set(d.currency, (totals.get(d.currency) ?? 0) + d.total)
-  const received = perCurrency(counted)
-  const resetCount = inMonth.length - counted.length
-
+  const { input } = usePayerRows(today.slice(0, 7))
+  const months = pastMonths(input, payments, today.slice(0, 7))
+  if (!months.length) return null
   return (
     <details className="more du-calendar">
-      <summary>حسب شهور السنة</summary>
-      <div className="du-month">
-        <div className="month-nav">
-          <button type="button" className="icon-btn" aria-label="الشهر السابق" onClick={() => setMonth(addMonths(month, -1))}>
-            ›
-          </button>
-          <h2 className="month-title">{monthLabel(month)}</h2>
-          <button type="button" className="icon-btn" aria-label="الشهر التالي" onClick={() => setMonth(addMonths(month, 1))} disabled={month >= thisMonth}>
-            ‹
-          </button>
-        </div>
-        <dl className="du-stats">
-          <div>
-            <dt>حصص اتعملت</dt>
-            <dd>
-              {totals.size ? (
-                <ul className="du-amounts" aria-label="إجمالي الشهر">
-                  {[...totals].map(([cur, total]) => (
-                    <li key={cur}>{money(total, cur)}</li>
-                  ))}
-                </ul>
-              ) : (
-                '٠'
-              )}
-            </dd>
-          </div>
-          <div className="du-received">
-            <dt>استلمت في {monthLabel(month)}</dt>
-            <dd>
-              {received.length ? received.map((x) => <b key={x}>{x}</b>) : <b>٠</b>}
-              {counted.length > 0 && (
-                <button
-                  type="button"
-                  className="link-btn"
-                  onClick={() => {
-                    repos.profile.patch({ receivedHidden: [...hidden, ...counted.map((x) => x.id)] })
-                    notify('اتصفّر «استلمت»، واللي هتستلمه بعد كده بس اللي هيتحسب')
-                  }}
-                >
-                  صفّر
-                </button>
-              )}
-              {resetCount > 0 && (
-                <button type="button" className="link-btn" onClick={() => repos.profile.patch({ receivedHidden: [...hidden].filter((id) => !inMonth.some((x) => x.id === id)) })}>
-                  رجّع اللي اتصفّر ({toArabicDigits(resetCount)})
-                </button>
-              )}
-            </dd>
-          </div>
-        </dl>
-        {dues.length === 0 && <p className="du-note">مفيش حصص محسوبة في الشهر ده.</p>}
-      </div>
+      <summary>شهور فاتت</summary>
+      <ul className="du-past" aria-label="شهور فاتت">
+        {months.map((m) => (
+          <li key={m.month}>
+            <b>{monthLabel(m.month)}</b>
+            <small>{lessonsText(m.lessons)}</small>
+            {m.money.map((x) => (
+              <span key={x.currency} className="du-past-money">
+                اتعمل {money(x.earned, x.currency)} · اتدفع {money(x.paid, x.currency)}
+                {x.paid < x.earned && <em> · فاضل {money(x.earned - x.paid, x.currency)}</em>}
+              </span>
+            ))}
+          </li>
+        ))}
+      </ul>
     </details>
   )
 }

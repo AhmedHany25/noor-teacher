@@ -105,7 +105,7 @@ describe('monthDues', () => {
     expect(monthDues({ ...base, sessions: [ses('g1', '2026-11-06', { s1: E_FREE })] })).toEqual([])
   })
 
-  it('does not pay makeup or trial lessons', () => {
+  it('pays a make-up lesson (it stands in for a cancelled one), not a free trial', () => {
     const d = monthDues({
       students: [stu('s1')],
       academies: [furqan],
@@ -114,7 +114,7 @@ describe('monthDues', () => {
       month: '2026-11',
       baseCurrency: 'جنيه',
     })
-    expect(d).toEqual([])
+    expect(d[0].lines[0].lessons).toBe(1)
   })
 
   it('pays a trial lesson only when it was agreed to count', () => {

@@ -120,15 +120,6 @@ describe('Dues screen', () => {
     expect(screen.getByRole('region', { name: 'الفرقان' })).toHaveTextContent('نوفمبر: ٣ من ٤ حصص · اتقفل')
   })
 
-  it('keeps the calendar months apart, for looking back: done and received', async () => {
-    renderApp('/academies', seed, { now: NOW })
-    await userEvent.click(screen.getByText('حسب شهور السنة'))
-    expect(screen.getByRole('heading', { level: 2, name: 'نوفمبر ٢٠٢٦' })).toBeInTheDocument()
-    const totals = screen.getByRole('list', { name: 'إجمالي الشهر' })
-    expect(totals).toHaveTextContent('١٢٠ ريال')
-    expect(totals).toHaveTextContent('٦٠٠ جنيه')
-  })
-
   it("sets how many lessons make a student's month", async () => {
     const { repos } = renderApp('/academies', seed, { now: NOW })
     await userEvent.click(within(payer('الفرقان')).getByText('حصص الشهر لكل طالب'))
@@ -158,18 +149,6 @@ describe('Dues screen', () => {
   it('keeps academy management on the same screen', () => {
     renderApp('/academies', seed, { now: NOW })
     expect(within(screen.getByRole('list', { name: 'الأكاديميات' })).getByRole('link', { name: /الفرقان/ })).toHaveAttribute('href', '/academies/a1')
-  })
-
-  it('«صفّر» empties «استلمت» for the month, and can be brought back', async () => {
-    const paid = { ...seed, payments: [{ id: 'p1', payerKey: 'a1', amount: 40, currency: 'ريال', date: '2026-11-02' }] }
-    const { repos } = renderApp('/academies', paid, { now: NOW })
-    await userEvent.click(screen.getByText('حسب شهور السنة'))
-    expect(screen.getByText(/استلمت في نوفمبر/).parentElement).toHaveTextContent('٤٠ ريال')
-    await userEvent.click(screen.getByRole('button', { name: 'صفّر' }))
-    expect(repos.profileNow().receivedHidden).toEqual(['p1'])
-    expect(screen.getByText(/استلمت في نوفمبر/).parentElement).not.toHaveTextContent('٤٠ ريال')
-    await userEvent.click(screen.getByRole('button', { name: /رجّع اللي اتصفّر/ }))
-    expect(repos.profileNow().receivedHidden).toEqual([])
   })
 
   it('moves lessons of an old month to this month, whatever their dates', async () => {
@@ -292,5 +271,37 @@ describe('Dues screen', () => {
     expect(within(payer('الفرقان')).getAllByRole('button')[0]).toHaveTextContent('٨٠ ريال')
     await userEvent.click(within(payer('الفرقان')).getByRole('button', { name: 'شيل البداية' }))
     expect(repos.academies.all()[0].trackFrom).toBeUndefined()
+  })
+
+  it('looks back at past months: lessons, what they came to, and what is paid', async () => {
+    // October's month (30 Oct, 6, 13, 20 Nov) is done; 160 riyals, 40 paid.
+    const late = { ...seed, sessions: [ses('g1', 's1', '2026-10-30'), ...seed.sessions] }
+    const paid: Payment = { id: 'p1', payerKey: 'a1', amount: 40, currency: 'ريال', date: '2026-10-31', resetsCycle: true }
+    renderApp('/academies', { ...late, payments: [paid] }, { now: NOW })
+    await userEvent.click(screen.getByText('شهور فاتت'))
+    const past = screen.getByRole('list', { name: 'شهور فاتت' })
+    expect(past).toHaveTextContent('أكتوبر ٢٠٢٦')
+    expect(past).toHaveTextContent('٤ حصص')
+    expect(past).toHaveTextContent('اتعمل ١٦٠ ريال · اتدفع ٤٠ ريال · فاضل ١٢٠ ريال')
+  })
+
+  it('says how many past lessons are not recorded, since they are not counted', () => {
+    renderApp('/academies', { ...seed, sessions: seed.sessions.filter((x) => x.date !== '2026-11-20') }, { now: NOW })
+    expect(screen.getByRole('link', { name: /حصة فاتت ومتسجلتش/ })).toHaveAttribute('href', '/attendance?status=none&preset=month')
+  })
+
+  it('counts a make-up lesson in the month', () => {
+    const makeup = { ...ses('g1', 's1', '2026-11-24'), kind: 'makeup' as const }
+    renderApp('/academies', { ...seed, sessions: [...seed.sessions, makeup] }, { now: NOW })
+    expect(within(payer('الفرقان')).getByRole('group', { name: 'حساب الشهر ده' })).toHaveTextContent('نوفمبر: ٤ من ٤ حصص · خلص')
+  })
+
+  it('shows on Today the months that are done and not paid yet', () => {
+    const makeup = { ...ses('g1', 's1', '2026-11-24'), kind: 'makeup' as const }
+    renderApp('/', { ...seed, sessions: [...seed.sessions, makeup] }, { now: NOW })
+    const card = screen.getByRole('region', { name: 'شهور خلصت' })
+    expect(card).toHaveTextContent('يوسف خلص شهر نوفمبر (الفرقان)')
+    expect(card).toHaveTextContent('١٦٠ ريال')
+    expect(within(card).getByRole('link', { name: 'تسجيل مبلغ من الفرقان' })).toHaveAttribute('href', '/payments/new?payer=a1')
   })
 })
