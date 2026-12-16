@@ -42,6 +42,8 @@ export type Profile = {
   clashHidden?: string[]
   /** Payments taken out of «استلمت الشهر ده» by the reset button (ids). */
   receivedHidden?: string[]
+  /** The day students' months were started fresh from; lessons before it are left out of the dues. */
+  cyclesFrom?: string
   /** The teacher's own ready words on the whiteboard. */
   boardPhrases?: string[]
   /** The whiteboard look new boards start with (the last one picked). */

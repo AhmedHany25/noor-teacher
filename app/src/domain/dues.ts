@@ -1,6 +1,6 @@
 import type { Academy } from './academy'
 import type { Session } from './attendance'
-import { addDays, occurrencesOn, type Group } from './schedule'
+import { addDays, addMonths, occurrencesOn, type Group } from './schedule'
 import type { PayMode, Student } from './student'
 
 /** Money received from a payer: an academy, or a private student's family. */
@@ -47,6 +47,10 @@ export type DuesInput = {
   groups: Group[]
   sessions: Session[]
   baseCurrency: string
+  /** Months are counted from this day (the teacher started them fresh); lessons before it are left out. */
+  cyclesFrom?: string
+  /** Today, for which schedules still run. */
+  today?: string
 }
 
 /** Currency for private students until a profile setting exists. */
@@ -64,7 +68,7 @@ export function payRule(s: Student, academies: Academy[]): { mode: PayMode; rate
 
 const round2 = (x: number) => Math.round(x * 100) / 100
 
-type Billable = { date: string; lessons: number; minutes: number }
+type Billable = { date: string; lessons: number; minutes: number; /** The student's month this lesson belongs to. */ cycle?: string }
 
 /** Billable regular lessons of one student (plus lessons taken before the app), optionally from a date on. */
 function billable(student: Student, sessions: Session[], groups: Group[], from?: string): Billable[] {
@@ -86,7 +90,7 @@ function billable(student: Student, sessions: Session[], groups: Group[], from?:
 function byMonth(items: Billable[]) {
   const m = new Map<string, { lessons: number; minutes: number }>()
   for (const b of items) {
-    const k = b.date.slice(0, 7)
+    const k = b.cycle ?? b.date.slice(0, 7)
     const cur = m.get(k) ?? { lessons: 0, minutes: 0 }
     m.set(k, { lessons: cur.lessons + b.lessons, minutes: cur.minutes + b.minutes })
   }
@@ -251,10 +255,12 @@ export function paidThrough(s: Student, academies: Academy[], payments: Payment[
   return marks.sort().at(-1)
 }
 
-/** The student's billable lessons not paid for yet, oldest first. */
+/** The student's billable lessons not paid for yet, oldest first, each with the month it belongs to. */
 export function unpaidLessons(s: Student, input: DuesInput, payments: Payment[]): UnpaidLesson[] {
   const through = paidThrough(s, input.academies, payments)
-  return billableKeyed(s, input.sessions, input.groups).filter((l) => !through || l.key > through)
+  return studentCycles(s, input)
+    .flatMap((c) => c.items)
+    .filter((l) => !through || l.key > through)
 }
 
 /** What these lessons of the student are worth. */
@@ -292,49 +298,6 @@ export function payerBatch(key: string, input: DuesInput, payments: Payment[]): 
     total: round2(Math.max(0, owed - credit)),
     lines,
     credit,
-  }
-}
-
-/** Where this payer's current month starts (a lesson key), if the teacher started one by hand. */
-export function monthFromOf(key: string, input: Pick<DuesInput, 'students' | 'academies'>): string | undefined {
-  if (key.startsWith('student:')) return input.students.find((s) => `student:${s.id}` === key)?.monthFrom
-  return input.academies.find((a) => a.id === key)?.monthFrom
-}
-
-/** The boundary key for «start a new month now»: every lesson up to this moment joins the old month. */
-export const monthMark = (date: string, time: string) => `${date}|${time}`
-
-export type PayerSplit = {
-  /** This month: unpaid lessons since the payer's month started, less money on account left after the old ones. */
-  now: PayerBatch
-  /** Older months still unpaid (only once the teacher started a new month without being paid). */
-  old: PayerBatch
-}
-
-/** What the payer owes, split into this month and older months still waiting for their money. */
-export function payerSplit(key: string, input: DuesInput, payments: Payment[]): PayerSplit {
-  const all = payerBatch(key, input, payments)
-  const from = monthFromOf(key, input)
-  const part = (pick: (l: UnpaidLesson) => boolean): Omit<PayerBatch, 'credit' | 'total'> & { owed: number } => {
-    const lines: BatchLine[] = []
-    for (const s of input.students.filter((x) => payerKey(x) === key).sort((a, b) => a.name.localeCompare(b.name, 'ar'))) {
-      const items = unpaidLessons(s, input, payments).filter(pick)
-      if (!items.length) continue
-      lines.push({ studentId: s.id, name: s.name, lessons: items.reduce((n, l) => n + l.lessons, 0), amount: lessonsAmount(s, input.academies, items), since: items[0].date })
-    }
-    return { start: lines.map((l) => l.since).sort()[0], lessons: lines.reduce((n, l) => n + l.lessons, 0), lines, owed: round2(lines.reduce((n, l) => n + l.amount, 0)) }
-  }
-  const empty = (credit: number): PayerBatch => ({ lessons: 0, total: 0, lines: [], credit })
-  if (!from) return { now: all, old: empty(0) }
-  const o = part((l) => l.key < from)
-  const n = part((l) => l.key >= from)
-  // Money on account pays the old month first.
-  const toOld = Math.min(all.credit, o.owed)
-  const { owed: oOwed, ...oRest } = o
-  const { owed: nOwed, ...nRest } = n
-  return {
-    old: { ...oRest, credit: toOld, total: round2(Math.max(0, oOwed - toOld)) },
-    now: { ...nRest, credit: round2(all.credit - toOld), total: round2(Math.max(0, nOwed - (all.credit - toOld))) },
   }
 }
 
@@ -402,4 +365,221 @@ export function paidPart(items: UnpaidLesson[], keep: number): UnpaidLesson[] {
     leftToKeep -= last.lessons
   }
   return out
+}
+
+/*
+ * A student's «month» is a number of lessons, not the calendar: 4 weeks of their weekly lessons (or a
+ * number set by hand). It closes by itself once that many lessons are counted, on time or late, or by
+ * hand («اقفله على كده»). It is named after the month its first lesson fell in, and each month after it
+ * takes the next name, so a late month keeps its name and no two months share one.
+ */
+
+/** How many lessons make one month for the student; 0 = no fixed number (closed by hand only). */
+export function monthSize(s: Student, groups: Group[], today?: string): number {
+  if (s.cycleLessons && s.cycleLessons > 0) return s.cycleLessons
+  const weekly = groups
+    .filter((g) => !g.archived && !g.trial && g.studentIds.includes(s.id) && (!g.endDate || !today || g.endDate >= today))
+    .reduce((n, g) => n + g.slots.length, 0)
+  return weekly * 4
+}
+
+export type Cycle = {
+  /** Its name, "YYYY-MM". */
+  month: string
+  /** Every billable lesson in it, oldest first. */
+  items: UnpaidLesson[]
+  size: number
+  done: number
+  minutes: number
+  /** Reached its number of lessons. */
+  complete: boolean
+  /** Closed by hand before that. */
+  cut: boolean
+}
+
+/** The student's months, oldest first; the last one may still be running. */
+export function studentCycles(s: Student, input: DuesInput): Cycle[] {
+  const size = monthSize(s, input.groups, input.today)
+  const from = input.cyclesFrom
+  const all = billableKeyed(s, input.sessions, input.groups).filter((l) => !from || l.date >= from)
+  const cuts = [...(s.cycleCuts ?? [])].sort()
+  const out: Cycle[] = []
+  let cur: Cycle | undefined
+  let ci = 0
+  const close = () => {
+    if (cur) out.push(cur)
+    cur = undefined
+  }
+  for (const l of all) {
+    // A month closed by hand ends at its last lesson.
+    for (; ci < cuts.length && cuts[ci] < l.key; ci++) {
+      if (cur) cur.cut = true
+      close()
+    }
+    if (!cur) {
+      const prev = out.at(-1)?.month
+      const own = l.date.slice(0, 7)
+      const next = prev ? addMonths(prev, 1) : own
+      cur = { month: next > own ? next : own, items: [], size, done: 0, minutes: 0, complete: false, cut: false }
+    }
+    cur.items.push({ ...l, cycle: cur.month })
+    cur.done += l.lessons
+    cur.minutes += l.minutes
+    if (size > 0 && cur.done >= size) {
+      cur.complete = true
+      close()
+    }
+  }
+  if (cur && ci < cuts.length) cur.cut = true
+  close()
+  return out
+}
+
+/** The month the student's next lessons go to: the running one, or the one after the last. */
+function runningMonth(cycles: Cycle[]): { month: string; room: number } | undefined {
+  const last = cycles.at(-1)
+  if (last && !last.complete && !last.cut) return { month: last.month, room: last.size - last.done }
+  return undefined
+}
+
+export type CycleLine = BatchLine & {
+  /** The month's name, "YYYY-MM". */
+  month: string
+  done: number
+  size: number
+  complete: boolean
+  cut: boolean
+  /** Every lesson of the month, and the last one paid for. */
+  items: UnpaidLesson[]
+  through?: string
+}
+export type PayerPart = { lessons: number; total: number; lines: CycleLine[]; credit: number; start?: string }
+export type PayerSplit = {
+  /** This month (and any month already begun after it). */
+  now: PayerPart
+  /** Older months not paid yet, or not finished yet. */
+  old: PayerPart
+}
+
+/** What the payer owes, by its students' months: this month, and older ones still open or unpaid. */
+export function payerSplit(key: string, input: DuesInput, payments: Payment[], month: string): PayerSplit {
+  const now: CycleLine[] = []
+  const old: CycleLine[] = []
+  for (const s of input.students.filter((x) => payerKey(x) === key).sort((a, b) => a.name.localeCompare(b.name, 'ar'))) {
+    const through = paidThrough(s, input.academies, payments)
+    for (const c of studentCycles(s, input)) {
+      const unpaid = c.items.filter((l) => !through || l.key > through)
+      const open = !c.complete && !c.cut
+      if (!unpaid.length && !open) continue
+      const line: CycleLine = {
+        studentId: s.id,
+        name: s.name,
+        lessons: unpaid.reduce((n, l) => n + l.lessons, 0),
+        amount: lessonsAmount(s, input.academies, unpaid),
+        since: (unpaid[0] ?? c.items[0]).date,
+        month: c.month,
+        done: c.done,
+        size: c.size,
+        complete: c.complete,
+        cut: c.cut,
+        items: c.items,
+        through,
+      }
+      ;(c.month >= month ? now : old).push(line)
+    }
+  }
+  const credit = payerBatch(key, input, payments).credit
+  const owed = (lines: CycleLine[]) => round2(lines.reduce((n, l) => n + l.amount, 0))
+  // Money on account pays the old months first.
+  const toOld = Math.min(credit, owed(old))
+  const part = (lines: CycleLine[], c: number): PayerPart => ({
+    lines,
+    lessons: lines.reduce((n, l) => n + l.lessons, 0),
+    total: round2(Math.max(0, owed(lines) - c)),
+    credit: round2(c),
+    start: lines.map((l) => l.since).sort()[0],
+  })
+  return { old: part(old, toOld), now: part(now, credit - toOld) }
+}
+
+export type MonthPlan = {
+  /** Per currency: done so far, expected by the month's end after cancelled lessons, and the full month. */
+  money: { currency: string; done: number; expected: number; full: number }[]
+  /** Lessons counted in this month so far, and how many make the whole month. */
+  done: number
+  size: number
+  /** Lessons cancelled in the calendar month, by who. */
+  cancelled: { student: number; teacher: number }
+}
+
+/**
+ * This month's account and where it is heading: each student's month named `month`. Lessons still on the
+ * schedule until the calendar month ends go first to a late month still running, then to this one, up to
+ * its number of lessons; what will not fit (cancelled, not made up) is the shortfall.
+ */
+export function monthPlan(input: DuesInput & { month: string; today: string }): MonthPlan {
+  const { month, today } = input
+  const days: string[] = []
+  for (let d = `${month}-01`; d.startsWith(month); d = addDays(d, 1)) days.push(d)
+  const occ = days.flatMap((d) => occurrencesOn(input.groups, d))
+  const recorded = new Set(input.sessions.map((x) => x.id))
+  const upcoming = occ.filter((o) => o.date >= today && !o.cancelledBy && !recorded.has(`${o.groupId}_${o.date}`))
+  const cancelled = { student: 0, teacher: 0 }
+  for (const o of occ) if (o.cancelledBy) cancelled[o.cancelledBy] += 1
+
+  const out = new Map<string, { done: number; expected: number; full: number }>()
+  let doneAll = 0
+  let sizeAll = 0
+  for (const s of input.students) {
+    const { mode, rate, currency } = payRule(s, input.academies)
+    const cycles = studentCycles(s, { ...input, today })
+    const mine = cycles.filter((c) => c.month === month)
+    const done = mine.reduce((n, c) => n + c.done, 0)
+    const doneMin = mine.reduce((n, c) => n + c.minutes, 0)
+    const active = s.status === 'active' && !s.deletedAt
+    const size = active ? monthSize(s, input.groups, today) : 0
+    let lessons = done
+    let minutes = doneMin
+    let fullL = done
+    let fullMin = doneMin
+    if (active) {
+      const ups = upcoming.filter((o) => {
+        const g = input.groups.find((x) => x.id === o.groupId)
+        return !!g?.studentIds.includes(s.id) && (o.kind === 'regular' || (o.kind === 'trial' && !!g.trial?.paid))
+      })
+      const run = runningMonth(cycles)
+      const closed = mine.some((c) => c.cut || c.complete)
+      // Lessons first finish a late month still running; a month after this one has nothing to take.
+      let skip = run && run.month < month && size > 0 ? Math.max(0, run.room) : 0
+      const ahead = cycles.some((c) => c.month > month)
+      for (const o of ups) {
+        if (skip > 0) {
+          skip -= 1
+          continue
+        }
+        if (closed || ahead || (size > 0 && lessons >= size)) break
+        lessons += 1
+        minutes += o.durationMin
+      }
+      if (size > 0 && !mine.some((c) => c.cut)) {
+        const per = lessons ? minutes / lessons : (input.groups.find((g) => g.studentIds.includes(s.id) && !g.archived)?.durationMin ?? 0)
+        fullL = Math.max(size, done)
+        fullMin = Math.max(fullL * per, doneMin)
+      } else {
+        fullL = lessons
+        fullMin = minutes
+      }
+    }
+    if (!fullL && !lessons) continue
+    doneAll += done
+    sizeAll += fullL
+    const cur = currency ?? input.baseCurrency
+    const t = out.get(cur) ?? { done: 0, expected: 0, full: 0 }
+    out.set(cur, {
+      done: round2(t.done + amountFor(mode, rate, done, doneMin)),
+      expected: round2(t.expected + amountFor(mode, rate, lessons, minutes)),
+      full: round2(t.full + amountFor(mode, rate, fullL, fullMin)),
+    })
+  }
+  return { money: [...out].map(([currency, v]) => ({ currency, ...v })), done: doneAll, size: sizeAll, cancelled }
 }

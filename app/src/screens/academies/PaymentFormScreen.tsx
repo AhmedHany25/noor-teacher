@@ -1,16 +1,15 @@
-import { monthLabel } from '../../domain/schedule'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Field } from '../../components/Field'
 import { PageHeader } from '../../components/PageHeader'
-import { useAcademies, useData, useGroups, usePayments, useSessions, useAllStudents } from '../../data/data'
-import { DEFAULT_BASE_CURRENCY, lessonsAmount, monthFromOf, payerBatch, payerKey, settle, unpaidLessons, type DuesInput, type Payment } from '../../domain/dues'
+import { useAcademies, useData, useGroups, usePayments, useProfile, useSessions, useAllStudents } from '../../data/data'
+import { DEFAULT_BASE_CURRENCY, lessonsAmount, payerBatch, payerKey, settle, unpaidLessons, type DuesInput, type Payment } from '../../domain/dues'
 import { money } from '../../domain/statement'
 import type { Student } from '../../domain/student'
 import { useClock } from '../../lib/clock'
 import { parseNumber, toArabicDigits } from '../../lib/format'
 import { useGoBack } from '../../lib/navigation'
-import { lessonsText } from './duesRows'
+import { lessonsText, monthName } from './duesRows'
 
 type Payer = { key: string; name: string; currency: string }
 
@@ -21,9 +20,11 @@ export function PaymentFormScreen() {
   const { items: groups } = useGroups()
   const { items: sessions } = useSessions()
   const { items: payments, loading: l3 } = usePayments()
+  const { profile } = useProfile()
+  const { today } = useClock()
   if (loading || l2 || l3) return null
 
-  const input: DuesInput = { students, academies, groups, sessions, baseCurrency: DEFAULT_BASE_CURRENCY }
+  const input: DuesInput = { students, academies, groups, sessions, baseCurrency: DEFAULT_BASE_CURRENCY, cyclesFrom: profile.cyclesFrom, today }
   const payers: Payer[] = [
     ...academies.filter((a) => !a.archived).map((a) => ({ key: a.id, name: a.name, currency: a.currency })),
     // A stopped academy may still send money for old lessons.
@@ -38,7 +39,7 @@ export function PaymentFormScreen() {
 /** Per student: undefined = not in this payment, 0 = all paid, n = n lessons stay unpaid. */
 type Left = Record<string, number | undefined>
 type Choice = 'all' | 'some' | 'none'
-type Way = 'old' | 'month' | 'all' | 'detail'
+type Way = 'month' | 'all' | 'detail'
 
 function PaymentForm({ payers, input, payments }: { payers: Payer[]; input: DuesInput; payments: Payment[] }) {
   const { repos, notify } = useData()
@@ -65,36 +66,28 @@ function PaymentForm({ payers, input, payments }: { payers: Payer[]; input: Dues
   const payer = payers.find((p) => p.key === key)
   const rows = payer ? owing(payer.key) : []
   const choiceOf = (id: string): Choice => choices[id] ?? 'all'
-  // Months that still have unpaid lessons, oldest first; a monthly payer is paid month by month.
-  const months = [...new Set(rows.flatMap(({ items }) => items.map((l) => l.date.slice(0, 7))))].sort()
-  // A payer with an old month still unpaid pays that first; otherwise everything so far.
-  const firstWay = (k: string): Way => {
-    const from = monthFromOf(k, input)
-    if (from && owing(k).some(({ items }) => items.some((l) => l.key < from))) return 'old'
-    return input.academies.find((a) => a.id === k)?.payMode === 'month' ? 'month' : 'all'
-  }
+  // Students' months that still have unpaid lessons, oldest first: money is usually for a month.
+  const cycleOf = (l: { cycle?: string; date: string }) => l.cycle ?? l.date.slice(0, 7)
+  const months = [...new Set(rows.flatMap(({ items }) => items.map(cycleOf)))].sort()
+  const firstWay = (k: string): Way => (owing(k).length ? 'month' : 'all')
   const [way, setWay] = useState<Way>(() => firstWay(initial?.key ?? ''))
-  const from = monthFromOf(key, input)
   const [month, setMonth] = useState('')
-  const paidMonth = month && months.includes(month) ? month : (months.filter((m) => m < today.slice(0, 7)).at(-1) ?? months[0] ?? '')
+  // The oldest month not paid yet.
+  const paidMonth = month && months.includes(month) ? month : (months[0] ?? '')
   const left: Left = Object.fromEntries(
     rows.map(({ s, items }) => [
       s.id,
       way === 'all'
         ? 0
-        : way === 'old'
-          ? items.some((l) => from && l.key < from)
-            ? items.filter((l) => !from || l.key >= from).reduce((n, l) => n + l.lessons, 0)
+        : way === 'month'
+          ? items.some((l) => cycleOf(l) <= paidMonth)
+            ? items.filter((l) => cycleOf(l) > paidMonth).reduce((n, l) => n + l.lessons, 0)
             : undefined
-          : way === 'month'
-            ? items.some((l) => l.date.slice(0, 7) <= paidMonth)
-              ? items.filter((l) => l.date.slice(0, 7) > paidMonth).reduce((n, l) => n + l.lessons, 0)
-              : undefined
-            : choiceOf(s.id) === 'all'
-              ? 0
-              : choiceOf(s.id) === 'none'
-                ? undefined
-                : (counts[s.id] ?? 1),
+          : choiceOf(s.id) === 'all'
+            ? 0
+            : choiceOf(s.id) === 'none'
+              ? undefined
+              : (counts[s.id] ?? 1),
     ]),
   )
   const counted = settle(
@@ -160,8 +153,7 @@ function PaymentForm({ payers, input, payments }: { payers: Payer[]; input: Dues
           <div className="segmented wrap">
             {(
               [
-                ...(from && rows.some(({ items }) => items.some((l) => l.key < from)) ? [['old', 'الشهور اللي قفلتها'] as const] : []),
-                ['month', 'شهر كامل'],
+                ['month', 'حساب شهر'],
                 ['all', 'كل اللي فات لحد النهارده'],
                 ['detail', 'بالتفصيل لكل طالب'],
               ] as const
@@ -193,14 +185,16 @@ function PaymentForm({ payers, input, payments }: { payers: Payer[]; input: Dues
               >
                 {months.map((m) => (
                   <option key={m} value={m}>
-                    {monthLabel(m)}
+                    {monthName(m, today)}
                   </option>
                 ))}
               </select>
-              <small>كل الحصص لحد آخر {monthLabel(paidMonth)} هتتعلّم إنها اتدفعت، واللي بعده يفضل.</small>
+              <small>
+                حصص شهر {monthName(paidMonth, today)}
+                {months[0] < paidMonth ? ' واللي قبله' : ''} هتتعلّم إنها اتدفعت، واللي بعده يفضل.
+              </small>
             </label>
           )}
-          {way === 'old' && <small className="field-hint">الحصص اللي في «من شهور قبل كده» بس هتتعلّم إنها اتدفعت، وحساب الشهر ده يفضل زي ما هو.</small>}
           {way === 'all' && <small className="field-hint">كل الحصص اللي لسه ماتدفعتش لحد النهارده هتتعلّم إنها اتدفعت.</small>}
         </fieldset>
       )}

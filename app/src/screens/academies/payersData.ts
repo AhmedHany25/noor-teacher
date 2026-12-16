@@ -1,23 +1,26 @@
-import { useAcademies, useAllStudents, useGroups, usePayments, useSessions } from '../../data/data'
+import { useAcademies, useAllStudents, useGroups, usePayments, useProfile, useSessions } from '../../data/data'
+import { useClock } from '../../lib/clock'
 import { DEFAULT_BASE_CURRENCY, monthDues, payerKey, payerSplit, type DuesInput, type PayerDues } from '../../domain/dues'
 import type { Student } from '../../domain/student'
 import type { PayerRow } from './duesRows'
 
-/** Every payer worth showing: the active ones, and any other that still owes money. */
+/** Every payer worth showing: the active ones, and any other that still owes money or has a month open. */
 export function usePayerRows(month: string): { rows: PayerRow[]; input: DuesInput; loading: boolean } {
   const { items: academies, loading } = useAcademies()
   const { items: students, loading: l2 } = useAllStudents()
   const { items: groups } = useGroups()
   const { items: sessions } = useSessions()
   const { items: payments, loading: l3 } = usePayments()
-  const input: DuesInput = { students, academies, groups, sessions, baseCurrency: DEFAULT_BASE_CURRENCY }
+  const { profile } = useProfile()
+  const { today } = useClock()
+  const input: DuesInput = { students, academies, groups, sessions, baseCurrency: DEFAULT_BASE_CURRENCY, cyclesFrom: profile.cyclesFrom, today }
   if (loading || l2 || l3) return { rows: [], input, loading: true }
   const dues = monthDues({ ...input, month })
   const keys = new Set([...academies.map((a) => a.id), ...students.filter((s) => !s.academyId).map(payerKey)])
   const rows: PayerRow[] = []
   for (const key of keys) {
-    const split = payerSplit(key, input, payments)
-    const owes = split.now.total > 0 || split.old.total > 0 || split.now.lessons > 0 || split.old.lessons > 0
+    const split = payerSplit(key, input, payments, today.slice(0, 7))
+    const owes = split.now.total > 0 || split.old.total > 0 || split.old.lines.length > 0
     const academy = academies.find((a) => a.id === key)
     const student = students.find((s) => `student:${s.id}` === key)
     const active = academy ? !academy.archived : !!student && student.status !== 'left' && !student.deletedAt

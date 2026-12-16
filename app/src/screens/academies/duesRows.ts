@@ -1,6 +1,6 @@
-import type { PayerDues, PayerSplit, Payment } from '../../domain/dues'
+import type { CycleLine, PayerDues, PayerSplit, Payment } from '../../domain/dues'
+import { monthLabel } from '../../domain/schedule'
 import { money } from '../../domain/statement'
-import type { Repos } from '../../data/repos'
 import type { Student } from '../../domain/student'
 import { hoursWords, toArabicDigits } from '../../lib/format'
 
@@ -8,7 +8,7 @@ import { hoursWords, toArabicDigits } from '../../lib/format'
 export type PayerRow = {
   p: PayerDues
   students: Student[]
-  /** This month (since the payer's month started) and older months still unpaid. */
+  /** This month (each student's month named after it) and older months still open or unpaid. */
   split: PayerSplit
   /** The last money received from this payer, newest first. */
   payments: Payment[]
@@ -37,8 +37,20 @@ export function lineDetail(l: PayerDues['lines'][number]): string {
   return lessonsText(l.lessons)
 }
 
-/** Starts a new month for a payer: its lessons so far wait for their money as an old month. */
-export function startNewMonth(repos: Repos, key: string, mark: string) {
-  if (key.startsWith('student:')) repos.students.patch(key.slice(8), { monthFrom: mark })
-  else repos.academies.patch(key, { monthFrom: mark })
+/** «نوفمبر ٢٠٢٦» → «نوفمبر»، with the year only when it is not this year's. */
+export function monthName(month: string, today: string): string {
+  const label = monthLabel(month)
+  return month.slice(0, 4) === today.slice(0, 4) ? label.split(' ')[0] : label
+}
+
+/** «٦ من ٨ حصص», or just the lessons when the month has no fixed number. */
+export function monthCount(l: Pick<CycleLine, 'done' | 'size'>): string {
+  return l.size > 0 ? `${toArabicDigits(l.done)} من ${lessonsText(l.size)}` : lessonsText(l.done)
+}
+
+/** Where a student's month stands. */
+export function monthState(l: Pick<CycleLine, 'done' | 'size' | 'complete' | 'cut'>): string {
+  if (l.complete) return 'خلص'
+  if (l.cut) return 'اتقفل'
+  return l.size > 0 ? `فاضل ${lessonsText(l.size - l.done)}` : 'شغال'
 }

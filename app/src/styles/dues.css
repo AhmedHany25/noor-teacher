@@ -15,10 +15,6 @@
   border-inline-start: 5px solid var(--gold);
 }
 
-.du-owed.is-clear {
-  border-inline-start-color: var(--emerald);
-}
-
 .du-owed-text h2 {
   margin: 0;
   font-size: var(--step-1);
@@ -29,20 +25,6 @@
   margin: 0.15rem 0 0;
   font-size: var(--step--1);
   color: var(--ink-muted);
-}
-
-.du-owed-sum {
-  grid-column: 1 / -1;
-  display: grid;
-  gap: 0.1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-family: var(--font-display);
-  font-size: clamp(2.1rem, 9vw, 2.8rem);
-  font-weight: 700;
-  line-height: 1.15;
-  color: var(--gold);
 }
 
 .du-record {
@@ -112,12 +94,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.du-forecast {
-  display: grid;
-  gap: 0.3rem;
-  width: 100%;
 }
 
 .du-bar {
@@ -454,4 +430,180 @@
 
 .du-calendar .du-month {
   margin: 0.6rem 0 0;
+}
+
+/* Starting the months fresh, once, for data from before they were counted in lessons. */
+.du-setup {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  padding: 0.9rem 1rem;
+  border-inline-start: 4px solid var(--emerald);
+}
+
+.du-setup p {
+  margin: 0;
+  font-size: var(--step--1);
+  color: var(--ink-muted);
+}
+
+.du-setup b {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: var(--step-0);
+  color: var(--ink);
+}
+
+.du-setup-actions,
+.du-closing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+}
+
+/* This month: done against expected, and the shortfall when lessons were cancelled. */
+.du-plan {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.du-plan li {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.du-plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+  margin: 0;
+}
+
+.du-plan-head b {
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 8vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--gold);
+}
+
+.du-plan-head span {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.du-plan .du-bar {
+  height: 0.5rem;
+}
+
+.du-short {
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+}
+
+.du-unpaid {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--line);
+  font-size: var(--step--1);
+  color: var(--ink-muted);
+}
+
+.du-unpaid b {
+  color: var(--ink);
+  font-size: var(--step-0);
+}
+
+/* Each student's month inside a payer. */
+.du-months {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.du-month-lines {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.du-month-lines > li {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  background: var(--surface-2, rgba(0, 0, 0, 0.03));
+}
+
+.du-ml {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.du-ml-who {
+  display: grid;
+}
+
+.du-ml-who small {
+  color: var(--ink-muted);
+}
+
+.du-ml-amount {
+  white-space: nowrap;
+}
+
+.du-close {
+  justify-self: start;
+  font-size: var(--step--1);
+}
+
+.du-closing {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.4rem;
+  border-top: 1px dashed var(--line);
+}
+
+.du-closing p {
+  margin: 0;
+  font-size: var(--step--1);
+}
+
+.du-closing-amount {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.du-closing-amount input {
+  max-width: 8rem;
+}
+
+.du-sizes {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.du-sizes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.du-sizes input {
+  max-width: 5rem;
 }
