@@ -48,36 +48,58 @@ function payer(name: string) {
 }
 
 describe('Dues screen', () => {
-  it("shows this month's dues per payer with a per-student breakdown", () => {
+  it("shows this month's account per payer: unpaid lessons since its last payment", () => {
     renderApp('/academies', seed, { now: NOW })
-    expect(screen.getByRole('heading', { level: 2, name: 'نوفمبر ٢٠٢٦' })).toBeInTheDocument()
+    const out = screen.getByRole('region', { name: 'حساب الشهر ده' })
+    // October's lesson is in this month too: nothing was paid, and no new month was started.
+    expect(within(out).getByRole('list', { name: 'اللي لسه ماستلمتوش' })).toHaveTextContent('١٢٠ ريال')
+    expect(within(out).getByRole('list', { name: 'اللي لسه ماستلمتوش' })).toHaveTextContent('٦٠٠ جنيه')
     const furqanCard = payer('الفرقان')
-    expect(furqanCard).toHaveTextContent('نوفمبر ٢٠٢٦: ٨٠ ريال')
+    expect(furqanCard).toHaveTextContent('١٢٠ ريال')
     expect(furqanCard).toHaveTextContent('يوسف')
-    expect(furqanCard).toHaveTextContent('حصتين')
+    expect(furqanCard).toHaveTextContent('٣ حصص')
     const saraCard = payer('سارة')
     expect(saraCard).toHaveTextContent('٦٠٠ جنيه')
     expect(saraCard).toHaveTextContent('خصوصي')
   })
 
-  it('shows totals per currency for the month', () => {
+  it('keeps the calendar months apart, for looking back: done, expected, received', async () => {
     renderApp('/academies', seed, { now: NOW })
+    await userEvent.click(screen.getByText('حسب شهور السنة'))
+    expect(screen.getByRole('heading', { level: 2, name: 'نوفمبر ٢٠٢٦' })).toBeInTheDocument()
     const totals = screen.getByRole('list', { name: 'إجمالي الشهر' })
     expect(totals).toHaveTextContent('٨٠ ريال')
     expect(totals).toHaveTextContent('٦٠٠ جنيه')
+    // Today's lesson (27th) is still to come: 2 done + 1 = 120 riyals expected.
+    expect(screen.getByRole('group', { name: 'المتوقع للشهر' })).toHaveTextContent('١٢٠ ريال')
+    await userEvent.click(screen.getByRole('button', { name: 'الشهر السابق' }))
+    expect(screen.getByRole('heading', { level: 2, name: 'أكتوبر ٢٠٢٦' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'إجمالي الشهر' })).toHaveTextContent('٤٠ ريال')
   })
 
-  it("forecasts the month from the lessons still on the schedule, and keeps what's unpaid from all months apart", async () => {
-    renderApp('/academies', seed, { now: NOW })
-    const forecast = screen.getByRole('group', { name: 'المتوقع للشهر' })
-    // Today's lesson (27th) is still to come: 2 done + 1 = 120 riyals expected, 80 so far.
-    expect(forecast).toHaveTextContent('١٢٠ ريال')
-    expect(screen.getByRole('list', { name: 'إجمالي الشهر' })).toHaveTextContent('٨٠ ريال')
-    // October's lesson is unpaid too, so the academy owes 120 overall, on top of Sara's month.
-    const out = screen.getByRole('region', { name: 'ليك برة' })
-    expect(within(out).getByRole('list', { name: 'اللي لسه ماستلمتوش' })).toHaveTextContent('١٢٠ ريال')
-    expect(out).toHaveTextContent('عند جهتين')
-    expect(within(screen.getByRole('region', { name: 'عليهم فلوس' })).getByRole('button', { name: /الفرقان/ })).toHaveTextContent('١٢٠ ريال')
+  it('a new month started by hand: the lessons so far wait in a corner, and paying them leaves this month alone', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { repos } = renderApp('/academies', seed, { now: NOW })
+    await userEvent.click(within(payer('الفرقان')).getByRole('button', { name: 'ابدأ شهر جديد' }))
+    expect(repos.academies.all()[0].monthFrom).toBe('2026-11-27|12:00')
+    // The academy's 3 lessons left this month's number for the corner.
+    const out = screen.getByRole('region', { name: 'حساب الشهر ده' })
+    expect(within(out).getByRole('list', { name: 'اللي لسه ماستلمتوش' })).not.toHaveTextContent('ريال')
+    expect(within(out).getByRole('link', { name: /من شهور قبل كده/ })).toHaveTextContent('١٢٠ ريال')
+    await userEvent.click(within(out).getByRole('link', { name: /من شهور قبل كده/ }))
+    expect(screen.getByRole('region', { name: 'الفرقان' })).toHaveTextContent('٣ حصص')
+
+    // A lesson after the new month started belongs to this month; paying the old month leaves it.
+    repos.sessions.put('g1_2026-11-27', ses('g1', 's1', '2026-11-27'))
+    await userEvent.click(within(screen.getByRole('region', { name: 'الفرقان' })).getByRole('link', { name: 'تسجيل مبلغ من الفرقان' }))
+    expect(screen.getByRole('button', { name: 'الشهور اللي قفلتها' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('المبلغ')).toHaveValue('120')
+    await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
+    // Back on the old months: nothing is left there.
+    expect(screen.getByRole('heading', { name: 'مفيش حاجة قديمة' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'ارجع للمستحقات' }))
+    expect(within(payer('الفرقان')).getAllByRole('button')[0]).toHaveTextContent('٤٠ ريال')
+    expect(screen.queryByRole('link', { name: /من شهور قبل كده/ })).not.toBeInTheDocument()
   })
 
   it('records money from any academy, even one with nothing on this page or stopped', async () => {
@@ -86,14 +108,6 @@ describe('Dues screen', () => {
     expect(screen.queryByRole('region', { name: 'أهل القرآن' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'استلمت مبلغ' }))
     expect(screen.getByRole('option', { name: 'أهل القرآن (متوقفة)' })).toBeInTheDocument()
-  })
-
-  it('moves between months', async () => {
-    renderApp('/academies', seed, { now: NOW })
-    await userEvent.click(screen.getByRole('button', { name: 'الشهر السابق' }))
-    expect(screen.getByRole('heading', { level: 2, name: 'أكتوبر ٢٠٢٦' })).toBeInTheDocument()
-    expect(payer('الفرقان')).toHaveTextContent('٤٠ ريال')
-    expect(screen.queryByRole('region', { name: 'سارة' })).not.toBeInTheDocument()
   })
 
   it('shows what is still owed overall, after payments', () => {
@@ -196,7 +210,7 @@ describe('Dues screen', () => {
       { id: 'p2', payerKey: 'a1', amount: 120, currency: 'ريال', date: '2026-11-20', resetsCycle: true },
     ]
     renderApp('/academies', { ...seed, payments: paid }, { now: NOW })
-    expect(screen.getByRole('region', { name: 'ليك برة' })).toHaveTextContent('كله خالص')
+    expect(screen.getByRole('region', { name: 'حساب الشهر ده' })).toHaveTextContent('الشهر ده خالص')
     expect(screen.queryByRole('region', { name: 'عليهم فلوس' })).not.toBeInTheDocument()
   })
 
@@ -213,6 +227,7 @@ describe('Dues screen', () => {
   it('«صفّر» empties «استلمت» for the month, and can be brought back', async () => {
     const paid = { ...seed, payments: [{ id: 'p1', payerKey: 'a1', amount: 40, currency: 'ريال', date: '2026-11-02' }] }
     const { repos } = renderApp('/academies', paid, { now: NOW })
+    await userEvent.click(screen.getByText('حسب شهور السنة'))
     expect(screen.getByText(/استلمت في نوفمبر/).parentElement).toHaveTextContent('٤٠ ريال')
     await userEvent.click(screen.getByRole('button', { name: 'صفّر' }))
     expect(repos.profileNow().receivedHidden).toEqual(['p1'])

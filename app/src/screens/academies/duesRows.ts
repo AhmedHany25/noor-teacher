@@ -1,21 +1,18 @@
-import type { PayerBatch, PayerDues, Payment } from '../../domain/dues'
+import type { PayerDues, PayerSplit, Payment } from '../../domain/dues'
 import { money } from '../../domain/statement'
+import type { Repos } from '../../data/repos'
 import type { Student } from '../../domain/student'
 import { hoursWords, toArabicDigits } from '../../lib/format'
 
 /** Everything the dues page shows about one payer. */
 export type PayerRow = {
   p: PayerDues
-  month: string
   students: Student[]
-  batch: PayerBatch
-  /** Received in the month shown. */
+  /** This month (since the payer's month started) and older months still unpaid. */
+  split: PayerSplit
+  /** The last money received from this payer, newest first. */
   payments: Payment[]
 }
-
-/** What the payer still owes: their unpaid lessons, less money on account. */
-export const owedBy = (r: PayerRow) => r.batch.total
-export const receivedFrom = (r: PayerRow) => r.payments.reduce((n, x) => n + x.amount, 0)
 
 /** Sum amounts per currency: [«١٢٠ ريال», «٦٠٠ جنيه»]. */
 export function perCurrency(items: { amount: number; currency: string }[]): string[] {
@@ -38,4 +35,10 @@ export function lineDetail(l: PayerDues['lines'][number]): string {
   if (l.mode === 'hour') return hoursWords(l.minutes)
   if (l.mode === 'month') return 'شهري'
   return lessonsText(l.lessons)
+}
+
+/** Starts a new month for a payer: its lessons so far wait for their money as an old month. */
+export function startNewMonth(repos: Repos, key: string, mark: string) {
+  if (key.startsWith('student:')) repos.students.patch(key.slice(8), { monthFrom: mark })
+  else repos.academies.patch(key, { monthFrom: mark })
 }

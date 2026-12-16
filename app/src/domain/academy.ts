@@ -14,9 +14,14 @@ export type Academy = {
   cycleLessons?: number
   /** Start of the current unpaid batch; empty = the day after the last payment. */
   trackFrom?: string
+  /**
+   * Start of this payer's current month, set when the teacher starts a new month by hand (a lesson key
+   * "date|time"). Unpaid lessons before it are an old month still waiting for its money.
+   */
+  monthFrom?: string
 }
 
-export type AcademyInput = Omit<Academy, 'id' | 'trackFrom'>
+export type AcademyInput = Omit<Academy, 'id' | 'trackFrom' | 'monthFrom'>
 
 export const CURRENCIES = ['جنيه', 'ريال', 'درهم', 'دينار', 'دولار', 'يورو']
 

@@ -7,6 +7,7 @@ import type { Repos } from './data/repos'
 import { ClockContext, TEACHER_TZ } from './lib/clock'
 import { AcademiesScreen } from './screens/academies/AcademiesScreen'
 import { AcademyFormScreen } from './screens/academies/AcademyFormScreen'
+import { OldDuesScreen } from './screens/academies/OldDuesScreen'
 import { PaymentFormScreen } from './screens/academies/PaymentFormScreen'
 import { GroupFormScreen } from './screens/groups/GroupFormScreen'
 import { TrialFormScreen } from './screens/groups/TrialFormScreen'
@@ -90,6 +91,7 @@ function SignedInApp({ uid, makeRepos }: { uid: string; makeRepos: (uid: string)
           <Route path="attendance" element={<AttendanceScreen />} />
           <Route path="academies" element={<AcademiesScreen />} />
           <Route path="academies/new" element={<AcademyFormScreen />} />
+          <Route path="academies/old" element={<OldDuesScreen />} />
           <Route path="academies/:id" element={<AcademyFormScreen />} />
           <Route path="payments/new" element={<PaymentFormScreen />} />
           <Route path="settings" element={<SettingsScreen />} />

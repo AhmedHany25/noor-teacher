@@ -24,6 +24,8 @@ export type Student = {
   createdAt: number
   /** Private students only: start of the current unpaid batch (see Academy.trackFrom). */
   trackFrom?: string
+  /** Private students only: start of the current month (see Academy.monthFrom). */
+  monthFrom?: string
   /** Private students: bill after this many lessons (empty = no fixed count). Overrides the academy. */
   cycleLessons?: number
   /** Lessons taken in the current unpaid batch before using the app; count in dues until the next payment. */
@@ -41,7 +43,7 @@ export type Student = {
 }
 
 /** The editable part of a student (what the form produces). */
-export type StudentInput = Omit<Student, 'id' | 'createdAt' | 'trackFrom' | 'reportsSent' | 'openingLessons' | 'deletedAt'>
+export type StudentInput = Omit<Student, 'id' | 'createdAt' | 'trackFrom' | 'monthFrom' | 'reportsSent' | 'openingLessons' | 'deletedAt'>
 
 export const STATUS_LABELS: Record<StudentStatus, string> = {
   active: 'نشط',

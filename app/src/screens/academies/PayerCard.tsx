@@ -2,13 +2,14 @@ import { useId } from 'react'
 import { Link } from 'react-router'
 import { Avatar } from '../../components/Avatar'
 import { useAcademies, useData } from '../../data/data'
+import { useClock } from '../../lib/clock'
 import { DEFAULT_TIME_ZONE } from '../../domain/countries'
-import type { PayerBatch } from '../../domain/dues'
+import { monthMark, type PayerBatch } from '../../domain/dues'
 import { monthLabel } from '../../domain/schedule'
 import { money, statementCsv, statementText, unpaidStatementText } from '../../domain/statement'
 import { whatsappNumber } from '../../domain/student'
 import { longDate, toArabicDigits } from '../../lib/format'
-import { lessonsText, lineDetail, soloLineOf, type PayerRow } from './duesRows'
+import { lessonsText, startNewMonth, type PayerRow } from './duesRows'
 
 /** Each student's lessons not paid for yet. */
 function UnpaidBox({ batch, currency, solo }: { batch: PayerBatch; currency: string; solo: boolean }) {
@@ -67,21 +68,23 @@ function TrackFrom({ payerKey, students }: { payerKey: string; students: PayerRo
   )
 }
 
-/** One payer: a line with what they owe and «استلمت»; tapping it opens everything else. */
+/** One payer: a line with this month's amount and «استلمت»; tapping it opens everything else. */
 export function PayerItem({ row, open, onToggle }: { row: PayerRow; open: boolean; onToggle: () => void }) {
-  const { p, month, students, batch, payments } = row
+  const { p, students, split, payments } = row
+  const { now, old } = split
   const { repos, notify } = useData()
+  const { today, nowTime } = useClock()
   const id = useId()
-  const text = batch.lessons ? unpaidStatementText(p.name, batch, p.currency) : statementText(p, monthLabel(month))
+  const forText = now.lessons ? now : old
+  const text = forText.lessons ? unpaidStatementText(p.name, forText, p.currency) : statementText(p, monthLabel(today.slice(0, 7)))
   const guardian = p.kind === 'private' ? students.find((s) => `student:${s.id}` === p.key) : undefined
   const phone = guardian?.guardianPhone ? whatsappNumber(guardian.guardianPhone, guardian.timeZone, DEFAULT_TIME_ZONE) : null
   const waHref = `https://wa.me/${phone ?? ''}?text=${encodeURIComponent(text)}`
-  const owed = batch.total
-  const solo = soloLineOf(p)
-  const lessons = p.lines.reduce((n, l) => n + l.lessons, 0)
+  const owes = now.total > 0 || old.total > 0
   const sub = p.kind === 'academy' ? `أكاديمية، ${toArabicDigits(students.filter((s) => s.academyId === p.key && s.status === 'active').length)} طالب` : 'خصوصي'
 
   function downloadCsv() {
+    const month = today.slice(0, 7)
     const blob = new Blob([statementCsv(p, month)], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -97,8 +100,14 @@ export function PayerItem({ row, open, onToggle }: { row: PayerRow; open: boolea
     notify('تم حذف المبلغ')
   }
 
+  function newMonth() {
+    if (!window.confirm(`حساب الشهر ده لـ${p.name} (${lessonsText(now.lessons)}) هيتقفل ويستنى فلوسه في «من شهور قبل كده»، والحصص الجاية تبدأ شهر جديد. موافق؟`)) return
+    startNewMonth(repos, p.key, monthMark(today, nowTime))
+    notify(`بدأ شهر جديد لـ${p.name}`)
+  }
+
   return (
-    <li className={`du-payer${owed > 0 ? ' is-owed' : ''}${open ? ' is-open' : ''}`}>
+    <li className={`du-payer${owes ? ' is-owed' : ''}${open ? ' is-open' : ''}`}>
       <section aria-label={p.name}>
         <div className="du-line">
           <button type="button" className="du-who" aria-expanded={open} aria-controls={id} onClick={onToggle}>
@@ -108,17 +117,20 @@ export function PayerItem({ row, open, onToggle }: { row: PayerRow; open: boolea
               <small>{sub}</small>
             </span>
             <span className="du-amount">
-              {owed > 0 ? (
+              {now.total > 0 ? (
                 <>
-                  <b>{money(owed, p.currency)}</b>
-                  {batch.lessons > 0 && <small>{lessonsText(batch.lessons)}</small>}
+                  <b>{money(now.total, p.currency)}</b>
+                  {now.lessons > 0 && <small>{lessonsText(now.lessons)}</small>}
                 </>
+              ) : old.total > 0 ? (
+                <small>الشهر ده خالص</small>
               ) : (
                 <small className="du-paid">خالص ✓</small>
               )}
+              {old.total > 0 && <small className="du-old-chip">قديم: {money(old.total, p.currency)}</small>}
             </span>
           </button>
-          {owed > 0 && (
+          {owes && (
             <Link to={`/payments/new?payer=${encodeURIComponent(p.key)}`} className="btn btn-quiet du-take" aria-label={`تسجيل مبلغ من ${p.name}`}>
               استلمت
             </Link>
@@ -128,29 +140,21 @@ export function PayerItem({ row, open, onToggle }: { row: PayerRow; open: boolea
         <div id={id} className="du-detail" hidden={!open}>
           {open && (
             <>
-              <UnpaidBox batch={batch} currency={p.currency} solo={p.kind === 'private'} />
+              <UnpaidBox batch={now} currency={p.currency} solo={p.kind === 'private'} />
+              {!now.lessons && !now.credit && <p className="du-note">مفيش حصص لسه ماتدفعتش في الشهر ده.</p>}
 
-              {p.lines.length > 0 && (
-                <div className="du-block">
-                  <h4>
-                    {monthLabel(month)}: {money(p.total, p.currency)}
-                    {!solo && ` (${lessonsText(lessons)})`}
-                  </h4>
-                  <ul className="du-lines">
-                    {(solo ? [] : p.lines).map((l) => (
-                      <li key={l.studentId}>
-                        <span>{l.name}</span>
-                        <small>{lineDetail(l)}</small>
-                        <b>{money(l.amount, p.currency)}</b>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+              {old.total > 0 && (
+                <Link to="/academies/old" className="du-old-line">
+                  <span>
+                    من شهور قبل كده: <b>{money(old.total, p.currency)}</b> ({lessonsText(old.lessons)})
+                  </span>
+                  <span>التفاصيل ‹</span>
+                </Link>
               )}
 
               {payments.length > 0 && (
                 <div className="du-block">
-                  <h4>استلمت في {monthLabel(month)}</h4>
+                  <h4>آخر مبالغ استلمتها</h4>
                   <ul className="du-lines" aria-label={`مبالغ مستلمة من ${p.name}`}>
                     {payments.map((x) => (
                       <li key={x.id}>
@@ -169,7 +173,7 @@ export function PayerItem({ row, open, onToggle }: { row: PayerRow; open: boolea
                 <Link to={`/payments/new?payer=${encodeURIComponent(p.key)}`} className="btn btn-primary">
                   تسجيل مبلغ مستلم
                 </Link>
-                {(p.lines.length > 0 || batch.lessons > 0) && (
+                {(forText.lessons > 0 || p.lines.length > 0) && (
                   <>
                     <a href={waHref} target="_blank" rel="noreferrer" className="btn btn-quiet btn-sm btn-wa" aria-label="إرسال الكشف واتساب">
                       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -186,6 +190,15 @@ export function PayerItem({ row, open, onToggle }: { row: PayerRow; open: boolea
                   </>
                 )}
               </div>
+
+              {now.lessons > 0 && (
+                <div className="du-newmonth">
+                  <button type="button" className="btn btn-quiet btn-sm" onClick={newMonth}>
+                    ابدأ شهر جديد
+                  </button>
+                  <small>لو الشهر خلص وهتستلم فلوسه بعدين: حصصه بتستنى في «من شهور قبل كده»، واللي جاي يبدأ من الأول.</small>
+                </div>
+              )}
 
               <details className="du-start-from">
                 <summary>بداية الحساب</summary>

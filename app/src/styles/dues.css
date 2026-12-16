@@ -361,3 +361,97 @@
 .du-actions .btn-primary {
   flex: 1 1 100%;
 }
+
+.du-owed-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+/* Older months still unpaid: a small corner, not part of this month's number. */
+.du-old-corner {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+  text-decoration: none;
+}
+
+.du-old-corner b {
+  flex: 1;
+  color: var(--ink);
+}
+
+.du-old-corner:focus-visible,
+.du-old-line:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.du-old-chip {
+  margin-top: 0.1rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.du-old-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: var(--step--1);
+  text-decoration: none;
+}
+
+.du-old-line > span:last-child {
+  color: var(--emerald);
+  white-space: nowrap;
+}
+
+.du-newmonth {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+
+.du-newmonth small {
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+}
+
+.du-old-total {
+  margin: 0 0 0.75rem;
+  font-size: var(--step-1);
+}
+
+.du-old-item .du-who {
+  cursor: default;
+}
+
+.du-old-item .du-detail {
+  padding-top: 0;
+}
+
+.du-undo {
+  justify-self: start;
+  font-size: var(--step--1);
+}
+
+.du-calendar {
+  margin-bottom: 1rem;
+}
+
+.du-calendar .du-month {
+  margin: 0.6rem 0 0;
+}

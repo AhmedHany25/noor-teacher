@@ -295,6 +295,49 @@ export function payerBatch(key: string, input: DuesInput, payments: Payment[]): 
   }
 }
 
+/** Where this payer's current month starts (a lesson key), if the teacher started one by hand. */
+export function monthFromOf(key: string, input: Pick<DuesInput, 'students' | 'academies'>): string | undefined {
+  if (key.startsWith('student:')) return input.students.find((s) => `student:${s.id}` === key)?.monthFrom
+  return input.academies.find((a) => a.id === key)?.monthFrom
+}
+
+/** The boundary key for «start a new month now»: every lesson up to this moment joins the old month. */
+export const monthMark = (date: string, time: string) => `${date}|${time}`
+
+export type PayerSplit = {
+  /** This month: unpaid lessons since the payer's month started, less money on account left after the old ones. */
+  now: PayerBatch
+  /** Older months still unpaid (only once the teacher started a new month without being paid). */
+  old: PayerBatch
+}
+
+/** What the payer owes, split into this month and older months still waiting for their money. */
+export function payerSplit(key: string, input: DuesInput, payments: Payment[]): PayerSplit {
+  const all = payerBatch(key, input, payments)
+  const from = monthFromOf(key, input)
+  const part = (pick: (l: UnpaidLesson) => boolean): Omit<PayerBatch, 'credit' | 'total'> & { owed: number } => {
+    const lines: BatchLine[] = []
+    for (const s of input.students.filter((x) => payerKey(x) === key).sort((a, b) => a.name.localeCompare(b.name, 'ar'))) {
+      const items = unpaidLessons(s, input, payments).filter(pick)
+      if (!items.length) continue
+      lines.push({ studentId: s.id, name: s.name, lessons: items.reduce((n, l) => n + l.lessons, 0), amount: lessonsAmount(s, input.academies, items), since: items[0].date })
+    }
+    return { start: lines.map((l) => l.since).sort()[0], lessons: lines.reduce((n, l) => n + l.lessons, 0), lines, owed: round2(lines.reduce((n, l) => n + l.amount, 0)) }
+  }
+  const empty = (credit: number): PayerBatch => ({ lessons: 0, total: 0, lines: [], credit })
+  if (!from) return { now: all, old: empty(0) }
+  const o = part((l) => l.key < from)
+  const n = part((l) => l.key >= from)
+  // Money on account pays the old month first.
+  const toOld = Math.min(all.credit, o.owed)
+  const { owed: oOwed, ...oRest } = o
+  const { owed: nOwed, ...nRest } = n
+  return {
+    old: { ...oRest, credit: toOld, total: round2(Math.max(0, oOwed - toOld)) },
+    now: { ...nRest, credit: round2(all.credit - toOld), total: round2(Math.max(0, nOwed - (all.credit - toOld))) },
+  }
+}
+
 /** Where a student's unpaid lessons begin, as a date (undefined = from the very start). */
 function unpaidFrom(s: Student, academies: Academy[], payments: Payment[]): string | undefined {
   const through = paidThrough(s, academies, payments)
