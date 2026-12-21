@@ -13,7 +13,11 @@ import {
   mistakeWords,
   neighbourMistake,
   repeatRule,
+  noteTask,
+  suggestedStart,
   reviewDue,
+  taskText,
+  hasTask,
   reviewKey,
   toggleWordMistake,
   wordMistakeCounts,
@@ -25,12 +29,15 @@ import {
 import { MistakeLog } from './MistakeLog'
 import { FontSize, Pages, SIZES, useMushafPrefs } from './MushafPages'
 import { RuleFocusBox } from './RuleFocusBox'
+import { TaskBox, TaskEditor } from '../../components/TaskBox'
 import { DueReview, PassageField, ReviewField, WordNotes } from './MushafTools'
 import { noteKinds, wordMarks, type WordMark } from '../../domain/tajweed'
+import { addDays } from '../../domain/schedule'
 import { SURAHS } from '../../domain/surahs'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
 import { useQuran } from '../../lib/quranText'
+import { draftOf } from '../../lib/rangeDraft'
 
 /**
  * Route: /mushaf?s=78&a=1&to=10[&student=ID][&session=ID]
@@ -72,6 +79,8 @@ export function MushafScreen() {
   const [pop, setPop] = useState<{ s: number; a: number; w: number; x: number; y: number }>()
   /** The word tapped last: next to another mistake, maybe the two are one. */
   const [tapped, setTapped] = useState<{ s: number; a: number; w: number }>()
+  /** Writing what is asked for the next lesson. */
+  const [nextOpen, setNextOpen] = useState(false)
   /** Full-screen recitation: the mushaf alone. */
   const [focus, setFocus] = useState(false)
 
@@ -376,6 +385,18 @@ export function MushafScreen() {
 
       <div className={student ? 'mushaf-desk has-side' : 'mushaf-desk'}>
         <div className="mushaf-main">
+          {student && (
+            <div className="card task-card">
+              <TaskBox
+                key={student.id}
+                student={student}
+                sessions={sessions}
+                date={params.get('session') && session ? session.date : today}
+                title={`المطلوب من ${student.name}`}
+                onGo={(r) => setParam({ s: String(r.from.s), a: String(r.from.a), to: r.to.s === r.from.s ? String(r.to.a) : undefined })}
+              />
+            </div>
+          )}
           {marking && due.length > 0 && (
             <DueReview
               items={due}
@@ -410,6 +431,28 @@ export function MushafScreen() {
                   passages={reviewPassages}
                   onChange={(whole, passages) => saveNote({ reviewSurahs: whole, reviewPassages: passages })}
                 />
+                <div className="next-task">
+                  <h3>المطلوب للحصة الجاية</h3>
+                  {nextOpen ? (
+                    <TaskEditor
+                      task={noteTask(note)}
+                      start={draftOf(undefined, suggestedStart(sessions, student.id, addDays(lessonDate, 1)))}
+                      onCancel={() => setNextOpen(false)}
+                      onSave={({ text, ...next }) => {
+                        saveNote({ homework: text, next: next.memorize || next.recite ? next : undefined })
+                        setNextOpen(false)
+                        notify('اتحفظ المطلوب للحصة الجاية')
+                      }}
+                    />
+                  ) : (
+                    <>
+                      {hasTask(noteTask(note)) && <p>{taskText(noteTask(note))}</p>}
+                      <button type="button" className="btn btn-quiet" onClick={() => setNextOpen(true)}>
+                        {hasTask(noteTask(note)) ? 'تعديل المطلوب' : 'اكتب المطلوب'}
+                      </button>
+                    </>
+                  )}
+                </div>
                 <details className="passage-more">
                   <summary>افتح المصحف على مقطع الحصة بس</summary>
                   <PassageField key={`${passage?.s}-${passage?.from}-${passage?.to}-${s}`} s={s} passage={passage} onSave={savePassage} />

@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { AttendanceStatus, Session } from '../../domain/attendance'
+import type { Group } from '../../domain/schedule'
 import type { Student } from '../../domain/student'
 import { renderApp } from '../../test/renderApp'
 
@@ -20,6 +21,19 @@ const ses = (date: string, att: Record<string, [AttendanceStatus, number?]>): Se
 const seed = {
   students: [st('s1', 'يوسف'), st('s2', 'عمر'), st('s3', 'زياد')],
   sessions: [ses('2026-10-05', { s1: ['p', 4] }), ses('2026-11-02', { s1: ['p', 1], s2: ['p', 5], s3: ['a'] }), ses('2026-11-09', { s1: ['p', 0], s2: ['a'], s3: ['p', 0] })],
+}
+const group: Group = {
+  id: 'g2',
+  studentIds: ['s1'],
+  startDate: '2026-11-01',
+  slots: [
+    { weekday: 2, time: '09:00' },
+    { weekday: 4, time: '09:00' },
+  ],
+  durationMin: 30,
+  pausedMonths: [],
+  exceptions: {},
+  archived: false,
 }
 const NOW = new Date(2026, 10, 27, 12, 0)
 
@@ -41,6 +55,15 @@ describe('Ratings', () => {
     // زياد: no mistakes; يوسف: 1 in 2 lessons; عمر: 5 in 1.
     expect(names(level)).toEqual(['زياد', 'يوسف', 'عمر'])
     expect(within(level).getByRole('meter', { name: '٥ غلطات في حصة واحدة' })).toHaveAttribute('aria-valuenow', '50')
+  })
+
+  it("counts what the student attended out of the whole month's schedule", () => {
+    const sessions = [
+      { ...ses('2026-11-03', { s1: ['p'] }), id: 'g2_2026-11-03', groupId: 'g2' },
+      { ...ses('2026-11-05', { s1: ['p'] }), id: 'g2_2026-11-05', groupId: 'g2' },
+    ]
+    renderApp('/ratings', { students: seed.students, groups: [group], sessions }, { now: NOW })
+    expect(screen.getByRole('meter', { name: 'حضر ٢ من ٨ حصص، لسه ٦' })).toHaveAttribute('aria-valuenow', '25')
   })
 
   it('shows each student from the first month to now', async () => {

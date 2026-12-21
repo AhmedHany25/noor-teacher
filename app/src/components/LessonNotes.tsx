@@ -7,103 +7,37 @@ import {
   HOMEWORK_TEXT,
   RATING_TEXT,
   phraseOf,
-  previousHomework,
   repeatChecker,
   repeatRule,
   suggestedStart,
+  taskFor,
+  taskText,
   type HomeworkStatus,
   type LessonNote,
   type Mistake,
   type Rating,
 } from '../domain/notes'
-import { ayahCount, surahName, validRange, type Position, type Range } from '../domain/quran'
-import { SURAHS } from '../domain/surahs'
+import { ayahCount, surahName, type Range } from '../domain/quran'
+import type { Student } from '../domain/student'
 import { ayahWords } from '../domain/mushaf'
 import { longDate, toArabicDigits } from '../lib/format'
 import { useQuran } from '../lib/quranText'
-
-type RangeDraft = { fs: string; fa: string; ts: string; ta: string; cross: boolean }
-
-const emptyDraft: RangeDraft = { fs: '', fa: '', ts: '', ta: '', cross: false }
-
-function draftOf(r?: Range, start?: Position): RangeDraft {
-  if (r) return { fs: String(r.from.s), fa: String(r.from.a), ts: String(r.to.s), ta: String(r.to.a), cross: r.from.s !== r.to.s }
-  if (start) return { ...emptyDraft, fs: String(start.s), fa: String(start.a) }
-  return emptyDraft
-}
-
-/** A range from the draft, undefined if not filled in, or an error message if impossible. */
-function rangeOf(d: RangeDraft): Range | undefined | string {
-  if (!d.fs || !d.fa || !d.ta) return undefined
-  const from = { s: Number(d.fs), a: Number(d.fa) }
-  const to = { s: d.cross && d.ts ? Number(d.ts) : from.s, a: Number(d.ta) }
-  const r = { from, to }
-  if (validRange(r)) return r
-  for (const p of [from, to]) {
-    if (p.a > ayahCount(p.s)) return `${surahName(p.s)} فيها ${toArabicDigits(ayahCount(p.s))} آية.`
-  }
-  return 'آية النهاية لازم تكون بعد آية البداية.'
-}
-
-const SURAH_OPTIONS = SURAHS.map(([name], i) => (
-  <option key={i + 1} value={i + 1}>
-    {toArabicDigits(i + 1)}. {name}
-  </option>
-))
-
-function RangeField({ legend, value, onChange, onRemove }: { legend: string; value: RangeDraft; onChange: (d: RangeDraft) => void; onRemove?: () => void }) {
-  const set = (patch: Partial<RangeDraft>) => onChange({ ...value, ...patch })
-  const max = value.fs ? ayahCount(Number(value.fs)) : undefined
-  return (
-    <fieldset className="range" aria-label={legend}>
-      <legend>{legend}</legend>
-      <div className="range-row">
-        <label className="range-surah">
-          <span className="sr-only">السورة</span>
-          <select aria-label="السورة" value={value.fs} onChange={(e) => set({ fs: e.target.value, ts: value.cross ? value.ts : e.target.value })}>
-            <option value="">اختر السورة</option>
-            {SURAH_OPTIONS}
-          </select>
-        </label>
-        <input aria-label="من آية" type="number" inputMode="numeric" min={1} max={max} placeholder="من" value={value.fa} onChange={(e) => set({ fa: e.target.value })} />
-        {!value.cross && (
-          <input aria-label="إلى آية" type="number" inputMode="numeric" min={1} max={max} placeholder="إلى" value={value.ta} onChange={(e) => set({ ta: e.target.value })} />
-        )}
-      </div>
-      {value.cross ? (
-        <div className="range-row">
-          <select aria-label="لحد سورة" value={value.ts} onChange={(e) => set({ ts: e.target.value })}>
-            <option value="">لحد سورة</option>
-            {SURAH_OPTIONS}
-          </select>
-          <input aria-label="إلى آية" type="number" inputMode="numeric" min={1} placeholder="إلى" value={value.ta} onChange={(e) => set({ ta: e.target.value })} />
-        </div>
-      ) : null}
-      <div className="range-links">
-        <button type="button" className="link-btn" onClick={() => set({ cross: !value.cross, ts: value.fs })}>
-          {value.cross ? 'نفس السورة' : 'لحد سورة تانية'}
-        </button>
-        {onRemove && (
-          <button type="button" className="link-btn" onClick={onRemove}>
-            مسح
-          </button>
-        )}
-      </div>
-    </fieldset>
-  )
-}
+import { SURAH_OPTIONS, draftOf, emptyDraft, rangeOf, type RangeDraft } from '../lib/rangeDraft'
+import { RangeField } from './RangeField'
 
 /** Notes for one student who attended: memorisation, review, rating, homework. */
-export function LessonNotes({ session, student, sessions }: { session: Session; student: { id: string; name: string }; sessions: Session[] }) {
+export function LessonNotes({ session, student, sessions }: { session: Session; student: Pick<Student, 'id' | 'name' | 'task'>; sessions: Session[] }) {
   const { repos, notify } = useData()
   const { profile } = useProfile()
   const saved = session.notes?.[student.id]
-  const prevHw = previousHomework(sessions, student.id, session.date)
+  const prevHw = taskFor(sessions, student, session.date)
 
   const [mem, setMem] = useState<RangeDraft>(() => draftOf(saved?.memorized, suggestedStart(sessions, student.id, session.date)))
   const [rev, setRev] = useState<RangeDraft | null>(() => (saved?.reviewed ? draftOf(saved.reviewed) : null))
   const [rating, setRating] = useState<Rating | undefined>(saved?.rating)
   const [hwStatus, setHwStatus] = useState<HomeworkStatus | undefined>(saved?.homeworkStatus)
+  const [nextMem, setNextMem] = useState<RangeDraft>(() => draftOf(saved?.next?.memorize))
+  const [nextRec, setNextRec] = useState<RangeDraft>(() => draftOf(saved?.next?.recite))
   const [homework, setHomework] = useState(saved?.homework ?? '')
   const [note, setNote] = useState(saved?.note ?? '')
   const [error, setError] = useState('')
@@ -115,9 +49,15 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
   function save() {
     const m = rangeOf(mem)
     const r = rev ? rangeOf(rev) : undefined
-    const bad = [m, r].find((x) => typeof x === 'string')
+    const nm = rangeOf(nextMem)
+    const nr = rangeOf(nextRec)
+    const bad = [m, r, nm, nr].find((x) => typeof x === 'string')
     if (bad) {
       setError(bad as string)
+      return
+    }
+    if ((!nm && nextMem.fs) || (!nr && nextRec.fs)) {
+      setError('كمّل المطلوب للحصة الجاية: من آية كام لآية كام، أو دوس «السورة كلها».')
       return
     }
     const next: LessonNote = {}
@@ -126,6 +66,7 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
     if (rating) next.rating = rating
     if (note.trim()) next.note = note.trim()
     if (homework.trim()) next.homework = homework.trim()
+    if (nm || nr) next.next = { ...(nm ? { memorize: nm as Range } : {}), ...(nr ? { recite: nr as Range } : {}) }
     if (prevHw && hwStatus) next.homeworkStatus = hwStatus
     if (mistakes.length) next.mistakes = mistakes
     // Games played in the lesson are saved from the games screen; keep them.
@@ -149,7 +90,7 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
       {prevHw && (
         <div className="prev-hw">
           <p>
-            <b>الواجب السابق: {prevHw.text}</b>
+            <b>المطلوب منه: {taskText(prevHw)}</b>
             <span className="field-hint"> ({longDate(prevHw.date)})</span>
           </p>
           <div className="segmented">
@@ -189,9 +130,12 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
         </div>
       </fieldset>
 
+      <h3 className="next-title">المطلوب للحصة الجاية</h3>
+      <RangeField legend="حفظ مطلوب" value={nextMem} onChange={setNextMem} onRemove={() => setNextMem(emptyDraft)} />
+      <RangeField legend="تسميع مطلوب" value={nextRec} onChange={setNextRec} onRemove={() => setNextRec(emptyDraft)} />
       <div className="field">
-        <label htmlFor={`hw-${student.id}-next`}>الواجب للحصة الجاية</label>
-        <input id={`hw-${student.id}-next`} value={homework} onChange={(e) => setHomework(e.target.value)} placeholder="مثل: حفظ النبأ ١١–٢٠ ومراجعة اللي فات" />
+        <label htmlFor={`hw-${student.id}-next`}>حاجة تانية مطلوبة</label>
+        <input id={`hw-${student.id}-next`} value={homework} onChange={(e) => setHomework(e.target.value)} placeholder="مثل: نور البيان صفحة ٥" />
       </div>
 
       <div className="field">

@@ -1,9 +1,9 @@
 import { addMonths, monthLabel } from '../domain/schedule'
 import { toArabicDigits } from '../lib/format'
 
-/** A straight bar filled to `pct`, with a label on one side and the percentage on the other. */
-export function RatingBar({ pct, label }: { pct: number; label: string }) {
-  const tone = pct >= 80 ? 'good' : pct >= 50 ? 'mid' : 'low'
+/** A straight bar filled to `pct`, with a label on one side and the percentage on the other. `by`: colour it by another percentage. */
+export function RatingBar({ pct, label, by = pct }: { pct: number; label: string; by?: number }) {
+  const tone = by >= 80 ? 'good' : by >= 50 ? 'mid' : 'low'
   return (
     <div className={`rating-bar is-${tone}`}>
       <div className="rating-track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={label}>

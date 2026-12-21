@@ -1,4 +1,5 @@
 import { COUNTRIES, countryOf } from './countries'
+import type { Task } from './notes'
 
 export type PayMode = 'session' | 'hour' | 'month'
 export type StudentStatus = 'active' | 'paused' | 'left'
@@ -36,6 +37,8 @@ export type Student = {
   deletedAt?: number
   /** When each monthly report was sent to the parent: month (YYYY-MM) → ms since epoch. */
   reportsSent?: Record<string, number>
+  /** What to prepare for the lesson on `date`, written by hand (homework given in a later lesson replaces it). */
+  task?: Task & { date: string }
   /** Old word mistakes the teacher marked as fixed: "s:a:w" → day cleared. A new mistake there after that day shows again. */
   clearedWords?: Record<string, string>
   /** The design of the mistakes picture sent to the student, and its colours (default by age). */
@@ -45,7 +48,7 @@ export type Student = {
 }
 
 /** The editable part of a student (what the form produces). */
-export type StudentInput = Omit<Student, 'id' | 'createdAt' | 'trackFrom' | 'cycleCuts' | 'cycleStarts' | 'reportsSent' | 'openingLessons' | 'deletedAt'>
+export type StudentInput = Omit<Student, 'id' | 'createdAt' | 'trackFrom' | 'cycleCuts' | 'cycleStarts' | 'reportsSent' | 'openingLessons' | 'deletedAt' | 'task'>
 
 export const STATUS_LABELS: Record<StudentStatus, string> = {
   active: 'نشط',

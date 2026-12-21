@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react'
 import { TodayDigest } from './TodayDigest'
 import { Link } from 'react-router'
 import { BookIcon, CashIcon, CircleIcon, GamesIcon, ReportIcon, SettingsIcon, TrialIcon, VideoIcon, WeekIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 import { useDesign } from '../lib/look'
+import { TaskBox } from '../components/TaskBox'
 import { StudentRemindersCard } from '../components/StudentRemindersCard'
 import { FinishedMonthsCard } from './academies/FinishedMonths'
 import '../styles/dues.css'
@@ -15,6 +17,8 @@ import { lessonLink } from '../domain/student'
 import { groupTitle, occurrencesOn, studentLocalTime, time12, type Occurrence } from '../domain/schedule'
 import { dateOf, useClock } from '../lib/clock'
 import { formatDayName, formatGregorian, formatHijri, toArabicDigits, untilText } from '../lib/format'
+
+const stamp = () => Date.now()
 
 const minutesOf = (t: string) => {
   const [h, m] = t.split(':').map(Number)
@@ -61,6 +65,18 @@ export function TodayScreen() {
   const next = active.find((o) => o.time >= nowTime && !isDone(o))
   const done = active.filter(isDone)
   const recorded = done.length
+  // Opening the lesson link records it; it stays in sight, with what is asked of the student, until its time is over.
+  const running = done.filter(
+    (o) =>
+      minutesOf(o.time) - 15 <= minutesOf(nowTime) &&
+      minutesOf(nowTime) < minutesOf(o.time) + o.durationMin &&
+      ['p', 'mixed'].includes(lessonStatus(sessions.find((s) => s.id === sessionId(o.groupId, o.date))) ?? ''),
+  )
+  const tasks = (o: Occurrence) =>
+    groupOf(o).studentIds.flatMap((id, _, ids) => {
+      const st = students.find((x) => x.id === id)
+      return st ? [<TaskBox key={id} student={st} sessions={sessions} date={o.date} title={ids.length > 1 ? st.name : undefined} />] : []
+    })
   // Earlier days only: today's lessons are already on screen.
   const missed = missedAll.filter((o) => o.date !== today).length
   const groupOf = (o: Occurrence) => groups.find((g) => g.id === o.groupId)!
@@ -88,7 +104,7 @@ export function TodayScreen() {
     const s = sessions.find((x) => x.id === sessionId(o.groupId, o.date))
     if (!s) return
     const { id, noMakeup: _n, ...rest } = s
-    repos.sessions.put(id, { ...rest, ...(on ? { noMakeup: true } : {}), updatedAt: Date.now() })
+    repos.sessions.put(id, { ...rest, ...(on ? { noMakeup: true } : {}), updatedAt: stamp() })
     notify(on ? 'تمام، من غير تعويض' : 'رجعت تستنى قرار التعويض')
   }
 
@@ -106,7 +122,7 @@ export function TodayScreen() {
         groupOf(o),
         status,
         sessions.find((s) => s.id === id),
-        Date.now(),
+        stamp(),
       ),
     )
     notify(`${groupTitle(groupOf(o), students)}: ${STATUS_TEXT[status]}، اتحفظت`)
@@ -279,6 +295,32 @@ export function TodayScreen() {
         </>
       )}
 
+      {running.map((o) => {
+        const meet = lessonLink(groupOf(o).studentIds, students)
+        const title = groupTitle(groupOf(o), students)
+        return (
+          <section key={`${o.groupId}-${o.time}`} className="card running" aria-label={`الحصة دلوقتي: ${title}`}>
+            <h2>
+              {title} <small>الحصة دلوقتي</small>
+            </h2>
+            {tasks(o)}
+            <div className="running-actions">
+              <Link to={`/mushaf?student=${groupOf(o).studentIds[0]}&session=${sessionId(o.groupId, o.date)}`} className="btn btn-primary">
+                المصحف
+              </Link>
+              <Link to={`/lessons/${o.groupId}/${o.date}`} className="btn btn-quiet">
+                الحصة
+              </Link>
+              {meet && (
+                <a href={meet} target="_blank" rel="noreferrer" className="btn btn-quiet">
+                  رابط الحصة
+                </a>
+              )}
+            </div>
+          </section>
+        )
+      })}
+
       <TodayDigest lessons={lessons} sessions={sessions} groups={groups} commitments={todayCommitments} nowTime={nowTime} missed={missed} />
 
       <StudentRemindersCard />
@@ -317,6 +359,7 @@ export function TodayScreen() {
                   makeupHref={`/reschedule?mode=move&group=${o.groupId}&date=${o.movedFrom ?? o.date}`}
                   onNoMakeup={() => noMakeup(o, true)}
                   onUndo={() => undo(o)}
+                  tasks={o.kind === 'trial' ? undefined : tasks(o)}
                 />
               )
             })}
@@ -403,6 +446,7 @@ function TimelineRow({
   makeupHref,
   onNoMakeup,
   onUndo,
+  tasks,
 }: {
   o: Occurrence
   title: string
@@ -420,6 +464,8 @@ function TimelineRow({
   makeupHref?: string
   onNoMakeup?: () => void
   onUndo?: () => void
+  /** What is asked of each student for this lesson. */
+  tasks?: ReactNode
 }) {
   const status = lessonStatus(session)
   const state = o.cancelledBy ? 'cancelled' : status ? status : isNext ? 'next' : past ? 'due' : 'later'
@@ -477,6 +523,7 @@ function TimelineRow({
             </Link>
           ))}
       </div>
+      {!o.cancelledBy && !status && tasks && <div className="tl-tasks">{tasks}</div>}
       {!o.cancelledBy && session && awaitsMakeup(session) && (
         <div className="tl-makeup" role="group" aria-label={`تعويض ${title}`}>
           <span>اعتذر. تعوّض الحصة؟</span>

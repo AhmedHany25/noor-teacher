@@ -65,13 +65,13 @@ describe('Lesson notes', () => {
     const { repos } = renderApp(`/lessons/g1/${FRI}`, seed, { now: NOW })
     const card = screen.getByRole('region', { name: 'ملاحظات يوسف' })
 
-    expect(card).toHaveTextContent('الواجب السابق: مراجعة النبأ ١–١٠')
+    expect(card).toHaveTextContent('المطلوب منه: مراجعة النبأ ١–١٠')
     await userEvent.click(within(card).getByRole('radio', { name: 'جزء منه' }))
 
     const mem = within(card).getByRole('group', { name: 'حفظ جديد' })
     await userEvent.type(within(mem).getByLabelText('إلى آية'), '20')
     await userEvent.click(within(card).getByRole('radio', { name: 'جيد جدًا' }))
-    await userEvent.type(within(card).getByLabelText('الواجب للحصة الجاية'), 'حفظ النبأ ٢١–٣٠')
+    await userEvent.type(within(card).getByLabelText('حاجة تانية مطلوبة'), 'حفظ النبأ ٢١–٣٠')
     await userEvent.click(within(card).getByRole('button', { name: 'حفظ الملاحظات' }))
 
     expect(repos.sessions.all().find((s) => s.id === `g1_${FRI}`)?.notes?.s1).toEqual({

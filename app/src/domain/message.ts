@@ -1,5 +1,5 @@
 import type { AttendanceStatus } from './attendance'
-import { HOMEWORK_TEXT, RATING_TEXT, passageLabel, phraseOf, sortMistakes, type LessonNote, type Mistake, type Passage } from './notes'
+import { HOMEWORK_TEXT, RATING_TEXT, hasTask, noteTask, passageLabel, phraseOf, sortMistakes, taskText, type LessonNote, type Mistake, type Passage } from './notes'
 import { ayahsInRange, rangeText, surahName } from './quran'
 import { lessonFocusSummary, noteKinds, noteText, type NoteKind } from './tajweed'
 
@@ -83,7 +83,7 @@ export function parentMessage(input: {
   if (note?.rating) lines.push(`⭐ التقييم: ${RATING_TEXT[note.rating]}`)
   if (note?.homeworkStatus) lines.push(`📝 الواجب السابق: ${HOMEWORK_TEXT[note.homeworkStatus]}`)
   const after: string[] = []
-  if (note?.homework) after.push(`🏠 الواجب للحصة الجاية: ${note.homework}`)
+  if (hasTask(noteTask(note))) after.push(`🏠 الواجب للحصة الجاية: ${taskText(noteTask(note))}`)
   if (note?.note) after.push(`💬 ملاحظة: ${note.note}`)
   const focus = focusLines(note?.mistakes ?? [], note?.reviewSurahs ?? [], wordOf, kinds, note?.reviewPassages ?? [])
   const change = note?.mistakes?.length ? compareText(previous, note.mistakes.length) : undefined

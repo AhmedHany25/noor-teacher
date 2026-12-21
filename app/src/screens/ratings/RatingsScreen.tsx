@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { MonthNav, RatingBar } from '../../components/RatingBar'
 import { PageHeader } from '../../components/PageHeader'
-import { useSessions, useStudents } from '../../data/data'
-import { attendanceRating, cumulativeLevel, gradeOf, lessonsWord, levelHistory, levelRating, mistakesWord, progressOf, rank } from '../../domain/ratings'
+import { useGroups, useSessions, useStudents } from '../../data/data'
+import { attendanceRating, cumulativeLevel, gradeOf, lessonsWord, levelHistory, levelRating, mistakesWord, monthLessons, progressOf, rank } from '../../domain/ratings'
 import { monthLabel } from '../../domain/schedule'
 import { useClock } from '../../lib/clock'
 import { toArabicDigits } from '../../lib/format'
@@ -23,7 +23,8 @@ export function RatingsScreen() {
   const [tab, setTab] = useState<Tab>('attendance')
   const { items: students, loading } = useStudents()
   const { items: sessions, loading: l2 } = useSessions()
-  if (loading || l2) return null
+  const { items: groups, loading: l3 } = useGroups()
+  if (loading || l2 || l3) return null
 
   // Everyone with lessons recorded in the month, even if they left since.
   const people = students
@@ -32,9 +33,17 @@ export function RatingsScreen() {
     people.flatMap((s) => {
       const r = attendanceRating(sessions, s.id, month)
       if (!r) return []
-      const missed = r.recorded - r.present
-      const detail = `حضر ${toArabicDigits(r.present)} من ${lessonsWord(r.recorded)}${missed ? ` · غاب ${toArabicDigits(missed)}` : ''}`
-      return [{ id: s.id, name: s.name, value: r.pct, then: r.present, detail }]
+      // Out of the whole month's lessons (as on the student's page); the order is by commitment so far.
+      const m = monthLessons(groups, sessions, s.id, month)!
+      const detail = [
+        `حضر ${toArabicDigits(m.present)} من ${lessonsWord(m.planned)}`,
+        m.absent && `غاب ${toArabicDigits(m.absent)}`,
+        m.excused && `اعتذر ${toArabicDigits(m.excused)}`,
+        m.left && `لسه ${toArabicDigits(m.left)}`,
+      ]
+        .filter(Boolean)
+        .join('، ')
+      return [{ id: s.id, name: s.name, value: r.pct, then: r.present, bar: Math.round((m.present / m.planned) * 100), detail }]
     }),
   )
   const level = rank(
@@ -50,7 +59,7 @@ export function RatingsScreen() {
     })
     .sort((a, b) => b.p.change - a.p.change || a.s.name.localeCompare(b.s.name, 'ar'))
 
-  const rows: ((typeof attendance)[number] & { grade?: string })[] = tab === 'attendance' ? attendance : level
+  const rows: ((typeof attendance)[number] & { grade?: string; bar?: number })[] = tab === 'attendance' ? attendance : level.map((r) => ({ ...r, bar: r.value }))
   // Everyone sharing first place: say why, instead of a list of «١».
   const allTied = rows.length > 1 && rows.every((r) => r.place === 1)
 
@@ -73,7 +82,7 @@ export function RatingsScreen() {
           <>
             <p className="field-hint">
               {tab === 'attendance'
-                ? 'النسبة = الحصص اللي حضرها من الحصص اللي سجلت فيها حضور أو غياب الشهر ده. لو اتساووا، اللي حضر حصص أكتر الأول.'
+                ? 'النسبة = اللي حضره من كل حصص الشهر في جدوله، فبتزيد مع كل حصة. الترتيب بالالتزام: الأقل غياب واعتذار الأول، ولو اتساووا اللي حضر أكتر.'
                 : 'كل حصة ليها درجة من ١٠٠: نصها من تقييمك (ممتاز ١٠٠، جيد جدًا ٨٥، جيد ٧٠، محتاج مراجعة ٥٠) ونصها من الغلطات (كل غلطة تنقص ١٠). المعدل = متوسط حصص الشهر.'}
             </p>
             {allTied && <p className="rank-tie">كلهم متساويين لحد دلوقتي، والترتيب هيبان لما تتسجل حصص أكتر.</p>}
@@ -91,7 +100,7 @@ export function RatingsScreen() {
                         </Link>
                         {r.grade && <span className="tag">{r.grade}</span>}
                       </div>
-                      <RatingBar pct={r.value} label={r.detail} />
+                      <RatingBar pct={r.bar ?? r.value} by={r.value} label={r.detail} />
                     </div>
                   </li>
                 ))}

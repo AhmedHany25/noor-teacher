@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { TaskBox } from '../../components/TaskBox'
 import { PageHeader } from '../../components/PageHeader'
 import { MonthNav, RatingBar } from '../../components/RatingBar'
 import { useAcademies, useGroups, useSessions, useStudents } from '../../data/data'
@@ -7,12 +8,12 @@ import { STATUS_TEXT } from '../../domain/attendance'
 import { DEFAULT_TIME_ZONE } from '../../domain/countries'
 import { DEFAULT_BASE_CURRENCY, studentMonthDues, type DuesInput } from '../../domain/dues'
 import { encodePlan, planFor } from '../../domain/games'
-import { RATING_TEXT, previousHomework } from '../../domain/notes'
+import { RATING_TEXT } from '../../domain/notes'
 import { studentProgress } from '../../domain/progress'
 import { rangeText, surahName } from '../../domain/quran'
 import { cumulativeLevel, gradeOf, levelRating, monthLessons } from '../../domain/ratings'
 import { LessonsBar } from '../../components/LessonsBar'
-import { addMonths, monthLabel, scheduleText } from '../../domain/schedule'
+import { addDays, addMonths, monthLabel, scheduleText } from '../../domain/schedule'
 import { STATUS_LABELS, whatsappNumber, type Student } from '../../domain/student'
 import { groupEnded } from '../../domain/studentExit'
 import { useClock } from '../../lib/clock'
@@ -44,7 +45,8 @@ export function StudentProfileScreen() {
   }
 
   const p = studentProgress(sessions, s.id, today.slice(0, 7))
-  const homework = previousHomework(sessions, s.id, '9999-12-31')
+  // After today's lesson, what matters is the next one.
+  const taskDate = sessions.some((x) => x.date === today && x.attendance[s.id]) ? addDays(today, 1) : today
   const payer = s.academyId ? (academies.find((a) => a.id === s.academyId)?.name ?? 'أكاديمية') : 'خصوصي'
   const myGroups = groups.filter((g) => !groupEnded(g, today) && !g.trial && g.studentIds.includes(s.id))
   const wa = s.guardianPhone ? whatsappNumber(s.guardianPhone, s.timeZone, DEFAULT_TIME_ZONE) : null
@@ -88,15 +90,9 @@ export function StudentProfileScreen() {
         </Link>
       </div>
 
-      {homework && (
-        <section className="lesson-section card" aria-label="الواجب الحالي">
-          <h2 className="lesson-section-title">الواجب الحالي</h2>
-          <p>
-            <b>{homework.text}</b>
-            <span className="field-hint"> (من حصة {longDate(homework.date)})</span>
-          </p>
-        </section>
-      )}
+      <div className="card task-card">
+        <TaskBox student={s} sessions={sessions} date={taskDate} title="المطلوب للحصة الجاية" />
+      </div>
 
       <GamesCard name={s.name} plan={planFor(s.name, sessions, s.id)} phone={wa} />
 

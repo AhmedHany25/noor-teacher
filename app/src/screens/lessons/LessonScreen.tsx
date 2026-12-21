@@ -4,6 +4,7 @@ import { useGoBack } from '../../lib/navigation'
 import { Field } from '../../components/Field'
 import { LessonNotes } from '../../components/LessonNotes'
 import { ParentMessage } from '../../components/ParentMessage'
+import { TaskBox } from '../../components/TaskBox'
 import { PageHeader } from '../../components/PageHeader'
 import { useData, useGroups, useSessions, useAllStudents } from '../../data/data'
 import {
@@ -185,6 +186,12 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
               </button>
             </section>
           )}
+
+          {people.map((p) => (
+            <div key={p.id} className="card task-card">
+              <TaskBox student={p} sessions={sessions} date={lesson.date} title={people.length > 1 ? `المطلوب من ${p.name}` : 'المطلوب في الحصة دي'} />
+            </div>
+          ))}
 
           <section className="lesson-section card" aria-label="الحضور">
             <h2 className="lesson-section-title">الحضور</h2>

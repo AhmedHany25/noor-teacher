@@ -1,5 +1,5 @@
 import type { Session } from './attendance'
-import { guessDirection, nextStart, surahName, type Position, type Range } from './quran'
+import { guessDirection, nextStart, rangeText, surahName, type Position, type Range } from './quran'
 
 export type Rating = 'excellent' | 'very_good' | 'good' | 'needs_review'
 export type HomeworkStatus = 'done' | 'partial' | 'no'
@@ -36,14 +36,19 @@ export type GameResult = {
 /** Part of a surah, from one ayah to another. */
 export type Passage = { s: number; from: number; to: number }
 
+/** What a student has to prepare for a lesson: new memorisation, what to recite, anything else in words. */
+export type Task = { memorize?: Range; recite?: Range; text?: string }
+
 /** What the teacher writes about one student in one lesson. Every field is optional. */
 export type LessonNote = {
   memorized?: Range
   reviewed?: Range
   rating?: Rating
   note?: string
-  /** Homework given for the next lesson. */
+  /** Homework given for the next lesson, in words. */
   homework?: string
+  /** Homework given for the next lesson: what to memorise and what to recite. */
+  next?: { memorize?: Range; recite?: Range }
   /** How the previous homework went, checked in this lesson. */
   homeworkStatus?: HomeworkStatus
   mistakes?: Mistake[]
@@ -174,11 +179,28 @@ export function suggestedStart(sessions: Session[], studentId: string, date: str
   return nextStart(last.to, guessDirection(ranges.map((r) => r.from)))
 }
 
-/** The latest homework given before `date`. */
-export function previousHomework(sessions: Session[], studentId: string, date: string): { date: string; text: string } | undefined {
-  const withHomework = earlierNotes(sessions, studentId, date).filter((x) => x.note.homework?.trim())
-  const last = withHomework.at(-1)
-  return last ? { date: last.date, text: last.note.homework!.trim() } : undefined
+/** The homework written in a lesson's note, for the next lesson. */
+export function noteTask(note: Pick<LessonNote, 'homework' | 'next'> | undefined): Task {
+  const text = note?.homework?.trim()
+  return { ...note?.next, ...(text ? { text } : {}) }
+}
+
+export const hasTask = (t: Task | undefined): boolean => !!(t?.memorize || t?.recite || t?.text)
+
+/** «حفظ النبأ ٢١–٣٠، تسميع النبأ ١–٢٠، التجويد» */
+export const taskText = (t: Task): string => [t.memorize && `حفظ ${rangeText(t.memorize)}`, t.recite && `تسميع ${rangeText(t.recite)}`, t.text].filter(Boolean).join('، ')
+
+/**
+ * What the student has to prepare for the lesson on `date`: the latest homework given in a lesson before it,
+ * or what the teacher wrote by hand since (kept on the student, for the lesson of that day).
+ */
+export function taskFor(sessions: Session[], student: { id: string; task?: Task & { date: string } }, date: string): (Task & { date: string }) | undefined {
+  const last = earlierNotes(sessions, student.id, date)
+    .filter((x) => hasTask(noteTask(x.note)))
+    .at(-1)
+  const byHand = student.task && student.task.date <= date && !(last && last.date >= student.task.date) ? student.task : undefined
+  if (byHand) return hasTask(byHand) ? byHand : undefined
+  return last ? { ...noteTask(last.note), date: last.date } : undefined
 }
 
 /** How many times each ayah was a mistake for this student, across all lessons. Key: "s:a". */

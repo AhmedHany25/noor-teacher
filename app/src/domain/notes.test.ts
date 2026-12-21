@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Session } from './attendance'
-import { previousHomework, suggestedStart, toggleWordMistake, wordMistakeCounts, type LessonNote } from './notes'
+import { taskFor, taskText, suggestedStart, toggleWordMistake, wordMistakeCounts, type LessonNote } from './notes'
 
 const ses = (date: string, note: LessonNote, sid = 's1'): Session => ({
   id: `g_${date}`,
@@ -41,12 +41,21 @@ describe('suggestedStart', () => {
   })
 })
 
-describe('previousHomework', () => {
+describe('taskFor', () => {
   it('finds the most recent homework given before this lesson', () => {
     const history = [ses('2026-11-06', { homework: 'حفظ النبأ ١–١٠' }), ses('2026-11-09', { rating: 'good' }), ses('2026-11-13', { homework: 'مراجعة النبأ' })]
-    expect(previousHomework(history, 's1', '2026-11-13')).toEqual({ date: '2026-11-06', text: 'حفظ النبأ ١–١٠' })
-    expect(previousHomework(history, 's1', '2026-11-20')).toEqual({ date: '2026-11-13', text: 'مراجعة النبأ' })
-    expect(previousHomework(history, 's1', '2026-11-06')).toBeUndefined()
+    expect(taskFor(history, { id: 's1' }, '2026-11-13')).toEqual({ date: '2026-11-06', text: 'حفظ النبأ ١–١٠' })
+    expect(taskFor(history, { id: 's1' }, '2026-11-20')).toEqual({ date: '2026-11-13', text: 'مراجعة النبأ' })
+    expect(taskFor(history, { id: 's1' }, '2026-11-06')).toBeUndefined()
+  })
+  it('prefers what the teacher wrote by hand, until a later lesson gives new homework', () => {
+    const next = { memorize: { from: { s: 78, a: 1 }, to: { s: 78, a: 10 } }, recite: { from: { s: 79, a: 1 }, to: { s: 79, a: 46 } } }
+    const history = [ses('2026-11-06', { homework: 'قديم' }), ses('2026-11-13', { next, homework: 'التجويد' })]
+    const byHand = (date: string, text?: string) => ({ id: 's1', task: { date, ...(text ? { text } : {}) } })
+    expect(taskFor(history, byHand('2026-11-10', 'بإيدي'), '2026-11-13')?.text).toBe('بإيدي')
+    expect(taskFor(history, byHand('2026-11-10', 'بإيدي'), '2026-11-09')?.text).toBe('قديم')
+    expect(taskText(taskFor(history, byHand('2026-11-13', 'بإيدي'), '2026-11-20')!)).toBe('حفظ النبأ ١–١٠، تسميع النازعات كاملة، التجويد')
+    expect(taskFor(history, byHand('2026-11-20'), '2026-11-20')).toBeUndefined()
   })
 })
 

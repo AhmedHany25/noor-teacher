@@ -65,7 +65,7 @@ describe('Student file', () => {
 
   it('shows the current homework, repeated mistakes and recent lessons', () => {
     renderApp('/students/s1', seed, { now: NOW })
-    expect(screen.getByRole('region', { name: 'الواجب الحالي' })).toHaveTextContent('حفظ النبأ ٢١–٣٠')
+    expect(screen.getByRole('region', { name: /^المطلوب من/ })).toHaveTextContent('حفظ النبأ ٢١–٣٠')
     expect(screen.getByRole('region', { name: 'مواضع تحتاج مراجعة' })).toHaveTextContent('النبأ ٧')
     const recent = within(screen.getByRole('region', { name: 'آخر الحصص' })).getAllByRole('listitem')
     expect(recent[0]).toHaveTextContent('النبأ ١١–٢٠')
