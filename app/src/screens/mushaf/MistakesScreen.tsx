@@ -13,6 +13,7 @@ import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
 import { useQuran } from '../../lib/quranText'
 import { mistakesWord } from '../../domain/ratings'
+import { PeriodReport } from './PeriodReport'
 import { FontSize, Pages, SIZES, useMushafPrefs } from './MushafPages'
 
 /** What a lesson left behind, in one line: «٣ غلطات، ومطلوب مراجعة». */
@@ -72,7 +73,7 @@ export function MistakesScreen() {
       </div>
 
       {student ? (
-        <StudentLog key={student.id} student={student} sessions={sessions} date={date} onDate={(d) => go({ date: d })} />
+        <StudentLog key={student.id} student={student} sessions={sessions} date={date} today={today} onDate={(d) => go({ date: d })} />
       ) : (
         <DayList students={students} sessions={attended.filter((x) => x.date === date)} date={date} onPick={(id) => go({ student: id, date })} />
       )}
@@ -125,7 +126,7 @@ function DayList({ students, sessions, date, onPick }: { students: Student[]; se
 }
 
 /** One student: the days with mistakes, the mushaf with the chosen day's mistakes (or all of them), and the list beside it. */
-function StudentLog({ student, sessions, date, onDate }: { student: Student; sessions: Session[]; date: string; onDate: (d: string) => void }) {
+function StudentLog({ student, sessions, date, today, onDate }: { student: Student; sessions: Session[]; date: string; today: string; onDate: (d: string) => void }) {
   const { quran, failed } = useQuran()
   const { profile } = useProfile()
   const { prefs, setPrefs } = useMushafPrefs()
@@ -140,7 +141,7 @@ function StudentLog({ student, sessions, date, onDate }: { student: Student; ses
     }
     return out
   }, [log])
-  const [place, setPlace] = useState<{ on: string; s: number; a: number; last?: boolean }>()
+  const [place, setPlace] = useState<{ on: string; s: number; a: number; last?: boolean; turned?: boolean }>()
   const [sending, setSending] = useState('')
 
   const entries = date ? log.filter((e) => e.date === date) : log
@@ -151,7 +152,7 @@ function StudentLog({ student, sessions, date, onDate }: { student: Student; ses
   const start =
     first?.mistakes[0] ??
     (first?.reviewPassages[0] ? { s: first.reviewPassages[0].s, a: first.reviewPassages[0].from } : first?.reviewSurahs[0] ? { s: first.reviewSurahs[0], a: 1 } : undefined)
-  const at = place?.on === date ? place : { s: start?.s ?? prefs.s, a: start?.a ?? 1, last: false }
+  const at = place?.on === date ? place : { s: start?.s ?? prefs.s, a: start?.a ?? 1, last: false, turned: false }
   const goTo = (s: number, a: number, last = false) => setPlace({ on: date, s, a, last })
 
   const shown = useMemo(() => {
@@ -192,12 +193,15 @@ function StudentLog({ student, sessions, date, onDate }: { student: Student; ses
             </p>
           ) : (
             <Pages
-              key={`${date}-${at.s}-${at.a}-${!!at.last}`}
+              key={prefs.layout === 'madinah' ? 'madinah' : `${date}-${at.s}-${at.a}-${!!at.last}`}
               quran={quran}
               s={at.s}
               from={at.a}
               to={0}
-              dim={false}
+              tint={!at.turned}
+              layout={prefs.layout}
+              onLayout={(layout) => setPrefs({ layout })}
+              onPlace={(s, a) => setPlace({ on: date, s, a, turned: true })}
               atEnd={!!at.last}
               fontPx={SIZES[prefs.size]}
               marking={false}
@@ -207,7 +211,7 @@ function StudentLog({ student, sessions, date, onDate }: { student: Student; ses
               kinds={kinds}
               ayahCounts={shown.ayahs}
               review={entries.flatMap((e) => e.reviewPassages)}
-              reviewAll={entries.some((e) => e.reviewSurahs.includes(at.s))}
+              reviewWhole={entries.flatMap((e) => e.reviewSurahs)}
               onSurah={(s, last) => goTo(s, 1, last)}
             />
           )}
@@ -220,6 +224,12 @@ function StudentLog({ student, sessions, date, onDate }: { student: Student; ses
               مفيش حصة متسجلة لـ{student.name} يوم {longDate(date)}. اختار يوم من اللي فوق.
             </p>
           )}
+          {!date && (
+            <button type="button" className="btn btn-primary" aria-expanded={sending === 'period'} onClick={() => setSending(sending === 'period' ? '' : 'period')}>
+              {sending === 'period' ? 'اقفل التقرير' : 'ابعت تقرير فترة لولي الأمر'}
+            </button>
+          )}
+          {!date && sending === 'period' && <PeriodReport student={student} sessions={sessions} kinds={kinds} today={today} wordOf={wordOf} />}
           {!date && log.length === 0 && <p className="log-empty">مفيش أخطاء متسجلة لـ{student.name} لسه.</p>}
 
           {(date ? lessons.map((x) => ({ id: x.id, date: x.date })) : log.map((e) => ({ id: e.sessionId, date: e.date }))).map(({ id, date: day }) => {

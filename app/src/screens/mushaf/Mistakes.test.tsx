@@ -79,4 +79,16 @@ describe('Mistakes log', () => {
     renderApp('/mistakes?student=s1&date=2026-12-13', { students, sessions }, { now: NOW })
     expect(await screen.findByText(/مفيش حصة متسجلة لـيوسف/)).toBeInTheDocument()
   })
+
+  it('sends one report for the days chosen', async () => {
+    renderApp('/mistakes?student=s1', { students, sessions }, { now: NOW })
+    await userEvent.click(await screen.findByRole('button', { name: 'ابعت تقرير فترة لولي الأمر' }))
+    const text = () => (screen.getByLabelText('نص التقرير') as HTMLTextAreaElement).value
+    expect(text()).toContain('الحصص: حصة واحدة') // the last week: 15 December only
+    await userEvent.click(screen.getByRole('button', { name: 'الشهر ده' }))
+    expect(text()).toContain('الحصص: حصتين')
+    expect(text()).toContain('إدغام')
+    expect(text()).toContain('سورة الإخلاص من آية ٢ لآية ٣')
+    expect(screen.getByRole('link', { name: 'إرسال على واتساب' })).toHaveAttribute('href', expect.stringContaining('wa.me'))
+  })
 })

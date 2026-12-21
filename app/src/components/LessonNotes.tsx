@@ -132,9 +132,10 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
     const games = session.notes?.[student.id]?.games
     if (games?.length) next.games = games
     // What is set from the mushaf stays too: surahs and passages to review, and the lesson's passage.
-    const { reviewSurahs, reviewPassages, passage } = session.notes?.[student.id] ?? {}
+    const { reviewSurahs, reviewPassages, reviewDone, passage } = session.notes?.[student.id] ?? {}
     if (reviewSurahs?.length) next.reviewSurahs = reviewSurahs
     if (reviewPassages?.length) next.reviewPassages = reviewPassages
+    if (reviewDone?.length) next.reviewDone = reviewDone
     if (passage) next.passage = passage
     setError('')
     repos.sessions.patch(session.id, { notes: { ...session.notes, [student.id]: next } })

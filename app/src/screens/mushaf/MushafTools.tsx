@@ -1,9 +1,59 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { passageLabel, type Mistake, type Passage } from '../../domain/notes'
+import { passageLabel, type Mistake, type Passage, type ReviewItem } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { SURAHS } from '../../domain/surahs'
 import type { NoteKind } from '../../domain/tajweed'
-import { toArabicDigits } from '../../lib/format'
+import { longDate, toArabicDigits } from '../../lib/format'
+
+/** What earlier lessons left to review: a tap opens the place; then it is ticked off, or asked for again. */
+export function DueReview({
+  items,
+  stateOf,
+  onSet,
+  onGo,
+}: {
+  items: ReviewItem[]
+  stateOf: (x: ReviewItem) => 'done' | 'again' | undefined
+  onSet: (x: ReviewItem, to: 'done' | 'again' | undefined) => void
+  onGo: (x: ReviewItem) => void
+}) {
+  return (
+    <section className="due-review" aria-label="مطلوب مراجعته من قبل كده">
+      <h2>مطلوب مراجعته من قبل كده</h2>
+      <ul>
+        {items.map((x) => {
+          const state = stateOf(x)
+          return (
+            <li key={x.key} className={state === 'done' ? 'is-done' : ''}>
+              <button type="button" className="due-place" onClick={() => onGo(x)}>
+                <b>{x.text}</b>
+                <span>من حصة {longDate(x.since)}</span>
+              </button>
+              <button
+                type="button"
+                className="due-btn"
+                aria-label={`راجعها: ${x.text}`}
+                aria-pressed={state === 'done'}
+                onClick={() => onSet(x, state === 'done' ? undefined : 'done')}
+              >
+                راجعها
+              </button>
+              <button
+                type="button"
+                className="due-btn"
+                aria-label={`لسه: ${x.text}`}
+                aria-pressed={state === 'again'}
+                onClick={() => onSet(x, state === 'again' ? undefined : 'again')}
+              >
+                لسه
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
 
 /** What the student should review again: the whole surah, or parts of it. Goes to the parent's message and picture. */
 export function ReviewField({ s, whole, passages, onChange }: { s: number; whole: number[]; passages: Passage[]; onChange: (whole: number[], passages: Passage[]) => void }) {

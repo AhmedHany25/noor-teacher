@@ -1,5 +1,5 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate, useNavigationType } from 'react-router'
 
 /** Back to the page the teacher came from; `fallback` when the app was opened right here. */
 export function useGoBack(fallback: string): () => void {
@@ -40,10 +40,12 @@ export function useEntryState<T>(name: string, initial: T | (() => T)): [T, Disp
 
 const scrolls = new Map<string, number>()
 
-/** Going back returns to the same place in the list; a new page starts at the top. */
+/** Going back returns to the same place in the list; a new page starts at the top (unless it replaced this one with `state: { stay: true }`). */
 export function useScrollMemory() {
-  const { key, pathname } = useLocation()
+  const { key, pathname, state } = useLocation()
+  const stay = useNavigationType() === 'REPLACE' && !!(state as { stay?: boolean } | null)?.stay
   useEffect(() => {
+    if (stay) scrolls.set(key, window.scrollY)
     const wanted = scrolls.get(key) ?? 0
     let tries = 0
     let frame = 0
@@ -53,12 +55,12 @@ export function useScrollMemory() {
       if (ready || tries++ > 30) window.scrollTo(0, wanted)
       else frame = requestAnimationFrame(restore)
     }
-    frame = requestAnimationFrame(restore)
+    if (!stay) frame = requestAnimationFrame(restore)
     const onScroll = () => scrolls.set(key, window.scrollY)
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       cancelAnimationFrame(frame)
       window.removeEventListener('scroll', onScroll)
     }
-  }, [key, pathname])
+  }, [key, pathname, stay])
 }

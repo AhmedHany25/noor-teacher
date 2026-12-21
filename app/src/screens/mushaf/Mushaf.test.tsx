@@ -288,4 +288,42 @@ describe('Mushaf', () => {
     expect(within(text).queryAllByRole('button')).toHaveLength(0)
     expect(screen.getByText(/اختار الطالب عشان تسجّل أخطاءه/)).toBeInTheDocument()
   })
+
+  it('shows what the last lesson left to review, ticks it off or carries it on', async () => {
+    const p = { s: 112, from: 2, to: 3 }
+    const old = lesson('2026-11-20', { notes: { s1: { reviewPassages: [p], reviewSurahs: [114] } } })
+    const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=1', { students: [yusuf], groups: [group], sessions: [old, lesson('2026-11-27')] }, { now: NOW })
+    const note = () => repos.sessions.all().find((x) => x.id === 'g_2026-11-27')?.notes?.s1
+    const due = await screen.findByRole('region', { name: 'مطلوب مراجعته من قبل كده' })
+    await userEvent.click(within(due).getByRole('button', { name: /^سورة الإخلاص من آية ٢ لآية ٣/ }))
+    const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
+    expect(text.querySelectorAll('.to-review')).toHaveLength(6)
+
+    await userEvent.click(within(due).getByRole('button', { name: /^لسه: سورة الإخلاص/ }))
+    expect(note()?.reviewPassages).toEqual([p])
+    await userEvent.click(within(due).getByRole('button', { name: /^راجعها: سورة الإخلاص/ }))
+    expect(note()).toEqual({ reviewDone: ['112:2-3'] })
+    expect(screen.getByRole('article').querySelectorAll('.to-review')).toHaveLength(0)
+    await userEvent.click(within(due).getByRole('button', { name: /^راجعها: سورة الناس/ }))
+    expect(note()?.reviewDone).toEqual(['112:2-3', '114'])
+  })
+
+  it('turns the pages of the Madinah mushaf, with several surahs on one page', async () => {
+    localStorage.removeItem('noor-mushaf')
+    const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=113', { students: [yusuf], groups: [group], sessions: [lesson('2026-11-27')] }, { now: NOW })
+    await screen.findByRole('article', { name: 'نص سورة الفلق' })
+    await userEvent.click(screen.getByRole('button', { name: 'صفحات مصحف المدينة' }))
+    const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص، الفلق، الناس' })
+    expect(screen.getByLabelText('رقم صفحة المصحف')).toHaveValue(604)
+    expect(screen.getByRole('button', { name: 'التالية' })).toBeDisabled()
+    // A tap goes to the word's own surah.
+    await userEvent.click(within(text).getAllByRole('button')[15])
+    expect(repos.sessions.all()[0].notes?.s1?.mistakes).toEqual([{ s: 113, a: 1, w: 0, type: 'hifz' }])
+
+    const n = screen.getByLabelText('رقم صفحة المصحف')
+    await userEvent.clear(n)
+    await userEvent.type(n, '528{Enter}')
+    expect(await screen.findByRole('article', { name: 'نص سورة النجم، القمر' })).toBeInTheDocument()
+    localStorage.removeItem('noor-mushaf')
+  })
 })

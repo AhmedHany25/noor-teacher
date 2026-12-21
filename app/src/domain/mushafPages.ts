@@ -2,6 +2,7 @@
  * Splits a surah into pages that fit the screen, so the mushaf only ever draws one page
  * (fast even for al-Baqara). Pages break at the end of an ayah when possible.
  */
+import { MADINAH_PAGES } from './madinahPages'
 import { ayahWords, type QuranText, type Word } from './mushaf'
 
 /** One thing on a page: a word (ayah a, word index w) or the ayah's end marker. */
@@ -9,6 +10,18 @@ export type Unit = { a: number; w: number; word: Word } | { a: number; end: true
 
 const MARKS = /[ً-ٰٟۖ-ۭـ]/g
 const letters = (t: string) => t.replace(MARKS, '').length
+
+/** The units of a Madinah mushaf page (1 to 604), each with its surah: the last pages hold several surahs. */
+export function madinahUnits(q: QuranText, page: number): (Unit & { s: number })[] {
+  const [s1, a1] = MADINAH_PAGES[page - 1]
+  const [s2, a2] = MADINAH_PAGES[page] ?? [115, 1]
+  const out: (Unit & { s: number })[] = []
+  for (let s = s1; s <= Math.min(s2, 114); s++) {
+    if (s === s2 && a2 === 1) break
+    for (const u of surahUnits(q, s)) if ((s > s1 || u.a >= a1) && (s < s2 || u.a < a2)) out.push({ ...u, s })
+  }
+  return out
+}
 
 export function surahUnits(q: QuranText, s: number): Unit[] {
   const out: Unit[] = []

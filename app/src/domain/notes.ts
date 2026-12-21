@@ -51,6 +51,8 @@ export type LessonNote = {
   reviewSurahs?: number[]
   /** Parts of surahs that need reviewing again. */
   reviewPassages?: Passage[]
+  /** What earlier lessons asked to review and was reviewed well in this one («54:9-12», «78» for a whole surah). */
+  reviewDone?: string[]
   games?: GameResult[]
   /** The lesson's passage in the mushaf: it opens there and the rest is dimmed. */
   passage?: Passage
@@ -129,6 +131,23 @@ export function reviewParts(note: Pick<LessonNote, 'reviewSurahs' | 'reviewPassa
 
 const ar = (n: number) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])
 export const passageLabel = (p: Passage) => `سورة ${surahName(p.s)} ${p.from === p.to ? `آية ${ar(p.from)}` : `من آية ${ar(p.from)} لآية ${ar(p.to)}`}`
+
+/** Something an earlier lesson left to review: a whole surah (no passage) or part of one. */
+export type ReviewItem = { key: string; s: number; passage?: Passage; text: string; since: string }
+
+export const reviewKey = (x: number | Passage) => (typeof x === 'number' ? String(x) : `${x.s}:${x.from}-${x.to}`)
+
+/** What lessons before `before` (a date) asked this student to review and no lesson has ticked off yet, in mushaf order. */
+export function reviewDue(sessions: Session[], studentId: string, before: string): ReviewItem[] {
+  const due = new Map<string, ReviewItem>()
+  for (const { date, note } of earlierNotes(sessions, studentId, before)) {
+    // Ticked off first: a lesson can also ask for the same part again.
+    for (const k of note.reviewDone ?? []) due.delete(k)
+    for (const s of note.reviewSurahs ?? []) due.set(reviewKey(s), { key: reviewKey(s), s, text: `سورة ${surahName(s)} كلها`, since: date })
+    for (const p of note.reviewPassages ?? []) due.set(reviewKey(p), { key: reviewKey(p), s: p.s, passage: p, text: passageLabel(p), since: date })
+  }
+  return [...due.values()].sort((x, y) => x.s - y.s || (x.passage?.from ?? 0) - (y.passage?.from ?? 0))
+}
 
 /** Mistakes in mushaf order: by surah, then ayah, then word. */
 export function sortMistakes(list: Mistake[]): Mistake[] {

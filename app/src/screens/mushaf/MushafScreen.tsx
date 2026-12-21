@@ -13,16 +13,19 @@ import {
   mistakeWords,
   neighbourMistake,
   repeatRule,
+  reviewDue,
+  reviewKey,
   toggleWordMistake,
   wordMistakeCounts,
   type LessonNote,
   type Mistake,
   type Passage,
+  type ReviewItem,
 } from '../../domain/notes'
 import { MistakeLog } from './MistakeLog'
 import { FontSize, Pages, SIZES, useMushafPrefs } from './MushafPages'
 import { RuleFocusBox } from './RuleFocusBox'
-import { PassageField, ReviewField, WordNotes } from './MushafTools'
+import { DueReview, PassageField, ReviewField, WordNotes } from './MushafTools'
 import { noteKinds, wordMarks, type WordMark } from '../../domain/tajweed'
 import { SURAHS } from '../../domain/surahs'
 import { useClock } from '../../lib/clock'
@@ -63,9 +66,10 @@ export function MushafScreen() {
   const atEnd = params.get('a') === 'last'
   const from = usePassage ? passage!.from : Number(params.get('a')) || (hasS ? 0 : prefs.a)
   const to = usePassage ? passage!.to : Number(params.get('to')) || 0
-  const dimOutside = passage?.s === s
+  /** Only turned the page (Madinah pages): the place is remembered, not tinted. */
+  const turned = params.get('t') === '1'
   /** Long press on a word: the ready notes beside it. */
-  const [pop, setPop] = useState<{ a: number; w: number; x: number; y: number }>()
+  const [pop, setPop] = useState<{ s: number; a: number; w: number; x: number; y: number }>()
   /** The word tapped last: next to another mistake, maybe the two are one. */
   const [tapped, setTapped] = useState<{ s: number; a: number; w: number }>()
   /** Full-screen recitation: the mushaf alone. */
@@ -94,16 +98,36 @@ export function MushafScreen() {
 
   function setParam(patch: Record<string, string | undefined>) {
     const next = new URLSearchParams(params)
+    next.delete('t')
     for (const [k, v] of Object.entries(patch)) {
       if (v) next.set(k, v)
       else next.delete(k)
     }
-    setParams(next, { replace: true })
+    // Madinah pages are long: they scroll to the place themselves, not to the top of the screen.
+    setParams(next, { replace: true, state: { stay: prefs.layout === 'madinah' } })
   }
 
   const note: LessonNote = (student && session?.notes?.[student.id]) || {}
   const reviewSurahs = note.reviewSurahs ?? []
   const reviewPassages = note.reviewPassages ?? []
+
+  // What earlier lessons asked to review: «راجعها» ticks it off, «لسه» asks for it again from this lesson.
+  const lessonDate = session?.date ?? target?.occ?.date ?? today
+  const due = useMemo(() => (student ? reviewDue(sessions, student.id, lessonDate) : []), [student, sessions, lessonDate])
+  const dueState = (x: ReviewItem): 'done' | 'again' | undefined => {
+    if (note.reviewDone?.includes(x.key)) return 'done'
+    const again = x.passage ? reviewPassages.some((p) => reviewKey(p) === x.key) : reviewSurahs.includes(x.s)
+    return again ? 'again' : undefined
+  }
+  const open = due.filter((x) => dueState(x) !== 'done')
+  function setDue(x: ReviewItem, to: 'done' | 'again' | undefined) {
+    const again = to === 'again'
+    saveNote({
+      reviewDone: [...(note.reviewDone ?? []).filter((k) => k !== x.key), ...(to === 'done' ? [x.key] : [])],
+      reviewSurahs: x.passage ? reviewSurahs : [...reviewSurahs.filter((n) => n !== x.s), ...(again ? [x.s] : [])],
+      reviewPassages: x.passage ? [...reviewPassages.filter((p) => reviewKey(p) !== x.key), ...(again ? [x.passage] : [])] : reviewPassages,
+    })
+  }
 
   /** Changes this lesson's note for the student; empty lists and undefined fields are dropped. */
   function saveNote(patch: Partial<LessonNote>) {
@@ -120,7 +144,7 @@ export function MushafScreen() {
    * First tap marks a mistake in this lesson; a second tap takes it off again (joined words together), and
    * with it the red line of older mistakes there (fixed now). A new mistake there later brings the line back.
    */
-  function tapWord(a: number, w: number) {
+  function tapWord(s: number, a: number, w: number) {
     if (!student) return
     const was = lessonMistakes.find((m) => coversWord(m, s, a, w))
     saveNote({ mistakes: toggleWordMistake(lessonMistakes, { s, a, w, type: 'hifz' }) })
@@ -135,26 +159,26 @@ export function MushafScreen() {
   }
 
   /** Changes (or makes) the mistake on this word. */
-  function editWord(a: number, w: number, change: (m: Mistake) => Mistake) {
+  function editWord(s: number, a: number, w: number, change: (m: Mistake) => Mistake) {
     const existing = lessonMistakes.find((m) => coversWord(m, s, a, w))
     saveNote({ mistakes: [...lessonMistakes.filter((x) => x !== existing), change(existing ?? { s, a, w, type: 'hifz' })] })
   }
 
   /** From a long press: marks the word (if not marked yet) with this ready note, or changes its note. */
-  function noteWord(a: number, w: number, text: string | null) {
-    if (text !== null) editWord(a, w, ({ note: _n, ...m }) => (text ? { ...m, note: text } : m))
-    else if (lessonMistakes.some((m) => coversWord(m, s, a, w))) tapWord(a, w)
+  function noteWord(s: number, a: number, w: number, text: string | null) {
+    if (text !== null) editWord(s, a, w, ({ note: _n, ...m }) => (text ? { ...m, note: text } : m))
+    else if (lessonMistakes.some((m) => coversWord(m, s, a, w))) tapWord(s, a, w)
     setPop(undefined)
   }
 
   /** Marks a word «repeated» by hand (a mistake too, if it was not one), or takes the mark off. */
-  function repeatWord(a: number, w: number) {
-    editWord(a, w, ({ repeated, ...m }) => (repeated ? m : { ...m, repeated: true }))
+  function repeatWord(s: number, a: number, w: number) {
+    editWord(s, a, w, ({ repeated, ...m }) => (repeated ? m : { ...m, repeated: true }))
     setPop(undefined)
   }
 
   /** Makes these words one mistake (reading them together went wrong), counted once. */
-  function join(a: number, from: number, to: number) {
+  function join(s: number, a: number, from: number, to: number) {
     saveNote({ mistakes: joinWords(lessonMistakes, { s, a, from, to }) })
     setTapped(undefined)
   }
@@ -194,24 +218,28 @@ export function MushafScreen() {
     saveNote({ mistakes: lessonMistakes.map((x) => (x.s === m.s && x.a === m.a && x.w === m.w ? (({ note: _n, ...y }) => (text ? { ...y, note: text } : y))(x) : x)) })
   }
 
-  const wordOf = (a: number, w: number) => (quran ? ayahWords(quran, s, a)[w]?.text : undefined)
-  const phrase = (a: number, from: number, to: number) =>
-    Array.from({ length: to - from + 1 }, (_, i) => wordOf(a, from + i))
+  const wordOf = (s: number, a: number, w: number) => (quran ? ayahWords(quran, s, a)[w]?.text : undefined)
+  const phrase = (s: number, a: number, from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => wordOf(s, a, from + i))
       .filter(Boolean)
       .join(' ')
-  const pair = tapped?.s === s && !pop ? neighbourMistake(lessonMistakes, s, tapped.a, tapped.w) : undefined
+  const pair = tapped && !pop ? neighbourMistake(lessonMistakes, tapped.s, tapped.a, tapped.w) : undefined
 
   const back = session ? `/lessons/${session.groupId}/${session.date}` : undefined
   const choices = students.filter((x) => x.status === 'active' || x.id === studentId).sort((a, b) => a.name.localeCompare(b.name, 'ar'))
 
   const pages = quran ? (
     <Pages
-      key={`${s}-${from}-${atEnd}-${focus}`}
+      key={prefs.layout === 'madinah' ? `madinah-${focus}` : `${s}-${from}-${atEnd}-${focus}`}
       quran={quran}
       s={s}
       from={from}
       to={to}
-      dim={dimOutside}
+      tint={!turned}
+      passage={passage}
+      layout={prefs.layout}
+      onLayout={(layout) => setPrefs({ layout })}
+      onPlace={(ns, na) => setParam({ s: String(ns), a: String(na), to: undefined, t: '1' })}
       tall={focus}
       atEnd={atEnd}
       fontPx={SIZES[prefs.size]}
@@ -221,10 +249,10 @@ export function MushafScreen() {
       oldMarks={oldMarks}
       kinds={kinds}
       ayahCounts={ayahCounts}
-      review={reviewPassages}
-      reviewAll={reviewSurahs.includes(s)}
+      review={[...reviewPassages, ...open.flatMap((x) => x.passage ?? [])]}
+      reviewWhole={[...reviewSurahs, ...open.filter((x) => !x.passage).map((x) => x.s)]}
       onTap={tapWord}
-      onLong={(a, w, x, y) => setPop({ a, w, x, y })}
+      onLong={(ps, a, w, x, y) => setPop({ s: ps, a, w, x, y })}
       onSurah={(n, last) => setParam({ s: String(n), a: last ? 'last' : undefined, to: undefined })}
       onSeen={(a) => {
         if (prefs.s !== s || prefs.a !== a) setPrefs({ s, a })
@@ -232,7 +260,7 @@ export function MushafScreen() {
     />
   ) : null
 
-  const popMark = pop && lessonMistakes.find((m) => coversWord(m, s, pop.a, pop.w))
+  const popMark = pop && lessonMistakes.find((m) => coversWord(m, pop.s, pop.a, pop.w))
   const popFrom = popMark?.w ?? pop?.w ?? 0
   const popTo = popMark?.w2 ?? popFrom
   const popover = (
@@ -242,13 +270,13 @@ export function MushafScreen() {
           pop={pop}
           kinds={kinds}
           marked={popMark}
-          phrase={phrase(pop.a, popFrom, popTo)}
-          before={popFrom > 0 ? wordOf(pop.a, popFrom - 1) : undefined}
-          after={wordOf(pop.a, popTo + 1)}
-          onJoin={(side) => join(pop.a, side === 'before' ? popFrom - 1 : popFrom, side === 'after' ? popTo + 1 : popTo)}
-          onSplit={() => editWord(pop.a, pop.w, ({ w2: _w, ...m }) => ({ ...m, w: pop.w }))}
-          onPick={(text) => noteWord(pop.a, pop.w, text)}
-          onRepeat={() => repeatWord(pop.a, pop.w)}
+          phrase={phrase(pop.s, pop.a, popFrom, popTo)}
+          before={popFrom > 0 ? wordOf(pop.s, pop.a, popFrom - 1) : undefined}
+          after={wordOf(pop.s, pop.a, popTo + 1)}
+          onJoin={(side) => join(pop.s, pop.a, side === 'before' ? popFrom - 1 : popFrom, side === 'after' ? popTo + 1 : popTo)}
+          onSplit={() => editWord(pop.s, pop.a, pop.w, ({ w2: _w, ...m }) => ({ ...m, w: pop.w }))}
+          onPick={(text) => noteWord(pop.s, pop.a, pop.w, text)}
+          onRepeat={() => repeatWord(pop.s, pop.a, pop.w)}
           repeatText={repeatRule(profile.repeatRule).text}
           onClose={() => setPop(undefined)}
         />
@@ -256,10 +284,10 @@ export function MushafScreen() {
       {pair && tapped && (
         <div className="join-ask" role="group" aria-label="غلطة واحدة ولا اتنين">
           <p>
-            <b className="quran-text">{phrase(tapped.a, pair.from, pair.to)}</b>
+            <b className="quran-text">{phrase(tapped.s, tapped.a, pair.from, pair.to)}</b>
             <span>غلطة واحدة؟</span>
           </p>
-          <button type="button" className="btn btn-primary" onClick={() => join(tapped.a, pair.from, pair.to)}>
+          <button type="button" className="btn btn-primary" onClick={() => join(tapped.s, tapped.a, pair.from, pair.to)}>
             أيوه، واحدة
           </button>
           <button type="button" className="btn btn-quiet" onClick={() => setTapped(undefined)}>
@@ -348,6 +376,14 @@ export function MushafScreen() {
 
       <div className={student ? 'mushaf-desk has-side' : 'mushaf-desk'}>
         <div className="mushaf-main">
+          {marking && due.length > 0 && (
+            <DueReview
+              items={due}
+              stateOf={dueState}
+              onSet={setDue}
+              onGo={(x) => setParam({ s: String(x.s), a: String(x.passage?.from ?? 1), to: x.passage ? String(x.passage.to) : undefined })}
+            />
+          )}
           {failed ? (
             <section className="empty card">
               <p>تعذّر تحميل المصحف. اتأكد من النت وافتح الصفحة تاني.</p>

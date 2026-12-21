@@ -305,6 +305,111 @@ html[data-design='glass'] :is(.mushaf-screen, .mistakes-screen) > .band {
   outline-offset: 2px;
 }
 
+.mushaf-top span:last-child {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Page number of the Madinah mushaf, and the choice of pages. */
+.page-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.page-number input {
+  width: 4.2rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: 700 1rem/1.3 var(--font-ui);
+  text-align: center;
+}
+.page-layout,
+.period-presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.page-layout {
+  margin-bottom: 0.6rem;
+}
+.page-layout button,
+.period-presets button,
+.due-btn {
+  min-height: 2.75rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 0.88rem/1.2 var(--font-ui);
+  cursor: pointer;
+}
+:is(.page-layout, .period-presets, .due-review) button[aria-pressed='true'] {
+  border-color: var(--leaf-green);
+  background: var(--leaf-green);
+  color: #fff;
+}
+:is(.page-layout, .period-presets, .due-review) button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ----- What earlier lessons left to review ----- */
+.due-review {
+  margin-bottom: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--rule-gold);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.due-review h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.due-review ul {
+  max-height: 11rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.due-review li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0;
+}
+.due-review li + li {
+  border-top: 1px solid var(--line);
+}
+.due-place {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.due-place span {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+.due-review .is-done b {
+  text-decoration: line-through;
+}
+
 /* ----- This lesson's mistakes, and what needs review ----- */
 .lesson-marks {
   display: grid;
@@ -690,4 +795,42 @@ body.mushaf-focus .join-ask {
   .join-ask {
     bottom: 1.5rem;
   }
+}
+
+/* ----- Report for a period ----- */
+.period-report {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.9rem 1rem;
+}
+.period-report :is(h2, p) {
+  margin: 0;
+}
+.period-report h2 {
+  font-size: 1.05rem;
+}
+.period-presets {
+  justify-content: flex-start;
+}
+.period-days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.period-days label {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.period-days input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 0.95rem/1.3 var(--font-ui);
 }
