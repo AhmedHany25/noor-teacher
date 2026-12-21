@@ -51,6 +51,20 @@ describe('parentMessage', () => {
     )
   })
 
+  it('counts joined words as one place, and names a passage to review', () => {
+    const text = parentMessage({
+      name: 'يوسف',
+      dateText: 'السبت، ١٢ ديسمبر',
+      status: 'p',
+      note: { mistakes: [{ s: 54, a: 15, w: 0, w2: 1, type: 'hifz', note: 'إدغام' }], reviewPassages: [{ s: 54, from: 9, to: 17 }] },
+      wordOf: (_s, _a, w) => ['ولقد', 'تركناها'][w],
+    })
+    expect(text).toContain('مواضع تحتاج تركيز: موضع واحد إجمالًا')
+    expect(text).toContain('١. آية ١٥: «ولقد تركناها» ← ملاحظة: إدغام')
+    expect(text).toContain('إدغام (موضع واحد)')
+    expect(text).toContain('🔁 سورة القمر من آية ٩ لآية ١٧ تحتاج مراجعة')
+  })
+
   it('summarises a lesson the student attended', () => {
     const text = parentMessage({
       name: 'يوسف',
@@ -152,8 +166,8 @@ describe('mistakeLog', () => {
       ses('2026-11-15', [{ s: 78, a: 1 }]),
     ]
     expect(mistakeLog(sessions, 's1', { surah: 78, skipSessionId: '2026-11-15' })).toEqual([
-      { sessionId: '2026-11-08', date: '2026-11-08', mistakes: [], reviewSurahs: [78] },
-      { sessionId: '2026-11-01', date: '2026-11-01', mistakes: [{ s: 78, a: 5, type: 'hifz' }], reviewSurahs: [] },
+      { sessionId: '2026-11-08', date: '2026-11-08', mistakes: [], reviewSurahs: [78], reviewPassages: [] },
+      { sessionId: '2026-11-01', date: '2026-11-01', mistakes: [{ s: 78, a: 5, type: 'hifz' }], reviewSurahs: [], reviewPassages: [] },
     ])
     expect(mistakeLog(sessions, 's1').map((e) => e.date)).toEqual(['2026-11-15', '2026-11-08', '2026-11-01'])
   })

@@ -1,15 +1,13 @@
 import { useState } from 'react'
 import type { Session } from '../../domain/attendance'
 import { ayahWords, type QuranText } from '../../domain/mushaf'
-import { mistakeLog, sortMistakes, type Mistake } from '../../domain/notes'
+import { mistakeLog, phraseOf, reviewParts, sortMistakes, type Mistake } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { NOTE_COLORS, markOf, noteText, type NoteKind } from '../../domain/tajweed'
 import type { CSSProperties } from 'react'
 import { longDate, toArabicDigits } from '../../lib/format'
 
 type Tab = 'lesson' | 'surah' | 'before'
-
-/** Common things to write as the right reading; any other text works too. */
 
 /**
  * What the student got wrong before, beside the mushaf while reciting: this surah's mistakes from
@@ -45,7 +43,7 @@ export function MistakeLog({
     .filter((e) => !session || e.date < session.date)
     .slice(0, 3)
   const [tab, setTab] = useState<Tab>(inSurah.length ? 'surah' : lessonMistakes.length ? 'lesson' : 'before')
-  const word = (m: Mistake) => (m.w !== undefined && quran ? ayahWords(quran, m.s, m.a)[m.w]?.text : undefined)
+  const word = (m: Mistake) => (quran ? phraseOf(m, (s, a, w) => ayahWords(quran, s, a)[w]?.text) : undefined)
   const surahCount = inSurah.reduce((n, e) => n + e.mistakes.length, 0)
 
   if (!inSurah.length && !before.length && !lessonMistakes.length) return null
@@ -73,9 +71,9 @@ export function MistakeLog({
       {list.map((e) => (
         <li key={e.sessionId}>
           <h3>{longDate(e.date)}</h3>
-          {e.reviewSurahs.map((s) => (
-            <p key={s} className="log-review">
-              🔁 سورة {surahName(s)} كلها كانت محتاجة مراجعة
+          {reviewParts(e).map((x) => (
+            <p key={x} className="log-review">
+              محتاج مراجعة: {x}
             </p>
           ))}
           {e.mistakes.length > 0 && <ul className="log-chips">{e.mistakes.map((m, i) => chip(m, withSurah, `${e.sessionId}-${i}`))}</ul>}

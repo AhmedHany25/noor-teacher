@@ -57,6 +57,7 @@ export function ParentMessage({ session, student }: { session: Session; student:
       dateText: longDate(session.date),
       mistakes,
       reviewSurahs: note?.reviewSurahs ?? [],
+      reviewPassages: note?.reviewPassages ?? [],
       tone: look.tone,
       wordOf,
       ayahOf: quran ? (s: number, a: number) => ayahWords(quran, s, a).map((w) => w.text + w.marks) : undefined,

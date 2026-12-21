@@ -3,10 +3,10 @@
  * the wrong words marked in place, so the student sees and memorises them where they belong.
  */
 import { noteText } from '../../domain/tajweed'
-import { sortMistakes, type Mistake } from '../../domain/notes'
+import { mistakeWords, phraseOf, sortMistakes, type Mistake } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { drawMark, markHeight, noteLine, paletteFor, QURAN, UI, W, centered, places, plain, wrap, type CardInput } from './common'
+import { drawMark, markHeight, noteLine, paletteFor, QURAN, UI, W, centered, fitFont, places, plain, reviewLines, wrap, type CardInput } from './common'
 
 const L = 110
 const R = W - 110
@@ -14,7 +14,7 @@ const FONT = 50
 const LINE = 96
 
 export function mushafCard(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean, height: number): number {
-  const { name, dateText, reviewSurahs, wordOf, ayahOf, tone, compare } = input
+  const { name, dateText, wordOf, ayahOf, tone, compare } = input
   const P = paletteFor(input)
   const t = (x: string) => plain(x, tone)
   const green = input.color || (tone === 'playful' ? '#1d7a5f' : '#2f5f55')
@@ -87,7 +87,7 @@ export function mushafCard(ctx: CanvasRenderingContext2D, input: CardInput, pain
     y += 70
 
     for (const [a, list] of ayahs) {
-      const marked = new Set(list.map((m) => m.w).filter((w): w is number => w !== undefined))
+      const marked = new Set(list.flatMap(mistakeWords))
       const words = ayahOf?.(s, a) ?? []
       ctx.font = `${FONT}px ${QURAN}`
       const space = ctx.measureText(' ').width
@@ -114,7 +114,7 @@ export function mushafCard(ctx: CanvasRenderingContext2D, input: CardInput, pain
         x -= w + space
       }
       if (words.length) words.forEach((w, i) => flow(w, marked.has(i)))
-      else for (const m of list) flow(m.w !== undefined ? (wordOf?.(m.s, m.a, m.w) ?? `آية ${toArabicDigits(a)}`) : `آية ${toArabicDigits(a)}`, true)
+      else for (const m of list) flow(phraseOf(m, wordOf) ?? `آية ${toArabicDigits(a)}`, true)
       flow(`﴿${toArabicDigits(a)}﴾`, false)
       y += LINE * 0.55
 
@@ -122,7 +122,7 @@ export function mushafCard(ctx: CanvasRenderingContext2D, input: CardInput, pain
       ctx.font = `700 28px ${UI}`
       for (const m of list) {
         const fix = noteText(m)
-        const word = m.w !== undefined ? wordOf?.(m.s, m.a, m.w) : undefined
+        const word = phraseOf(m, wordOf)
         const text = noteLine(input, m, fix ? `${word ? `«${word}»: ` : ''}${fix}` : undefined)
         if (!text) continue
         for (const line of wrap(ctx, text, R - L)) {
@@ -137,7 +137,7 @@ export function mushafCard(ctx: CanvasRenderingContext2D, input: CardInput, pain
     }
   }
 
-  for (const s of reviewSurahs) {
+  for (const line of reviewLines(input)) {
     y += 40
     if (paint) {
       ctx.strokeStyle = P.mark
@@ -145,7 +145,13 @@ export function mushafCard(ctx: CanvasRenderingContext2D, input: CardInput, pain
       ctx.beginPath()
       ctx.roundRect(L + 20, y - 50, R - L - 40, 76, 16)
       ctx.stroke()
-      centered(ctx, t(`🔁 سورة ${surahName(s)} كلها تحتاج مراجعة`), y, `800 34px ${UI}`, P.mark)
+      centered(
+        ctx,
+        line,
+        y,
+        fitFont(ctx, line, R - L - 70, 34, (px) => `800 ${px}px ${UI}`),
+        P.mark,
+      )
     }
     y += 60
   }

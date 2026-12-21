@@ -3,10 +3,10 @@
  * cup on the right, and the lesson written on the lined paper beside him, like a page of his notebook.
  */
 import { noteText } from '../../domain/tajweed'
-import { sortMistakes } from '../../domain/notes'
+import { phraseOf, sortMistakes } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { drawMark, markHeight, noteLine, paletteFor, places, plain, QURAN, ring, star, UI, W, wrap, type CardInput } from './common'
+import { drawMark, fitFont, markHeight, noteLine, paletteFor, places, plain, QURAN, reviewLines, ring, star, UI, W, wrap, type CardInput } from './common'
 
 export type Medal = 'gold' | 'silver' | 'bronze'
 
@@ -18,7 +18,7 @@ const BASE_H = Math.round((W * IMG_H) / IMG_W)
 
 /** Writes (or measures) the page from `top`; returns where it ends. */
 function writing(ctx: CanvasRenderingContext2D, input: CardInput, top: number, paint: boolean): number {
-  const { name, dateText, wordOf, tone, compare, reviewSurahs } = input
+  const { name, dateText, wordOf, tone, compare } = input
   const P = paletteFor(input)
   const t = (x: string) => plain(x, tone)
   const R = Math.round(W * AREA.right)
@@ -92,13 +92,13 @@ function writing(ctx: CanvasRenderingContext2D, input: CardInput, top: number, p
       text(toArabicDigits(i + 1), R - 24, y - 2, `800 26px ${UI}`, '#fff', 'center')
       text(`آية ${toArabicDigits(m.a)}`, R - 64, y, `700 28px ${UI}`, P.muted)
     }
-    const word = m.w !== undefined ? wordOf?.(m.s, m.a, m.w) : undefined
+    const word = phraseOf(m, wordOf)
     if (word && paint) {
       ctx.save()
-      ctx.font = `58px ${QURAN}`
+      const x = R - 190
+      ctx.font = fitFont(ctx, word, x - L - 36, 58, (px) => `${px}px ${QURAN}`)
       ctx.textAlign = 'right'
       const ww = ctx.measureText(word).width
-      const x = R - 190
       ctx.fillStyle = P.highlight
       ctx.fillRect(x - ww - 6, y - 44, ww + 12, 46)
       ctx.fillStyle = P.ink
@@ -118,8 +118,14 @@ function writing(ctx: CanvasRenderingContext2D, input: CardInput, top: number, p
     y += 26
   })
 
-  for (const s of reviewSurahs) {
-    text(t(`🔁 سورة ${surahName(s)} كلها تحتاج مراجعة`), R, y, `800 30px ${UI}`, P.mark)
+  for (const line of reviewLines(input)) {
+    text(
+      line,
+      R,
+      y,
+      fitFont(ctx, line, R - L, 30, (px) => `800 ${px}px ${UI}`),
+      P.mark,
+    )
     y += 54
   }
 

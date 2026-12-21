@@ -23,6 +23,7 @@ import { CommitmentFormScreen } from './screens/schedule/CommitmentFormScreen'
 import { CommitmentsScreen } from './screens/schedule/CommitmentsScreen'
 import { RescheduleScreen } from './screens/schedule/RescheduleScreen'
 import { ScheduleScreen } from './screens/schedule/ScheduleScreen'
+import { MistakesScreen } from './screens/mushaf/MistakesScreen'
 import { MushafScreen } from './screens/mushaf/MushafScreen'
 import { NotificationsScreen } from './screens/NotificationsScreen'
 import { PlannedScreen } from './screens/PlannedScreen'
@@ -100,6 +101,7 @@ function SignedInApp({ uid, makeRepos }: { uid: string; makeRepos: (uid: string)
           <Route path="designs/:id" element={<CardDesignScreen />} />
           <Route path="more" element={<MoreScreen />} />
           <Route path="mushaf" element={<MushafScreen />} />
+          <Route path="mistakes" element={<MistakesScreen />} />
           <Route path="schedule" element={<ScheduleScreen />} />
           <Route path="reschedule" element={<RescheduleScreen />} />
           <Route path="commitments" element={<CommitmentsScreen />} />

@@ -1,5 +1,5 @@
 import type { Session } from './attendance'
-import { guessDirection, nextStart, type Position, type Range } from './quran'
+import { guessDirection, nextStart, surahName, type Position, type Range } from './quran'
 
 export type Rating = 'excellent' | 'very_good' | 'good' | 'needs_review'
 export type HomeworkStatus = 'done' | 'partial' | 'no'
@@ -10,6 +10,8 @@ export type Mistake = {
   s: number
   a: number
   w?: number
+  /** Last word of the phrase when one mistake covers words read together («ولقد تركناها»): `w` to `w2`, counted once. */
+  w2?: number
   type: MistakeType
   note?: string
   /** Marked «repeated» by the teacher in the mushaf, whatever the rule says. */
@@ -31,6 +33,9 @@ export type GameResult = {
   review: string[]
 }
 
+/** Part of a surah, from one ayah to another. */
+export type Passage = { s: number; from: number; to: number }
+
 /** What the teacher writes about one student in one lesson. Every field is optional. */
 export type LessonNote = {
   memorized?: Range
@@ -44,9 +49,11 @@ export type LessonNote = {
   mistakes?: Mistake[]
   /** Whole surahs that need reviewing again, not just certain words. */
   reviewSurahs?: number[]
+  /** Parts of surahs that need reviewing again. */
+  reviewPassages?: Passage[]
   games?: GameResult[]
   /** The lesson's passage in the mushaf: it opens there and the rest is dimmed. */
-  passage?: { s: number; from: number; to: number }
+  passage?: Passage
 }
 
 export const RATING_TEXT: Record<Rating, string> = {
@@ -57,6 +64,71 @@ export const RATING_TEXT: Record<Rating, string> = {
 }
 
 export const MISTAKE_TEXT: Record<MistakeType, string> = { hifz: 'حفظ', tajweed: 'تجويد', pronunciation: 'نطق' }
+
+/** The word indexes a mistake covers: none for a whole ayah, more than one for joined words. */
+export function mistakeWords(m: Pick<Mistake, 'w' | 'w2'>): number[] {
+  if (m.w === undefined) return []
+  return Array.from({ length: Math.max(1, (m.w2 ?? m.w) - m.w + 1) }, (_, i) => m.w! + i)
+}
+
+/** Whether this mistake is on this word (alone or as part of joined words). */
+export const coversWord = (m: Mistake, s: number, a: number, w: number) => m.s === s && m.a === a && m.w !== undefined && m.w <= w && w <= (m.w2 ?? m.w)
+
+/** The words of a mistake as written in the mushaf, joined words together. */
+export function phraseOf(m: Mistake, wordOf?: (s: number, a: number, w: number) => string | undefined): string | undefined {
+  const words = mistakeWords(m)
+    .map((w) => wordOf?.(m.s, m.a, w))
+    .filter(Boolean)
+  return words.length ? words.join(' ') : undefined
+}
+
+/**
+ * Makes the words `from`..`to` of an ayah one mistake. Mistakes already on any of them are swallowed;
+ * their note, colour and «repeated» mark are kept (the first one that has them).
+ */
+export function joinWords(list: Mistake[], at: { s: number; a: number; from: number; to: number }): Mistake[] {
+  const inside = (m: Mistake) => m.s === at.s && m.a === at.a && m.w !== undefined && m.w <= at.to && (m.w2 ?? m.w) >= at.from
+  const old = sortMistakes(list.filter(inside))
+  const w = Math.min(at.from, ...old.map((m) => m.w!))
+  const w2 = Math.max(at.to, ...old.map((m) => m.w2 ?? m.w!))
+  const note = old.find((m) => m.note)?.note
+  const rule = old.find((m) => m.rule)?.rule
+  const joined: Mistake = {
+    s: at.s,
+    a: at.a,
+    w,
+    ...(w2 > w ? { w2 } : {}),
+    type: old[0]?.type ?? 'hifz',
+    ...(note ? { note } : {}),
+    ...(rule ? { rule } : {}),
+    ...(old.some((m) => m.repeated) ? { repeated: true } : {}),
+  }
+  return [...list.filter((m) => !inside(m)), joined]
+}
+
+/** Two separate mistakes on words next to each other, one of them on this word: maybe one mistake. */
+export function neighbourMistake(list: Mistake[], s: number, a: number, w: number): { from: number; to: number } | undefined {
+  const here = list.find((m) => coversWord(m, s, a, w))
+  if (!here) return undefined
+  const start = here.w!
+  const end = here.w2 ?? start
+  const before = list.find((m) => m !== here && coversWord(m, s, a, start - 1))
+  if (before) return { from: before.w!, to: end }
+  const after = list.find((m) => m !== here && coversWord(m, s, a, end + 1))
+  return after ? { from: start, to: after.w2 ?? after.w! } : undefined
+}
+
+/** What needs reviewing beyond single places: «سورة النبأ كلها»، «سورة النبأ من آية ٥ لآية ١٠», in mushaf order. */
+export function reviewParts(note: Pick<LessonNote, 'reviewSurahs' | 'reviewPassages'> | undefined): string[] {
+  const parts = [
+    ...(note?.reviewSurahs ?? []).map((s) => ({ s, from: 0, text: `سورة ${surahName(s)} كلها` })),
+    ...(note?.reviewPassages ?? []).map((p) => ({ s: p.s, from: p.from, text: passageLabel(p) })),
+  ]
+  return parts.sort((x, y) => x.s - y.s || x.from - y.from).map((x) => x.text)
+}
+
+const ar = (n: number) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])
+export const passageLabel = (p: Passage) => `سورة ${surahName(p.s)} ${p.from === p.to ? `آية ${ar(p.from)}` : `من آية ${ar(p.from)} لآية ${ar(p.to)}`}`
 
 /** Mistakes in mushaf order: by surah, then ayah, then word. */
 export function sortMistakes(list: Mistake[]): Mistake[] {
@@ -111,18 +183,19 @@ export function wordMistakeCounts(sessions: Session[], studentId: string, skipSe
   for (const s of sessions) {
     if (s.id === skipSessionId) continue
     for (const x of s.notes?.[studentId]?.mistakes ?? []) {
-      if (x.w === undefined) continue
-      const k = `${x.s}:${x.a}:${x.w}`
-      if (cleared[k] && s.date <= cleared[k]) continue
-      m.set(k, (m.get(k) ?? 0) + 1)
+      for (const w of mistakeWords(x)) {
+        const k = `${x.s}:${x.a}:${w}`
+        if (cleared[k] && s.date <= cleared[k]) continue
+        m.set(k, (m.get(k) ?? 0) + 1)
+      }
     }
   }
   return m
 }
 
-/** Toggle a word mistake in a lesson's list: same word and type removes it, another type replaces it. */
+/** Toggle a word mistake in a lesson's list: same word and type removes it (joined words together), another type replaces it. */
 export function toggleWordMistake(list: Mistake[], m: Required<Pick<Mistake, 's' | 'a' | 'w' | 'type'>>): Mistake[] {
-  const same = (x: Mistake) => x.s === m.s && x.a === m.a && x.w === m.w
+  const same = (x: Mistake) => coversWord(x, m.s, m.a, m.w)
   const existing = list.find(same)
   const rest = list.filter((x) => !same(x))
   return existing?.type === m.type ? rest : [...rest, m]
@@ -142,7 +215,7 @@ export const repeatRule = (r?: Partial<RepeatRule>): RepeatRule => ({ ...DEFAULT
  * Whether each of today's mistakes is repeated: counted in lessons before `date` only. By word, a mistake
  * marked on a whole ayah (no word) is compared by ayah.
  */
-export function repeatChecker(sessions: Session[], studentId: string, date: string, rule: RepeatRule): (m: Pick<Mistake, 's' | 'a' | 'w' | 'repeated'>) => boolean {
+export function repeatChecker(sessions: Session[], studentId: string, date: string, rule: RepeatRule): (m: Pick<Mistake, 's' | 'a' | 'w' | 'w2' | 'repeated'>) => boolean {
   // The teacher's own mark always counts.
   if (!rule.on) return (m) => !!m.repeated
   const ayahs = new Map<string, number>()
@@ -153,14 +226,16 @@ export function repeatChecker(sessions: Session[], studentId: string, date: stri
     const seenW = new Set<string>()
     for (const x of s.notes?.[studentId]?.mistakes ?? []) {
       seenA.add(`${x.s}:${x.a}`)
-      if (x.w !== undefined) seenW.add(`${x.s}:${x.a}:${x.w}`)
+      for (const w of mistakeWords(x)) seenW.add(`${x.s}:${x.a}:${w}`)
     }
     // Each lesson counts once, however many marks it had on the ayah.
     for (const k of seenA) ayahs.set(k, (ayahs.get(k) ?? 0) + 1)
     for (const k of seenW) words.set(k, (words.get(k) ?? 0) + 1)
   }
   const need = Math.max(1, rule.times)
-  return (m) => !!m.repeated || (rule.by === 'word' && m.w !== undefined ? (words.get(`${m.s}:${m.a}:${m.w}`) ?? 0) : (ayahs.get(`${m.s}:${m.a}`) ?? 0)) >= need
+  return (m) =>
+    !!m.repeated ||
+    (rule.by === 'word' && m.w !== undefined ? Math.max(...mistakeWords(m).map((w) => words.get(`${m.s}:${m.a}:${w}`) ?? 0)) : (ayahs.get(`${m.s}:${m.a}`) ?? 0)) >= need
 }
 
 /** Ayahs with mistakes in two or more lessons, most frequent first. */
@@ -175,7 +250,7 @@ export function repeatedMistakes(sessions: Session[], studentId: string): { s: n
 }
 
 /** One earlier lesson's mistakes for a student, for the log shown while reciting. */
-export type MistakeLogEntry = { sessionId: string; date: string; mistakes: Mistake[]; reviewSurahs: number[] }
+export type MistakeLogEntry = { sessionId: string; date: string; mistakes: Mistake[]; reviewSurahs: number[]; reviewPassages: Passage[] }
 
 /**
  * Lessons with mistakes or whole surahs to review for this student, newest first.
@@ -189,7 +264,8 @@ export function mistakeLog(sessions: Session[], studentId: string, opts: { surah
     if (!n) continue
     const mistakes = sortMistakes((n.mistakes ?? []).filter((m) => opts.surah === undefined || m.s === opts.surah))
     const reviewSurahs = (n.reviewSurahs ?? []).filter((s) => opts.surah === undefined || s === opts.surah)
-    if (mistakes.length || reviewSurahs.length) out.push({ sessionId: x.id, date: x.date, mistakes, reviewSurahs })
+    const reviewPassages = (n.reviewPassages ?? []).filter((p) => opts.surah === undefined || p.s === opts.surah)
+    if (mistakes.length || reviewSurahs.length || reviewPassages.length) out.push({ sessionId: x.id, date: x.date, mistakes, reviewSurahs, reviewPassages })
   }
   return out.sort((a, b) => b.date.localeCompare(a.date))
 }

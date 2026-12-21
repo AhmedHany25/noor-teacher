@@ -1605,136 +1605,8 @@
   --page-head: #5fd6ad;
 }
 
-.mushaf-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin-bottom: 0.6rem;
-  padding: 0.5rem 0.6rem;
-}
-
-.mushaf-bar select {
-  flex: 1 1 7rem;
-  min-width: 0;
-}
-.mushaf-size {
-  display: inline-flex;
-  gap: 0.25rem;
-  margin-inline-start: auto;
-}
-
-.mushaf-brush {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin-bottom: 0.6rem;
-  padding: 0.5rem 0.6rem;
-}
-
-.brush {
-  padding: 0.3rem 0.9rem;
-  border: 1.5px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.brush[aria-checked='true'].mk-hifz {
-  background: #d64541;
-  border-color: #d64541;
-  color: #fff;
-}
-.brush[aria-checked='true'].mk-tajweed {
-  background: #e8961e;
-  border-color: #e8961e;
-  color: #fff;
-}
-.brush[aria-checked='true'].mk-pronunciation {
-  background: #7b5cc4;
-  border-color: #7b5cc4;
-  color: #fff;
-}
-.brush-count {
-  margin-inline-start: auto;
-  font-size: 0.85rem;
-  color: var(--ink-muted);
-}
 .mushaf-note {
   margin: 0 0 0.6rem;
-}
-
-.mushaf-frame {
-  position: relative;
-  padding: 0;
-  border: 7px solid #17604a;
-  border-radius: 16px;
-  box-shadow:
-    0 0 0 2px var(--gold),
-    0 10px 26px rgba(0, 0, 0, 0.2);
-  background: var(--page);
-}
-
-.mushaf-frame::before {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  border: 1.5px solid var(--gold);
-  border-radius: 9px;
-  pointer-events: none;
-}
-
-.mushaf-page {
-  padding: 0.6rem 1rem 0.5rem;
-  font-family: 'Amiri Quran', 'Amiri', serif;
-  line-height: 2.3;
-  color: var(--page-ink);
-  touch-action: pan-y;
-}
-
-.mushaf-top,
-.mushaf-foot {
-  display: flex;
-  justify-content: space-between;
-  font: 700 0.75rem/1.6 var(--font-ui);
-  color: var(--page-head);
-}
-
-.mushaf-foot {
-  justify-content: center;
-}
-
-.mushaf-pnum {
-  min-width: 2rem;
-  padding: 0 0.5rem;
-  border: 1.5px solid var(--gold);
-  border-radius: 999px;
-  text-align: center;
-  color: var(--gold-ink);
-}
-
-.mushaf-head {
-  text-align: center;
-}
-
-.mushaf-title {
-  display: inline-block;
-  margin: 0.25rem 0 0;
-  padding: 0 1.75rem;
-  border: 2px solid var(--gold);
-  border-radius: 10px;
-  font: 800 1rem/2 var(--font-ui);
-  color: var(--page-head);
-  background: var(--gold-soft);
-}
-
-.mushaf-basmala {
-  margin: 0;
-  color: var(--page-head);
 }
 
 .mushaf-text {
@@ -1790,40 +1662,6 @@
 .q-mark {
   color: #c0613f;
   font-size: 0.85em;
-}
-
-.ayah-no {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.9em;
-  height: 1.9em;
-  margin: 0 0.15em;
-  border: 1.5px solid var(--gold);
-  border-radius: 50%;
-  color: var(--gold-ink);
-  font: 700 0.5em/1 var(--font-ui);
-  vertical-align: middle;
-}
-
-.ayah-no.has-old {
-  border-color: #d64541;
-  color: #d64541;
-}
-
-.mushaf-nav {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-}
-
-.mushaf-nav input[type='range'] {
-  flex: 1;
-  min-width: 0;
-  accent-color: var(--emerald);
-}
-.mushaf-nav .btn {
-  white-space: nowrap;
 }
 
 .mushaf-info,
@@ -2082,11 +1920,6 @@
 }
 
 /* ----- Mushaf: whole surah to review, and the mistake log beside the text ----- */
-.brush-review[aria-pressed='true'] {
-  background: var(--gold-soft, #fbefd5);
-  border-color: var(--gold, #c9922e);
-  color: var(--ink);
-}
 .mistake-log {
   display: grid;
   gap: 0.6rem;
@@ -2627,24 +2460,6 @@
 }
 
 /* The student's teaching mushaf: tajweed rules in their colours. */
-.rule-brushes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  width: 100%;
-}
-
-.rule-brush {
-  border-color: var(--rule);
-  color: var(--rule);
-  padding: 0.25rem 0.75rem;
-}
-
-.rule-brush[aria-checked='true'] {
-  background: var(--rule);
-  color: #fff;
-}
-
 .qw.w-rule {
   color: var(--rule);
   box-shadow: inset 0 -0.13em 0 var(--rule);
@@ -2875,10 +2690,6 @@ body.mushaf-focus .shell-main {
   border-radius: 14px;
   background: var(--surface);
   font-weight: 700;
-}
-
-.mushaf-focus-btn {
-  margin-inline-start: auto;
 }
 
 body.mushaf-focus .shell {

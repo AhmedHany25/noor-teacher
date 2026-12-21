@@ -3,17 +3,17 @@
  * written on it at the top, middle or bottom, on a light panel so they read on any picture.
  */
 import { noteText } from '../../domain/tajweed'
-import { sortMistakes } from '../../domain/notes'
+import { phraseOf, sortMistakes } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { drawMark, markHeight, noteLine, paletteFor, QURAN, UI, W, places, plain, wrap, type CardInput } from './common'
+import { drawMark, fitFont, markHeight, noteLine, paletteFor, QURAN, UI, W, places, plain, reviewLines, wrap, type CardInput } from './common'
 
 const MARGIN = 60
 const INNER = 50
 
 /** Draws (or measures) the writing inside a box starting at `top`; returns its height. */
 function writing(ctx: CanvasRenderingContext2D, input: CardInput, top: number, paint: boolean): number {
-  const { name, dateText, reviewSurahs, wordOf, tone, compare } = input
+  const { name, dateText, wordOf, tone, compare } = input
   const P = paletteFor(input)
   const t = (x: string) => plain(x, tone)
   const R = W - MARGIN - INNER
@@ -51,14 +51,14 @@ function writing(ctx: CanvasRenderingContext2D, input: CardInput, top: number, p
   }
 
   for (const m of mistakes) {
-    const word = m.w !== undefined ? wordOf?.(m.s, m.a, m.w) : undefined
+    const word = phraseOf(m, wordOf)
     if (paint) {
       ctx.font = `700 26px ${UI}`
       ctx.fillStyle = P.muted
       ctx.textAlign = 'right'
       ctx.fillText(`${surahName(m.s)} · آية ${toArabicDigits(m.a)}`, R, y)
       if (word) {
-        ctx.font = `54px ${QURAN}`
+        ctx.font = fitFont(ctx, word, (R - L) * 0.6, 54, (px) => `${px}px ${QURAN}`)
         ctx.textAlign = 'left'
         const w = ctx.measureText(word).width
         ctx.fillStyle = P.highlight
@@ -86,8 +86,12 @@ function writing(ctx: CanvasRenderingContext2D, input: CardInput, top: number, p
     y += 12
   }
 
-  for (const s of reviewSurahs) {
-    center(t(`🔁 سورة ${surahName(s)} كلها تحتاج مراجعة`), `800 32px ${UI}`, P.mark)
+  for (const line of reviewLines(input)) {
+    center(
+      line,
+      fitFont(ctx, line, R - L, 32, (px) => `800 ${px}px ${UI}`),
+      P.mark,
+    )
     y += 56
   }
 

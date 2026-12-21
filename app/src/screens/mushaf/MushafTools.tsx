@@ -1,11 +1,93 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import type { Mistake } from '../../domain/notes'
+import { passageLabel, type Mistake, type Passage } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { SURAHS } from '../../domain/surahs'
 import type { NoteKind } from '../../domain/tajweed'
 import { toArabicDigits } from '../../lib/format'
 
-type Passage = { s: number; from: number; to: number }
+/** What the student should review again: the whole surah, or parts of it. Goes to the parent's message and picture. */
+export function ReviewField({ s, whole, passages, onChange }: { s: number; whole: number[]; passages: Passage[]; onChange: (whole: number[], passages: Passage[]) => void }) {
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const max = SURAHS[s - 1][1]
+  const f = Number(from)
+  const t = Number(to || from)
+  const ok = Number.isInteger(f) && Number.isInteger(t) && f >= 1 && t >= f && t <= max
+  const on = whole.includes(s)
+  const same = (x: Passage, y: Passage) => x.s === y.s && x.from === y.from && x.to === y.to
+  function add() {
+    const p = { s, from: f, to: t }
+    // A part of the surah replaces «the whole surah».
+    onChange(
+      whole.filter((x) => x !== s),
+      [...passages.filter((x) => !same(x, p)), p].sort((x, y) => x.s - y.s || x.from - y.from),
+    )
+    setFrom('')
+    setTo('')
+  }
+  return (
+    <div className="review-field" role="group" aria-label="محتاج مراجعة">
+      <h3>محتاج مراجعة</h3>
+      <button
+        type="button"
+        className="review-whole"
+        aria-pressed={on}
+        onClick={() => onChange(on ? whole.filter((x) => x !== s) : [...whole, s], on ? passages : passages.filter((p) => p.s !== s))}
+      >
+        سورة {surahName(s)} كلها تحتاج مراجعة
+      </button>
+      <div className="review-part">
+        <span>أو من آية</span>
+        <input type="number" inputMode="numeric" min={1} max={max} aria-label="مراجعة من آية" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <span>لآية</span>
+        <input type="number" inputMode="numeric" min={1} max={max} aria-label="مراجعة لآية" value={to} placeholder={from} onChange={(e) => setTo(e.target.value)} />
+        <button type="button" className="btn btn-quiet btn-sm" disabled={!ok} onClick={add}>
+          ضيف المقطع
+        </button>
+      </div>
+      {(passages.length > 0 || whole.some((x) => x !== s)) && (
+        <ul className="review-list" aria-label="المطلوب مراجعته">
+          {whole
+            .filter((x) => x !== s)
+            .map((x) => (
+              <li key={x}>
+                <span>سورة {surahName(x)} كلها</span>
+                <button
+                  type="button"
+                  aria-label={`شيل سورة ${surahName(x)}`}
+                  onClick={() =>
+                    onChange(
+                      whole.filter((y) => y !== x),
+                      passages,
+                    )
+                  }
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          {passages.map((p) => (
+            <li key={`${p.s}-${p.from}-${p.to}`}>
+              <span>{passageLabel(p)}</span>
+              <button
+                type="button"
+                aria-label={`شيل ${passageLabel(p)}`}
+                onClick={() =>
+                  onChange(
+                    whole,
+                    passages.filter((x) => !same(x, p)),
+                  )
+                }
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
 
 /** The lesson's passage in this surah: from ayah … to ayah …; the mushaf opens on it and dims the rest. */
 export function PassageField({ s, passage, onSave }: { s: number; passage: Passage | undefined; onSave: (p: Passage | undefined) => void }) {
@@ -40,6 +122,11 @@ export function WordNotes({
   pop,
   kinds,
   marked,
+  phrase,
+  before,
+  after,
+  onJoin,
+  onSplit,
   onPick,
   onRepeat,
   repeatText,
@@ -48,6 +135,14 @@ export function WordNotes({
   pop: { x: number; y: number }
   kinds: NoteKind[]
   marked: Mistake | undefined
+  /** The word (or joined words) the mistake is on, and the words on either side of it. */
+  phrase: string
+  before?: string
+  after?: string
+  /** Takes the word before or after into this mistake, so it counts once. */
+  onJoin: (side: 'before' | 'after') => void
+  /** Leaves the mistake on the pressed word only. */
+  onSplit: () => void
   /** A note's words; '' for a mistake with no note; null takes the mistake off. */
   onPick: (text: string | null) => void
   /** Marks the word «repeated» (or takes that off), marking it as a mistake too if it was not. */
@@ -64,11 +159,29 @@ export function WordNotes({
   const width = Math.min(320, window.innerWidth - 16)
   const left = Math.max(8, Math.min(window.innerWidth - width - 8, pop.x - width / 2))
   const below = pop.y + 8
-  const top = below + 300 > window.innerHeight ? Math.max(8, pop.y - 340) : below
+  const top = below + 400 > window.innerHeight ? Math.max(8, Math.min(pop.y - 450, window.innerHeight - 410)) : below
   return (
     <>
       <button type="button" className="word-notes-backdrop" aria-label="إغلاق" onClick={onClose} />
       <div className="word-notes card" role="dialog" aria-label="ملاحظة الكلمة" style={{ left, top, width }}>
+        <p className="word-notes-word quran-text">{phrase}</p>
+        <div className="word-join" role="group" aria-label="غلطة واحدة على كلمتين">
+          {before && (
+            <button type="button" onClick={() => onJoin('before')}>
+              ضمّ اللي قبلها <b className="quran-text">{before}</b>
+            </button>
+          )}
+          {after && (
+            <button type="button" onClick={() => onJoin('after')}>
+              ضمّ اللي بعدها <b className="quran-text">{after}</b>
+            </button>
+          )}
+          {marked?.w2 !== undefined && (
+            <button type="button" onClick={onSplit}>
+              افصل الكلمات
+            </button>
+          )}
+        </div>
         <div className="word-notes-list">
           {kinds.map((k) => (
             <button

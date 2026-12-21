@@ -102,3 +102,26 @@ describe('repeatChecker', () => {
     expect(repeatChecker(sessions, 'st', '2026-12-10', repeatRule({ on: false }))({ s: 9, a: 9, w: 0, repeated: true })).toBe(true)
   })
 })
+
+describe('joined words', () => {
+  const m = (w: number, over = {}) => ({ s: 54, a: 15, w, type: 'hifz' as const, ...over })
+  it('swallows the mistakes on both words, keeping their note, and leaves the others', async () => {
+    const { joinWords, neighbourMistake } = await import('./notes')
+    const list = [m(0), m(1, { note: 'إدغام' }), m(5)]
+    expect(neighbourMistake(list, 54, 15, 1)).toEqual({ from: 0, to: 1 })
+    expect(neighbourMistake(list, 54, 15, 5)).toBeUndefined()
+    expect(joinWords(list, { s: 54, a: 15, from: 0, to: 1 })).toEqual([m(5), m(0, { w2: 1, note: 'إدغام' })])
+  })
+  it('marks each word on the mushaf but gathers them as one place', async () => {
+    const { wordMistakeCounts } = await import('./notes')
+    const { noteKinds, surahFocus, wordMarks } = await import('./tajweed')
+    const sessions = [
+      { id: 'x', groupId: 'g', date: '2026-12-12', time: '09:00', kind: 'regular', attendance: {}, updatedAt: 1, notes: { s1: { mistakes: [m(0, { w2: 1, note: 'إدغام' })] } } },
+    ] as never
+    expect([...wordMistakeCounts(sessions, 's1')]).toEqual([
+      ['54:15:0', 1],
+      ['54:15:1', 1],
+    ])
+    expect(surahFocus(wordMarks(sessions, 's1', noteKinds(undefined)), 54)).toMatchObject([{ kind: { text: 'إدغام' }, places: [{ a: 15, w: 0, w2: 1 }] }])
+  })
+})

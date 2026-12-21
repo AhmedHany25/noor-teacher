@@ -5,7 +5,7 @@
  * their own, each with a colour.
  */
 import type { Session } from './attendance'
-import { sortMistakes, type Mistake } from './notes'
+import { mistakeWords, sortMistakes, type Mistake } from './notes'
 
 /** A ready note and the colour it gives the word. */
 export type NoteKind = { text: string; color: string }
@@ -67,38 +67,46 @@ export function noteText(m: Pick<Mistake, 'rule' | 'note'>): string | undefined 
   return parts.length ? parts.join(' · ') : undefined
 }
 
+/** A word's colour; joined words share one: the first carries `w2`, the others are `joined`. */
+export type WordMark = NoteKind & { w2?: number; joined?: true }
+
 /**
  * What to watch on each word for this student (key "s:a:w"): the latest lesson's ready note there,
  * skipping one lesson if asked. Words the teacher cleared keep only marks made after that day.
  */
-export function wordMarks(sessions: Session[], studentId: string, kinds: NoteKind[], skipSessionId?: string, cleared: Record<string, string> = {}): Map<string, NoteKind> {
-  const out = new Map<string, { kind: NoteKind; date: string }>()
+export function wordMarks(sessions: Session[], studentId: string, kinds: NoteKind[], skipSessionId?: string, cleared: Record<string, string> = {}): Map<string, WordMark> {
+  const out = new Map<string, { kind: WordMark; date: string }>()
   for (const s of sessions) {
     if (s.id === skipSessionId) continue
     for (const m of s.notes?.[studentId]?.mistakes ?? []) {
       if (m.w === undefined) continue
       const kind = markOf(m, kinds)
       if (!kind) continue
-      const k = `${m.s}:${m.a}:${m.w}`
-      if (cleared[k] && s.date <= cleared[k]) continue
-      const old = out.get(k)
-      if (!old || old.date <= s.date) out.set(k, { kind, date: s.date })
+      const words = mistakeWords(m)
+      for (const w of words) {
+        const k = `${m.s}:${m.a}:${w}`
+        if (cleared[k] && s.date <= cleared[k]) continue
+        const old = out.get(k)
+        const mark: WordMark = words.length === 1 ? kind : w === m.w ? { ...kind, w2: m.w2 } : { ...kind, joined: true }
+        if (!old || old.date <= s.date) out.set(k, { kind: mark, date: s.date })
+      }
     }
   }
   return new Map([...out].map(([k, v]) => [k, v.kind]))
 }
 
 /** One note's places in a surah, in mushaf order. */
-export type NoteFocus = { kind: NoteKind; places: { a: number; w: number }[] }
+export type NoteFocus = { kind: NoteKind; places: { a: number; w: number; w2?: number }[] }
 
-/** A surah's marked words grouped by note, most places first; each word once. */
-export function surahFocus(marks: Map<string, NoteKind>, surah: number): NoteFocus[] {
+/** A surah's marked words grouped by note, most places first; each word (or joined words) once. */
+export function surahFocus(marks: Map<string, WordMark>, surah: number): NoteFocus[] {
   const by = new Map<string, NoteFocus>()
   for (const [k, kind] of marks) {
     const [s, a, w] = k.split(':').map(Number)
-    if (s !== surah) continue
-    const row = by.get(kind.text) ?? { kind, places: [] }
-    row.places.push({ a, w })
+    if (s !== surah || kind.joined) continue
+    const { w2, joined: _j, ...plain } = kind
+    const row = by.get(kind.text) ?? { kind: plain, places: [] }
+    row.places.push(w2 === undefined ? { a, w } : { a, w, w2 })
     by.set(kind.text, row)
   }
   return [...by.values()]

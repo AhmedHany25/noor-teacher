@@ -185,3 +185,24 @@ export function PictureIcon() {
     </svg>
   )
 }
+
+/** The students' mistakes log: a page with marked lines. */
+export function LogIcon() {
+  return (
+    <svg {...base}>
+      <rect x="4.5" y="3.5" width="15" height="17" rx="2" />
+      <path d="M15.5 8h-5M15.5 12h-7M15.5 16h-4" />
+      <path d="m7.4 7.2 1.5 1.5M8.9 7.2 7.4 8.7" />
+    </svg>
+  )
+}
+
+/** Recitation mode: the page alone on the screen. */
+export function FocusIcon() {
+  return (
+    <svg {...base}>
+      <path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" />
+      <path d="M9 10h6M9 14h6" />
+    </svg>
+  )
+}

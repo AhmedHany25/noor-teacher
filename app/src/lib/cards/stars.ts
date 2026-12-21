@@ -2,8 +2,7 @@
  * The star certificate, only for a lesson with no mistakes at all: confetti, a gold frame, a trophy,
  * a ribbon that says «ممتاز 🏆», and «اللهم بارك، مفيش ولا غلطة النهارده». Made to feel like a win.
  */
-import { surahName } from '../../domain/quran'
-import { drawMark, markHeight, UI, W, centered, face, paletteFor, plain, star, type CardInput } from './common'
+import { drawMark, markHeight, UI, W, centered, face, fitFont, paletteFor, plain, reviewLines, star, type CardInput } from './common'
 
 const CONFETTI = ['#ff5d73', '#ffd34d', '#4cc9f0', '#7bd389', '#b388ff', '#ff9f43']
 
@@ -75,7 +74,7 @@ function trophy(ctx: CanvasRenderingContext2D, cx: number, top: number) {
 }
 
 export function stars(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean, height: number): number {
-  const { name, dateText, reviewSurahs, tone } = input
+  const { name, dateText, tone } = input
   const P = paletteFor(input)
   const t = (x: string) => plain(x, tone)
 
@@ -147,13 +146,19 @@ export function stars(ctx: CanvasRenderingContext2D, input: CardInput, paint: bo
   }
   y += 190
 
-  for (const s of reviewSurahs) {
+  for (const line of reviewLines(input)) {
     if (paint) {
       ctx.fillStyle = '#2f6f62'
       ctx.beginPath()
       ctx.roundRect(140, y, W - 280, 76, 38)
       ctx.fill()
-      centered(ctx, t(`🔁 سورة ${surahName(s)} كلها تحتاج مراجعة`), y + 50, `800 34px ${UI}`, '#fff')
+      centered(
+        ctx,
+        line,
+        y + 50,
+        fitFont(ctx, line, W - 340, 34, (px) => `800 ${px}px ${UI}`),
+        '#fff',
+      )
     }
     y += 96
   }

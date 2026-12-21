@@ -1,8 +1,9 @@
 import { Link } from 'react-router'
-import { BoardIcon, CircleIcon, GamesIcon, ReportIcon, SettingsIcon, WeekIcon, PictureIcon } from '../components/icons'
+import { BoardIcon, CircleIcon, GamesIcon, LogIcon, ReportIcon, SettingsIcon, WeekIcon, PictureIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 
 const LINKS = [
+  { to: '/mistakes', label: 'سجل الأخطاء', hint: 'أخطاء كل طالب في أي يوم على مصحفه، وابعتها لولي الأمر', icon: <LogIcon /> },
   { to: '/schedule', label: 'جدولي', hint: 'الحلقات ومواعيدها والوقت الفاضي في الأسبوع', icon: <WeekIcon /> },
   { to: '/commitments', label: 'التزاماتي', hint: 'تسميع على شيخ، شغل، دراسة…', icon: <CircleIcon /> },
   { to: '/board', label: 'السبورة', hint: 'اشرح بالقلم والآيات والصور، من غير كيبورد', icon: <BoardIcon /> },

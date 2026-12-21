@@ -1,0 +1,693 @@
+/*
+ * The mushaf page and the mistakes log. One bold thing: the page itself, drawn like a printed mushaf
+ * (ruled frame, illuminated surah band, star ayah markers). Everything around it stays quiet.
+ */
+:root {
+  /* On the app's panels, and on the mushaf paper: each follows its own light or dark ground. */
+  --mistake: #c2332d;
+  --page-mistake: #c2332d;
+  --leaf-green: #0a5a47;
+  --leaf-gold: #e9c877;
+  --rule-gold: #b98a2c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --mistake: #ff9d95;
+    --page-mistake: #ff9d95;
+  }
+}
+:root[data-theme='dark'] {
+  --mistake: #ff9d95;
+  --page-mistake: #ff9d95;
+}
+html:root[data-design='glass'] {
+  --mistake: #ff9d95;
+}
+
+.quran-text {
+  font-family: 'Amiri Quran', 'Amiri', serif;
+  font-weight: 400;
+}
+
+/* ----- Tools above the page ----- */
+.mushaf-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.mushaf-bar :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+}
+.mushaf-screen :is(.mushaf-bar select, .review-part input, .passage-field input),
+.log-bar :is(select, input) {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background-color: var(--surface);
+  color: var(--ink);
+  font: 600 1rem/1.3 var(--font-ui);
+}
+.mushaf-bar select {
+  padding: 0 0.7rem;
+}
+.mushaf-bar input {
+  padding: 0 0.7rem;
+}
+html[data-design='glass'] .mushaf-bar option {
+  background: #161b36;
+  color: #f5f2ff;
+}
+.bar-student {
+  grid-column: 1 / 3;
+}
+.mushaf-screen .bar-student {
+  font-weight: 700;
+}
+html[data-design='glass'] :is(.mushaf-screen, .mistakes-screen) > .band {
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.25rem;
+}
+.mushaf-screen .band-inner {
+  flex-wrap: nowrap;
+}
+.mushaf-screen .band-actions {
+  flex-wrap: nowrap;
+}
+.mushaf-screen .band-actions .btn {
+  padding-inline: 0.9rem;
+}
+/* Words in the lists stay in ink; the note's colour is the line under them. */
+.mistake-log .has-mark .log-fix-word b,
+.mistake-log .log-chip.has-mark b,
+.rule-focus .rule-place {
+  color: var(--ink);
+}
+.mistake-log .has-mark .log-fix-word b,
+.mistake-log .log-chip.has-mark b {
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.35em;
+}
+.bar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: 700 0.9rem/1.2 var(--font-ui);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bar-btn svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--emerald);
+}
+.bar-btn:hover {
+  border-color: var(--emerald);
+}
+.mushaf-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* ----- The page and what goes beside it ----- */
+.mushaf-desk {
+  display: grid;
+  gap: 1rem;
+}
+.mushaf-main,
+.mushaf-side {
+  min-width: 0;
+}
+.mushaf-side {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+}
+.mushaf-side > * {
+  margin: 0;
+}
+
+.mushaf-frame {
+  position: relative;
+  padding: 7px;
+  border: 2px solid var(--leaf-green);
+  border-radius: 6px;
+  background: var(--page);
+}
+.mushaf-page {
+  padding: 0.5rem 0.9rem 0.6rem;
+  border: 1px solid var(--rule-gold);
+  border-radius: 2px;
+  font-family: 'Amiri Quran', 'Amiri', serif;
+  line-height: 2.3;
+  color: var(--page-ink);
+  touch-action: pan-y;
+}
+.mushaf-top,
+.mushaf-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font: 600 0.8rem/1.6 var(--font-ui);
+  color: var(--page-head);
+}
+.mushaf-foot {
+  justify-content: center;
+}
+.page-review {
+  color: var(--page-mistake);
+  font-weight: 700;
+}
+
+.mushaf-head {
+  text-align: center;
+}
+/* The surah band: emerald ground, gold rule inside, a star at each end. */
+.mushaf-title {
+  position: relative;
+  margin: 0.35rem 0 0.25rem;
+  padding: 0.1rem 3rem;
+  border-radius: 4px;
+  background: var(--leaf-green);
+  color: #fff6dd;
+  font: 400 1.35rem/2.1 'Amiri Quran', 'Amiri', serif;
+  box-shadow:
+    inset 0 0 0 3px var(--leaf-green),
+    inset 0 0 0 4px var(--leaf-gold);
+}
+.mushaf-title::before,
+.mushaf-title::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: -0.75rem;
+  background: var(--leaf-gold);
+  clip-path: polygon(50% 0, 62% 21%, 85% 15%, 79% 38%, 100% 50%, 79% 62%, 85% 85%, 62% 79%, 50% 100%, 38% 79%, 15% 85%, 21% 62%, 0 50%, 21% 38%, 15% 15%, 38% 21%);
+}
+.mushaf-title::before {
+  inset-inline-start: 0.9rem;
+}
+.mushaf-title::after {
+  inset-inline-end: 0.9rem;
+}
+.mushaf-basmala {
+  margin: 0;
+  color: var(--page-head);
+}
+
+/* Ayah marker: two squares turned into an eight-pointed star. */
+.ayah-no {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 2.1em;
+  height: 2.1em;
+  margin: 0 0.25em;
+  color: var(--page-ink);
+  font: 700 0.5em/1 var(--font-ui);
+  vertical-align: middle;
+}
+.ayah-no::before,
+.ayah-no::after {
+  content: '';
+  position: absolute;
+  inset: 0.24em;
+  border: 1px solid var(--rule-gold);
+  border-radius: 1px;
+}
+.ayah-no::after {
+  transform: rotate(45deg);
+}
+.ayah-no.has-old {
+  color: var(--page-mistake);
+}
+.ayah-no.has-old::before,
+.ayah-no.has-old::after {
+  border-color: var(--page-mistake);
+}
+
+/* A passage to review is tinted gold; joined words carry one colour across the space between them. */
+.qw.to-review {
+  background: rgba(214, 163, 46, 0.2);
+}
+.qw.is-joined {
+  box-shadow: -0.32em 0 0 var(--rule, #d64541);
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.qw.no-sign::after {
+  content: none;
+}
+
+/* ----- Turning pages ----- */
+.mushaf-nav {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+}
+.page-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: 700 0.9rem/1.2 var(--font-ui);
+  cursor: pointer;
+}
+.page-turn svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.page-turn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.page-where {
+  display: grid;
+  gap: 0.15rem;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.page-where input {
+  width: 100%;
+  accent-color: var(--emerald);
+}
+.mushaf-nav button:focus-visible,
+.bar-btn:focus-visible,
+.review-field button:focus-visible,
+.word-join button:focus-visible,
+.day-chips button:focus-visible,
+.day-list button:focus-visible,
+.log-day button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ----- This lesson's mistakes, and what needs review ----- */
+.lesson-marks {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+}
+.lesson-marks h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.lesson-marks h2 b {
+  color: var(--mistake);
+}
+.lesson-marks .field-hint {
+  margin: 0;
+}
+.review-field {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.review-field h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.review-whole {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font: 700 0.9rem/1.4 var(--font-ui);
+  cursor: pointer;
+}
+.review-whole[aria-pressed='true'] {
+  border-color: var(--rule-gold);
+  background: rgba(214, 163, 46, 0.2);
+}
+.review-whole[aria-pressed='true']::before {
+  content: '✓ ';
+}
+.review-part {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+.review-part input {
+  width: 4rem;
+  min-height: 2.5rem;
+  padding: 0.2rem 0.4rem;
+  text-align: center;
+}
+.review-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.review-list li {
+  display: inline-flex;
+  align-items: center;
+  padding-inline-start: 0.7rem;
+  border-radius: 8px;
+  background: rgba(214, 163, 46, 0.2);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.review-list button {
+  min-width: 2.4rem;
+  min-height: 2.4rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.passage-more summary {
+  padding: 0.4rem 0;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+/* ----- One mistake over two words ----- */
+.word-notes.card {
+  max-height: min(400px, 80vh);
+  background: var(--glass-strong, var(--surface));
+}
+.word-repeat:not(.is-on) {
+  color: var(--ink);
+}
+.word-notes-word {
+  margin: 0;
+  text-align: center;
+  font-size: 1.6rem;
+  line-height: 1.9;
+}
+.word-join {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.word-join button {
+  flex: 1 1 8rem;
+  min-height: 2.75rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--emerald);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font: 700 0.85rem/1.4 var(--font-ui);
+  cursor: pointer;
+}
+.word-join b {
+  font-size: 1.2rem;
+  line-height: 1.6;
+}
+.join-ask {
+  position: fixed;
+  z-index: 40;
+  inset-inline: 0.75rem;
+  bottom: calc(var(--tabbar-height) + 1.25rem + env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: 30rem;
+  margin-inline: auto;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--rule-gold);
+  border-radius: 14px;
+  background: var(--glass-strong, var(--surface));
+  color: var(--ink);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+}
+body.mushaf-focus .join-ask {
+  bottom: 1rem;
+}
+.join-ask .btn {
+  flex: 1;
+}
+.join-ask p {
+  display: flex;
+  flex: 1 0 100%;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-weight: 700;
+}
+.join-ask .quran-text {
+  font-size: 1.4rem;
+  line-height: 1.8;
+}
+
+/* ----- The mistakes log ----- */
+.log-bar {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.log-bar label {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.day-chips {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.85rem;
+  padding: 2px 2px 0.4rem;
+  overflow-x: auto;
+}
+.day-chips button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 0.88rem/1.2 var(--font-ui);
+  cursor: pointer;
+}
+.day-chips b {
+  color: var(--mistake);
+}
+.day-chips button[aria-pressed='true'],
+.day-chips button[aria-pressed='true'] b {
+  border-color: var(--leaf-green);
+  background: var(--leaf-green);
+  color: #fff;
+}
+.mistakes-screen .mushaf-main > .mushaf-size {
+  display: flex;
+  justify-content: center;
+}
+.log-empty {
+  margin: 0;
+  padding: 1rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-control);
+}
+
+.day-list h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.1rem;
+}
+.day-list ul {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  list-style: none;
+}
+.day-list li + li {
+  border-top: 1px solid var(--line);
+}
+.day-list li button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.1rem 0.6rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.6rem 1rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.day-list li button:hover {
+  background: var(--emerald-soft);
+}
+.day-review {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+}
+.day-review:empty {
+  display: none;
+}
+.day-list .tag {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.day-count {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  font-weight: 700;
+  color: var(--mistake);
+}
+.day-list .day-count.is-clean {
+  color: var(--emerald);
+}
+
+.log-day {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+}
+.log-day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+.log-day-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.log-day-head h2 button {
+  padding: 0.3rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+.log-day-head > span {
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+.log-review {
+  margin: 0;
+  color: var(--mistake);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.log-surah h3 {
+  margin: 0 0 0.2rem;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+.log-surah ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.log-surah li + li {
+  border-top: 1px solid var(--line);
+}
+.log-surah li button {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.row-ayah {
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+.log-surah .quran-text {
+  justify-self: start;
+  padding-bottom: 0.3rem;
+  font-size: 1.35rem;
+  line-height: 1.9;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.35em;
+}
+.row-note {
+  grid-column: 2;
+  font-size: 0.9rem;
+}
+.log-day-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .mushaf-bar:not(.log-bar) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) auto auto;
+  }
+  .mushaf-bar .bar-student {
+    grid-column: auto;
+  }
+  /* One row, place first: student, surah, ayah, size, then recitation mode. */
+  .mushaf-bar .bar-btn {
+    order: 1;
+  }
+}
+@media (min-width: 1000px) {
+  /* Room for the page and its side panel together. */
+  .shell-main:has(.mushaf-desk.has-side) {
+    max-width: 74rem;
+  }
+  .mushaf-desk.has-side {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: start;
+  }
+  .mushaf-page {
+    padding-inline: 1.75rem;
+  }
+  .join-ask {
+    bottom: 1.5rem;
+  }
+}

@@ -117,9 +117,9 @@ describe('Mushaf', () => {
   it('turns pages through a long surah and on to the next one', async () => {
     renderApp('/mushaf?s=2', { students: [yusuf], groups: [group] }, { now: NOW })
     await screen.findByRole('article', { name: 'نص سورة البقرة' })
-    expect(screen.getByText(/صفحة ١ من/)).toBeInTheDocument()
+    expect(screen.getByText(/^صفحة ١ من/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /التالية/ }))
-    expect(screen.getByText(/صفحة ٢ من/)).toBeInTheDocument()
+    expect(screen.getByText(/^صفحة ٢ من/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /السابقة/ }))
     await userEvent.click(screen.getByRole('button', { name: /السورة السابقة/ }))
     expect(await screen.findByRole('article', { name: 'نص سورة الفاتحة' })).toBeInTheDocument()
@@ -213,7 +213,7 @@ describe('Mushaf', () => {
   it('recitation mode shows the mushaf alone, and comes back', async () => {
     renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [lesson('2026-11-27')] }, { now: NOW })
     await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
-    await userEvent.click(screen.getByRole('button', { name: '📖 وضع التسميع' }))
+    await userEvent.click(screen.getByRole('button', { name: 'التسميع' }))
     expect(document.body).toHaveClass('mushaf-focus')
     expect(screen.queryByRole('region', { name: 'سجل الأخطاء' })).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'السورة' })).not.toBeInTheDocument()
@@ -237,6 +237,49 @@ describe('Mushaf', () => {
     renderApp('/mushaf?student=s1&s=112', { students: [yusuf], groups: [group], sessions: [before] }, { now: NOW })
     const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
     expect(text.querySelectorAll('.w-c1')).toHaveLength(1)
+  })
+
+  it('two words read together are one mistake: asked after marking both, and from the long-press menu', async () => {
+    const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [lesson('2026-11-27')] }, { now: NOW })
+    const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
+    const words = () => within(text).getAllByRole('button')
+    const saved = () => repos.sessions.all()[0].notes?.s1?.mistakes
+    await userEvent.click(words()[1])
+    expect(screen.queryByRole('group', { name: 'غلطة واحدة ولا اتنين' })).not.toBeInTheDocument()
+    await userEvent.click(words()[2])
+    expect(saved()).toHaveLength(2)
+    await userEvent.click(within(screen.getByRole('group', { name: 'غلطة واحدة ولا اتنين' })).getByRole('button', { name: 'أيوه، واحدة' }))
+    expect(saved()).toEqual([{ s: 112, a: 1, w: 1, w2: 2, type: 'hifz' }])
+    expect(screen.getByRole('group', { name: 'غلطات الحصة' })).toHaveTextContent('غلطات حصة النهارده: ١')
+    expect(within(text).getAllByRole('button', { pressed: true })).toHaveLength(2)
+    // A tap on either word takes the one mistake off.
+    await userEvent.click(words()[2])
+    expect(saved()).toBeUndefined()
+
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    fireEvent.pointerDown(words()[0], { clientX: 10, clientY: 10 })
+    act(() => vi.advanceTimersByTime(500))
+    fireEvent.pointerUp(words()[0])
+    fireEvent.click(words()[0])
+    vi.useRealTimers()
+    const box = screen.getByRole('dialog', { name: 'ملاحظة الكلمة' })
+    expect(within(box).queryByRole('button', { name: /اللي قبلها/ })).not.toBeInTheDocument()
+    await userEvent.click(within(box).getByRole('button', { name: /ضمّ اللي بعدها/ }))
+    await userEvent.click(within(box).getByRole('button', { name: 'إدغام' }))
+    expect(saved()).toEqual([{ s: 112, a: 1, w: 0, w2: 1, type: 'hifz', note: 'إدغام' }])
+  })
+
+  it('marks a part of the surah to review, which replaces the whole surah', async () => {
+    const today = lesson('2026-11-27', { notes: { s1: { rating: 'good', reviewSurahs: [112] } } })
+    const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [today] }, { now: NOW })
+    const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'مراجعة من آية' }), '2')
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'مراجعة لآية' }), '3')
+    await userEvent.click(screen.getByRole('button', { name: 'ضيف المقطع' }))
+    expect(repos.sessions.all()[0].notes?.s1).toEqual({ rating: 'good', reviewPassages: [{ s: 112, from: 2, to: 3 }] })
+    expect(text.querySelectorAll('.to-review')).toHaveLength(6)
+    await userEvent.click(screen.getByRole('button', { name: /^شيل سورة الإخلاص/ }))
+    expect(repos.sessions.all()[0].notes?.s1).toEqual({ rating: 'good' })
   })
 
   it('is read-only without a student', async () => {

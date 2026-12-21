@@ -3,10 +3,10 @@
  * places, each surah on a strip of tape, the words highlighted and circled, and notes in green.
  */
 import { noteText } from '../../domain/tajweed'
-import { sortMistakes } from '../../domain/notes'
+import { phraseOf, sortMistakes } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
 import { toArabicDigits } from '../format'
-import { drawMark, markHeight, noteLine, paletteFor, W, UI, QURAN, places, plain, ring, star, wrap, type CardInput } from './common'
+import { drawMark, markHeight, noteLine, paletteFor, W, UI, QURAN, fitFont, places, plain, reviewLines, ring, star, wrap, type CardInput } from './common'
 
 const PAD = 70
 const RIGHT = W - 130 // text starts left of the red margin line (Arabic notebook: margin on the right)
@@ -14,7 +14,7 @@ const LINE = 66
 
 /** Lays out (and, when `paint`, draws) the page; returns its height. */
 export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean, height: number): number {
-  const { name, dateText, reviewSurahs, wordOf, tone, compare } = input
+  const { name, dateText, wordOf, tone, compare } = input
   const P = paletteFor(input)
   const INK = P.ink
   const t = (x: string) => plain(x, tone)
@@ -131,7 +131,7 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
 
     n++
     const color = P.mark
-    const word = m.w !== undefined ? wordOf?.(m.s, m.a, m.w) : undefined
+    const word = phraseOf(m, wordOf)
     const rowY = y + 30
     if (paint) {
       // Number bubble, then «آية ٥», then the word highlighted and circled.
@@ -150,7 +150,7 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
       ctx.fillText(ayah, RIGHT - 70, rowY)
       if (word) {
         const x = RIGHT - 70 - ctx.measureText(ayah).width - 40
-        ctx.font = `64px ${QURAN}`
+        ctx.font = fitFont(ctx, word, x - PAD - 40, 64, (px) => `${px}px ${QURAN}`)
         const ww = ctx.measureText(word).width
         ctx.fillStyle = P.highlight
         ctx.fillRect(x - ww - 12, rowY - 44, ww + 24, 44)
@@ -173,12 +173,11 @@ export function notebook(ctx: CanvasRenderingContext2D, input: CardInput, paint:
     }
   }
 
-  // Whole surahs to review, as rubber stamps.
-  for (const s of reviewSurahs) {
+  // Whole surahs and passages to review, as rubber stamps.
+  for (const label of reviewLines(input)) {
     y += 30
     if (paint) {
-      ctx.font = `800 38px ${UI}`
-      const label = t(`🔁 سورة ${surahName(s)} كلها تحتاج مراجعة`)
+      ctx.font = fitFont(ctx, label, W - 200, 38, (px) => `800 ${px}px ${UI}`)
       const w = ctx.measureText(label).width
       ctx.save()
       ctx.translate(W / 2, y + 10)

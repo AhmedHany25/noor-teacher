@@ -6,6 +6,7 @@ import type { Session } from '../domain/attendance'
 import {
   HOMEWORK_TEXT,
   RATING_TEXT,
+  phraseOf,
   previousHomework,
   repeatChecker,
   repeatRule,
@@ -130,9 +131,11 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
     // Games played in the lesson are saved from the games screen; keep them.
     const games = session.notes?.[student.id]?.games
     if (games?.length) next.games = games
-    // Whole surahs to review are marked from the mushaf; keep them too.
-    const reviewSurahs = session.notes?.[student.id]?.reviewSurahs
+    // What is set from the mushaf stays too: surahs and passages to review, and the lesson's passage.
+    const { reviewSurahs, reviewPassages, passage } = session.notes?.[student.id] ?? {}
     if (reviewSurahs?.length) next.reviewSurahs = reviewSurahs
+    if (reviewPassages?.length) next.reviewPassages = reviewPassages
+    if (passage) next.passage = passage
     setError('')
     repos.sessions.patch(session.id, { notes: { ...session.notes, [student.id]: next } })
     notify('تم حفظ الملاحظات')
@@ -265,7 +268,7 @@ function MistakesField({
               <li key={i} className="mistake">
                 <span>
                   {surahName(m.s)} {toArabicDigits(m.a)}
-                  {m.w !== undefined && quran && <span className="mistake-word"> «{ayahWords(quran, m.s, m.a)[m.w]?.text}»</span>}
+                  {m.w !== undefined && quran && <span className="mistake-word"> «{phraseOf(m, (s, a, w) => ayahWords(quran, s, a)[w]?.text)}»</span>}
                   {noteText(m) && <span className="mistake-note"> · {noteText(m)}</span>}
                 </span>
                 {repeated(m) && <span className="tag tag-warn">{repeatText}</span>}

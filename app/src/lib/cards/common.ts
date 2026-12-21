@@ -1,6 +1,6 @@
 /** What every lesson picture shares: its input, the two colour moods, drawing helpers and rendering to PNG. */
 import '@fontsource/amiri-quran/arabic-400.css'
-import type { Mistake } from '../../domain/notes'
+import { reviewParts, type Mistake, type Passage } from '../../domain/notes'
 import { toArabicDigits } from '../format'
 
 /** Playful: bright colours and stickers for young students. Calm: quieter colours for older ones. */
@@ -11,6 +11,8 @@ export type CardInput = {
   dateText: string
   mistakes: Mistake[]
   reviewSurahs: number[]
+  /** Parts of surahs to review («سورة النبأ من آية ٥ لآية ١٠»). */
+  reviewPassages?: Passage[]
   tone: Tone
   /** The text of a marked word. */
   wordOf?: (s: number, a: number, w: number) => string | undefined
@@ -104,6 +106,18 @@ export function wrap(ctx: CanvasRenderingContext2D, text: string, width: number)
   }
   if (line) out.push(line)
   return out
+}
+
+/** Whole surahs and passages to review, one line each. */
+export const reviewLines = (input: CardInput) => reviewParts(input).map((x) => plain(`🔁 ${x} تحتاج مراجعة`, input.tone))
+
+/** The font for a one-line text, made smaller when needed so it stays inside `width`. */
+export function fitFont(ctx: CanvasRenderingContext2D, text: string, width: number, px: number, font: (px: number) => string): string {
+  ctx.save()
+  ctx.font = font(px)
+  const w = ctx.measureText(text).width
+  ctx.restore()
+  return font(w > width ? Math.floor((px * width) / w) : px)
 }
 
 /** A loose hand-drawn ring around a word. */
