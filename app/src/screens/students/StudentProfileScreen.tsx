@@ -6,7 +6,7 @@ import { MonthNav, RatingBar } from '../../components/RatingBar'
 import { useAcademies, useGroups, useSessions, useStudents } from '../../data/data'
 import { STATUS_TEXT } from '../../domain/attendance'
 import { DEFAULT_TIME_ZONE } from '../../domain/countries'
-import { DEFAULT_BASE_CURRENCY, studentMonthDues, type DuesInput } from '../../domain/dues'
+import { DEFAULT_BASE_CURRENCY, monthSize, studentMonthDues, type DuesInput } from '../../domain/dues'
 import { encodePlan, planFor } from '../../domain/games'
 import { RATING_TEXT } from '../../domain/notes'
 import { studentProgress } from '../../domain/progress'
@@ -68,7 +68,7 @@ export function StudentProfileScreen() {
         }
       />
 
-      <StudentRatings student={s} month={month} max={today.slice(0, 7)} onMonth={setMonth} input={{ students, academies, groups, sessions, baseCurrency: DEFAULT_BASE_CURRENCY }} />
+      <StudentRatings student={s} month={month} today={today} onMonth={setMonth} input={{ students, academies, groups, sessions, baseCurrency: DEFAULT_BASE_CURRENCY }} />
 
       <div className="profile-actions">
         {wa && (
@@ -157,8 +157,9 @@ export function StudentProfileScreen() {
 }
 
 /** The month's attendance, level and dues for one student, with the level's change since the first month. */
-function StudentRatings({ student, month, max, onMonth, input }: { student: Student; month: string; max: string; onMonth: (m: string) => void; input: DuesInput }) {
-  const lessons = monthLessons(input.groups, input.sessions, student.id, month)
+function StudentRatings({ student, month, today, onMonth, input }: { student: Student; month: string; today: string; onMonth: (m: string) => void; input: DuesInput }) {
+  const lessons = monthLessons(input.groups, input.sessions, student.id, month, monthSize(student, input.groups, today))
+  const max = today.slice(0, 7)
   const level = levelRating(input.sessions, student.id, month)
   const before = levelRating(input.sessions, student.id, addMonths(month, -1))
   const total = cumulativeLevel(input.sessions, student.id, month)
@@ -168,7 +169,7 @@ function StudentRatings({ student, month, max, onMonth, input }: { student: Stud
       <MonthNav month={month} max={max} onChange={onMonth} />
       <div className="student-rating">
         <h3>الحصص والحضور</h3>
-        {lessons ? <LessonsBar l={lessons} /> : <p className="field-hint">مفيش حصص في الشهر ده.</p>}
+        {lessons ? <LessonsBar l={lessons} past={month < max} /> : <p className="field-hint">مفيش حصص في الشهر ده.</p>}
       </div>
       <div className="student-rating">
         <h3>مستوى الشهر</h3>

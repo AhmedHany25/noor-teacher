@@ -1,4 +1,4 @@
-import type { MonthLessons } from '../domain/ratings'
+import { extraWord, lessonsWord, type MonthLessons } from '../domain/ratings'
 import { toArabicDigits } from '../lib/format'
 
 const PARTS = [
@@ -11,16 +11,18 @@ const PARTS = [
 const pct = (n: number, of: number) => Math.round((n / of) * 100)
 
 /** The month's lessons in one bar: attended, absent, excused and still to come, each with its share. */
-export function LessonsBar({ l }: { l: MonthLessons }) {
-  const shown = PARTS.filter((p) => l[p.key] > 0)
+export function LessonsBar({ l, past = false }: { l: MonthLessons; past?: boolean }) {
+  const shown = PARTS.filter((p) => l[p.key] > 0).map((p) => (past && p.key === 'left' ? { ...p, label: 'ناقص' } : p))
+  const all = shown.reduce((n, p) => n + l[p.key], 0)
   return (
     <div className="lessons-bar">
       <p className="lessons-head">
-        <b>{toArabicDigits(l.planned)} حصة</b> في الشهر، حضر منهم <b>{toArabicDigits(l.present)}</b>
+        <b>{lessonsWord(l.planned)}</b> في الشهر، حضر منهم <b>{toArabicDigits(l.present)}</b>
+        {l.extra > 0 && ` ${extraWord(l.extra)}`}
       </p>
       <div className="lb-track" role="img" aria-label={shown.map((p) => `${p.label} ${toArabicDigits(l[p.key])}`).join('، ')}>
         {shown.map((p) => (
-          <span key={p.key} className={p.cls} style={{ width: `${(l[p.key] / l.planned) * 100}%` }} />
+          <span key={p.key} className={p.cls} style={{ width: `${(l[p.key] / all) * 100}%` }} />
         ))}
       </div>
       <ul className="lb-legend">

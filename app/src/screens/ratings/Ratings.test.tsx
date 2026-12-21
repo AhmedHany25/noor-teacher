@@ -66,6 +66,14 @@ describe('Ratings', () => {
     expect(screen.getByRole('meter', { name: 'حضر ٢ من ٨ حصص، لسه ٦' })).toHaveAttribute('aria-valuenow', '25')
   })
 
+  it('keeps the month at the package of 8 when the calendar has more lessons', () => {
+    // December 2026 has five Tuesdays and five Thursdays; all are recorded, one of them excused.
+    const days = ['01', '03', '08', '10', '15', '17', '22', '24', '29', '31']
+    const sessions = days.map((d, i) => ({ ...ses(`2026-12-${d}`, { s1: [i === 2 ? 'e' : 'p'] }), id: `g2_2026-12-${d}`, groupId: 'g2' }))
+    renderApp('/ratings', { students: seed.students, groups: [group], sessions }, { now: new Date(2026, 11, 31, 20, 0) })
+    expect(screen.getByRole('meter', { name: 'حضر ٨ من ٨ حصص، وحصة زيادة، اعتذر ١' })).toHaveAttribute('aria-valuenow', '100')
+  })
+
   it('shows each student from the first month to now', async () => {
     renderApp('/ratings', seed, { now: NOW })
     await userEvent.click(screen.getByRole('radio', { name: 'التطور' }))

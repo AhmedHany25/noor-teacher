@@ -48,7 +48,7 @@ describe('Student file', () => {
 
     const card = screen.getByRole('region', { name: 'تقييم يوسف' })
     // Four Fridays on the schedule: two attended, one absent, today's still to come.
-    expect(card).toHaveTextContent('٤ حصة في الشهر، حضر منهم ٢')
+    expect(card).toHaveTextContent('٤ حصص في الشهر، حضر منهم ٢')
     expect(within(card).getByRole('img', { name: 'حضر ٢، غاب ١، لسه ١' })).toBeInTheDocument()
     expect(card).toHaveTextContent('غاب ١ (٢٥٪)')
     expect(within(card).getByRole('meter', { name: 'جيد جدًا · ٢ غلطة في ٢ حصة' })).toHaveAttribute('aria-valuenow', '85')

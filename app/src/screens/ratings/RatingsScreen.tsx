@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import { MonthNav, RatingBar } from '../../components/RatingBar'
 import { PageHeader } from '../../components/PageHeader'
 import { useGroups, useSessions, useStudents } from '../../data/data'
-import { attendanceRating, cumulativeLevel, gradeOf, lessonsWord, levelHistory, levelRating, mistakesWord, monthLessons, progressOf, rank } from '../../domain/ratings'
+import { monthSize } from '../../domain/dues'
+import { attendanceRating, cumulativeLevel, extraWord, gradeOf, lessonsWord, levelHistory, levelRating, mistakesWord, monthLessons, progressOf, rank } from '../../domain/ratings'
 import { monthLabel } from '../../domain/schedule'
 import { useClock } from '../../lib/clock'
 import { toArabicDigits } from '../../lib/format'
@@ -33,13 +34,14 @@ export function RatingsScreen() {
     people.flatMap((s) => {
       const r = attendanceRating(sessions, s.id, month)
       if (!r) return []
-      // Out of the whole month's lessons (as on the student's page); the order is by commitment so far.
-      const m = monthLessons(groups, sessions, s.id, month)!
+      // Out of the student's package (as in the dues and on their page); the order is by commitment so far.
+      const m = monthLessons(groups, sessions, s.id, month, monthSize(s, groups, today))!
       const detail = [
         `حضر ${toArabicDigits(m.present)} من ${lessonsWord(m.planned)}`,
+        m.extra && extraWord(m.extra),
         m.absent && `غاب ${toArabicDigits(m.absent)}`,
         m.excused && `اعتذر ${toArabicDigits(m.excused)}`,
-        m.left && `لسه ${toArabicDigits(m.left)}`,
+        m.left && `${month < thisMonth ? 'ناقص' : 'لسه'} ${toArabicDigits(m.left)}`,
       ]
         .filter(Boolean)
         .join('، ')
@@ -82,7 +84,7 @@ export function RatingsScreen() {
           <>
             <p className="field-hint">
               {tab === 'attendance'
-                ? 'النسبة = اللي حضره من كل حصص الشهر في جدوله، فبتزيد مع كل حصة. الترتيب بالالتزام: الأقل غياب واعتذار الأول، ولو اتساووا اللي حضر أكتر.'
+                ? 'النسبة = اللي حضره من باقة شهره (٤ أسابيع: حصتين في الأسبوع = ٨)، فبتزيد مع كل حصة. الترتيب بالالتزام: الأقل غياب واعتذار الأول، ولو اتساووا اللي حضر أكتر.'
                 : 'كل حصة ليها درجة من ١٠٠: نصها من تقييمك (ممتاز ١٠٠، جيد جدًا ٨٥، جيد ٧٠، محتاج مراجعة ٥٠) ونصها من الغلطات (كل غلطة تنقص ١٠). المعدل = متوسط حصص الشهر.'}
             </p>
             {allTied && <p className="rank-tie">كلهم متساويين لحد دلوقتي، والترتيب هيبان لما تتسجل حصص أكتر.</p>}
