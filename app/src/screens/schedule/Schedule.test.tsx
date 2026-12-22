@@ -22,30 +22,89 @@ const sheikh: Commitment = { id: 'k1', name: 'تسميع على الشيخ', kin
 // Friday 27 Nov 2026, 10:00.
 const NOW = new Date(2026, 10, 27, 10, 0)
 
-describe('جدولي', () => {
-  it('shows lessons, commitments, free time and the clash for each day', () => {
-    renderApp('/schedule', { students: [yusuf], groups: [group()], commitments: [sheikh] }, { now: NOW })
-    const sat = screen.getByRole('listitem', { name: 'السبت' })
-    expect(sat).toHaveTextContent('يوسف')
-    expect(sat).toHaveTextContent('تسميع على الشيخ')
-    expect(sat).toHaveTextContent('تعارض')
-    expect(within(sat).getByRole('button', { name: 'فاضي ٢:٠٠ م – ٣:٠٠ م' })).toBeInTheDocument()
-    // The clash box says what clashes when tapped.
-    fireEvent.click(screen.getByRole('button', { name: /تعارض/ }))
-    expect(screen.getByRole('region', { name: 'التعارضات' })).toHaveTextContent('السبت: يوسف')
-    expect(screen.getByRole('region', { name: 'التعارضات' })).toHaveTextContent('تسميع على الشيخ')
-    expect(screen.getByRole('link', { name: /📌 التزاماتي/ })).toHaveAttribute('href', '/commitments')
+describe('الجدول', () => {
+  const SAT = '/schedule?v=day&d=2026-11-28'
+  const open = async (item: string) => {
+    await userEvent.click(screen.getByRole('button', { name: 'خيارات الجدول' }))
+    await userEvent.click(screen.getByRole('button', { name: item }))
+  }
+
+  it("shows a real day: its lessons, commitments, free time and the clash", () => {
+    renderApp(SAT, { students: [yusuf], groups: [group()], commitments: [sheikh] }, { now: NOW })
+    const day = screen.getByRole('list', { name: 'السبت، ٢٨ نوفمبر، بكرة' })
+    expect(within(day).getByRole('link', { name: /يوسف/ })).toHaveAttribute('href', '/lessons/g1/2026-11-28')
+    expect(within(day).getByRole('link', { name: /يوسف/ })).toHaveTextContent('تعارض')
+    expect(within(day).getByRole('link', { name: /تسميع على الشيخ/ })).toHaveAttribute('href', '/commitments/k1')
+    expect(within(day).getByRole('link', { name: 'حصة جديدة ٢:٠٠ م لـ ٣:٠٠ م' })).toHaveAttribute('href', '/groups/new?day=6&time=14:00')
+    expect(screen.getByText(/حصة واحدة، ساعة، .*تعارض/)).toBeInTheDocument()
   })
 
-  it('turns a free time into a new group or commitment', async () => {
-    renderApp('/schedule', { students: [yusuf], groups: [group()] }, { now: NOW })
-    const sat = screen.getByRole('listitem', { name: 'السبت' })
-    await userEvent.click(within(sat).getByRole('button', { name: 'فاضي ٤:٠٠ م – ١١:٠٠ م' }))
-    expect(within(sat).getByRole('link', { name: 'اعمل حلقة هنا' })).toHaveAttribute('href', '/groups/new?day=6&time=16:00')
-    await userEvent.click(within(sat).getByRole('link', { name: 'التزام هنا' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'التزام جديد' })).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'السبت' })).toBeChecked()
-    expect(screen.getByLabelText('من السبت')).toHaveValue('16:00')
+  it('shows only what is chosen, and remembers it', async () => {
+    localStorage.removeItem('noor-schedule-hide')
+    renderApp(SAT, { students: [yusuf], groups: [group()], commitments: [sheikh] }, { now: NOW })
+    const show = screen.getByRole('group', { name: 'اعرض' })
+    await userEvent.click(within(show).getByRole('button', { name: /تسميع على شيخ/ }))
+    await userEvent.click(within(show).getByRole('button', { name: /الوقت الفاضي/ }))
+    const day = screen.getByRole('list', { name: 'السبت، ٢٨ نوفمبر، بكرة' })
+    expect(day).not.toHaveTextContent('الشيخ')
+    expect(day).not.toHaveTextContent('فاضي')
+    expect(day).toHaveTextContent('يوسف')
+    expect(JSON.parse(localStorage.getItem('noor-schedule-hide')!)).toEqual(['sheikh', 'free'])
+    localStorage.removeItem('noor-schedule-hide')
+  })
+
+  it('the week: a lesson opens, a day opens the day view, and the view is remembered', async () => {
+    localStorage.removeItem('noor-schedule-v2')
+    renderApp('/schedule?v=week&d=2026-11-28', { students: [yusuf], groups: [group()], commitments: [sheikh] }, { now: NOW })
+    expect(screen.getByRole('link', { name: 'يوسف ٣:٠٠ م' })).toHaveAttribute('href', '/lessons/g1/2026-11-28')
+    await userEvent.click(screen.getByRole('button', { name: 'السبت، ٢٨ نوفمبر' }))
+    expect(screen.getByRole('list', { name: 'السبت، ٢٨ نوفمبر، بكرة' })).toBeInTheDocument()
+    expect(localStorage.getItem('noor-schedule-v2')).toBe('day')
+    await userEvent.click(screen.getByRole('button', { name: 'قايمة' }))
+    expect(screen.getByRole('region', { name: 'السبت، ٢٨ نوفمبر، بكرة' })).toHaveTextContent('يوسف')
+    localStorage.removeItem('noor-schedule-v2')
+  })
+
+  it('lists lessons not recorded, and lessons not made up, even «من غير تعويض»', async () => {
+    const cancelled = group({ startDate: '2026-11-20', exceptions: { '2026-11-21': { type: 'cancel', by: 'teacher' } } })
+    const thursday = group({ id: 'g2', startDate: '2026-11-26', slots: [{ weekday: 4, time: '15:00' }] })
+    const { repos } = renderApp('/schedule?v=day', { students: [yusuf], groups: [cancelled, thursday] }, { now: NOW })
+    await userEvent.click(screen.getByRole('button', { name: 'ناقص تسجيل ١' }))
+    const missed = screen.getByRole('region', { name: 'ناقص تسجيل' })
+    expect(missed).toHaveTextContent('الخميس، ٢٦ نوفمبر')
+    await userEvent.click(within(missed).getByRole('button', { name: 'حضر' }))
+    expect(repos.sessions.all().find((x) => x.id === 'g2_2026-11-26')?.attendance.y1.status).toBe('p')
+
+    await userEvent.click(screen.getByRole('button', { name: 'حصص ماتعوضتش ١' }))
+    const owed = screen.getByRole('region', { name: 'حصص ماتعوضتش' })
+    expect(owed).toHaveTextContent('عليك تعويض')
+    expect(owed).toHaveTextContent('انت لغيتها، السبت، ٢١ نوفمبر')
+    expect(within(owed).getByRole('link', { name: 'حدد موعد تعويض يوسف' })).toHaveAttribute('href', '/reschedule?mode=move&group=g1&date=2026-11-21')
+  })
+
+  it('an أجازة over days cancels its lessons, keeps them owed, offers a message per family, and can be taken off', async () => {
+    const { repos } = renderApp(SAT, { students: [{ ...yusuf, guardianPhone: '01012345678' }], groups: [group()] }, { now: NOW })
+    await userEvent.click(screen.getByRole('button', { name: 'إضافة' }))
+    await userEvent.click(screen.getByRole('button', { name: 'أجازة (يوم أو أكتر)' }))
+    fireEvent.change(screen.getByLabelText('أول يوم في الأجازة'), { target: { value: '2026-11-28' } })
+    fireEvent.change(screen.getByLabelText('آخر يوم في الأجازة'), { target: { value: '2026-11-30' } })
+    expect(screen.getByText(/هيتلغى حصة واحدة/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'احفظ الأجازة' }))
+    expect(repos.groups.all()[0].exceptions['2026-11-28']).toEqual({ type: 'cancel', by: 'teacher' })
+    expect(repos.profileNow().daysOff).toEqual([{ from: '2026-11-28', to: '2026-11-30' }])
+    const wa = decodeURIComponent(screen.getByRole('link', { name: 'ابعت على واتساب' }).getAttribute('href')!)
+    expect(wa).toContain('wa.me/2')
+    expect(wa).toContain('عندي أجازة')
+    await userEvent.click(screen.getByRole('button', { name: 'قفل' }))
+
+    expect(screen.getByText('أجازة')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /يوسف/ })).toHaveTextContent('انت لغيتها')
+    expect(screen.getByRole('button', { name: 'حصص ماتعوضتش ١' })).toBeInTheDocument()
+
+    await open('ساعات الشغل والأجازات الثابتة')
+    await userEvent.click(within(screen.getByRole('region', { name: 'الأجازات' })).getByRole('button', { name: 'شيلها' }))
+    expect(repos.groups.all()[0].exceptions).toEqual({})
+    expect(repos.profileNow().daysOff).toEqual([])
   })
 
   it('adds a weekly commitment and warns about a clash', async () => {
@@ -60,11 +119,13 @@ describe('جدولي', () => {
     expect(repos.commitments.all()).toEqual([expect.objectContaining({ name: 'الشغل', kind: 'work', slots: [{ weekday: 6, from: '14:00', to: '16:00' }], remindMinutes: 30 })])
   })
 
-  it('marks a day off and keeps commitments out of the free-time message', async () => {
+  it('marks a weekly day off and keeps commitments out of the free-time message', async () => {
     const { repos } = renderApp('/schedule', { students: [yusuf], groups: [group()], commitments: [sheikh] }, { now: NOW })
-    await userEvent.click(screen.getByText('ساعات الحصص والإجازات'))
-    await userEvent.selectOptions(screen.getByLabelText('إجازة الجمعة'), 'إجازة من الحصص بس')
+    await open('ساعات الشغل والأجازات الثابتة')
+    await userEvent.selectOptions(screen.getByLabelText('أجازة الجمعة'), 'أجازة من الحصص بس')
     expect(repos.profileNow().workDays).toEqual({ 5: null })
+    await userEvent.click(screen.getByRole('button', { name: 'قفل' }))
+    await open('ابعت مواعيدك الفاضية')
     const wa = decodeURIComponent(screen.getByRole('link', { name: 'إرسال بواتساب' }).getAttribute('href')!)
     expect(wa).toContain('*الجمعة*: إجازة')
     expect(wa).not.toContain('الشيخ')
@@ -81,42 +142,21 @@ describe('جدولي', () => {
 
   it('a day off from work frees the work time and keeps the lessons; undoing it brings the work back', async () => {
     const job: Commitment = { id: 'j', name: 'الشركة', kind: 'work', slots: [{ weekday: 6, from: '16:00', to: '20:00' }], remindMinutes: 30 }
-    const { repos } = renderApp('/schedule', { students: [yusuf], groups: [group()], commitments: [job] }, { now: NOW })
-    const sat = screen.getByRole('listitem', { name: 'السبت' })
-    expect(sat).toHaveTextContent('الشركة')
-    await userEvent.selectOptions(screen.getByLabelText('إجازة السبت'), 'إجازة من الشغل بس')
+    const { repos } = renderApp(SAT, { students: [yusuf], groups: [group()], commitments: [job] }, { now: NOW })
+    const day = () => screen.getByRole('list', { name: 'السبت، ٢٨ نوفمبر، بكرة' })
+    expect(day()).toHaveTextContent('الشركة')
+    await open('ساعات الشغل والأجازات الثابتة')
+    await userEvent.selectOptions(screen.getByLabelText('أجازة السبت'), 'أجازة من الشغل بس')
     expect(repos.profileNow()).toMatchObject({ jobDaysOff: [6], workDays: {} })
-    expect(sat).not.toHaveTextContent('الشركة')
-    expect(sat).toHaveTextContent('يوسف')
-    expect(sat).toHaveTextContent('إجازة من الشغل')
-    expect(within(sat).getByRole('button', { name: 'فاضي ٤:٠٠ م – ١١:٠٠ م' })).toBeInTheDocument()
-    await userEvent.selectOptions(screen.getByLabelText('إجازة السبت'), 'إجازة من الشغل والحصص')
+    expect(day()).not.toHaveTextContent('الشركة')
+    expect(day()).toHaveTextContent('يوسف')
+    expect(within(day()).getByRole('link', { name: 'حصة جديدة ٤:٠٠ م لـ ١١:٠٠ م' })).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('أجازة السبت'), 'أجازة من الشغل والحصص')
     expect(repos.profileNow()).toMatchObject({ jobDaysOff: [6], workDays: { 6: null } })
-    expect(within(sat).queryByRole('button', { name: /^فاضي/ })).not.toBeInTheDocument()
-    await userEvent.selectOptions(screen.getByLabelText('إجازة السبت'), 'مش إجازة')
-    expect(sat).toHaveTextContent('الشركة')
+    expect(day()).not.toHaveTextContent('فاضي')
+    await userEvent.selectOptions(screen.getByLabelText('أجازة السبت'), 'مش أجازة')
+    expect(day()).toHaveTextContent('الشركة')
     expect(repos.commitments.all()[0].slots).toHaveLength(1)
-  })
-
-  it('offers other looks, remembers the choice, and shows what was tapped', async () => {
-    localStorage.removeItem('noor-schedule-view')
-    renderApp('/schedule', { students: [yusuf], groups: [group()], commitments: [sheikh] }, { now: NOW })
-    expect(screen.getByRole('button', { name: 'البطاقات' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(screen.getByRole('button', { name: 'شبكة' }))
-    await userEvent.click(screen.getByRole('button', { name: 'يوسف ٣:٠٠ م – ٤:٠٠ م، تعارض' }))
-    const details = screen.getByRole('region', { name: 'تفاصيل المعاد' })
-    expect(details).toHaveTextContent('تعارض مع تسميع على الشيخ')
-    expect(within(details).getByRole('link', { name: 'افتح الحلقة' })).toHaveAttribute('href', '/groups/g1')
-    await userEvent.click(screen.getByRole('button', { name: 'يوم بيوم' }))
-    // Opens on today, Friday.
-    expect(screen.getByRole('region', { name: 'الجمعة' })).toBeInTheDocument()
-    await userEvent.click(within(screen.getByRole('group', { name: 'اختيار اليوم' })).getByRole('button', { name: /سبت/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'فاضي ٤:٣٠ م – ١١:٠٠ م' }))
-    expect(screen.getByRole('link', { name: 'اعمل حلقة هنا' })).toHaveAttribute('href', '/groups/new?day=6&time=16:30')
-    await userEvent.click(screen.getByRole('button', { name: 'قايمة' }))
-    expect(within(screen.getByRole('listitem', { name: 'السبت' })).getByRole('link', { name: /يوسف/ })).toHaveAttribute('href', '/groups/g1')
-    expect(localStorage.getItem('noor-schedule-view')).toBe('list')
-    localStorage.removeItem('noor-schedule-view')
   })
 
   it('hides work on Today on a day off from work, but not other commitments', () => {

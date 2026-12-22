@@ -27,7 +27,9 @@ const NOW = new Date(2026, 10, 27, 10, 0)
 describe('Groups', () => {
   it('the old groups page opens the schedule, which lists the groups', async () => {
     renderApp('/groups', { students: [yusuf], groups: [group()] }, { now: NOW })
-    expect(screen.getByRole('heading', { level: 1, name: 'جدولي' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'الجدول' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'خيارات الجدول' }))
+    await userEvent.click(screen.getByRole('button', { name: 'كل الحلقات' }))
     expect(within(screen.getByRole('list', { name: 'الحلقات' })).getByRole('link', { name: /يوسف/ })).toHaveAttribute('href', '/groups/g1')
   })
 

@@ -76,7 +76,9 @@ describe('نقل حصة وتغيير موعد', () => {
     fireEvent.change(screen.getByLabelText('يبدأ من'), { target: { value: '2027-01-01' } })
     await userEvent.click(screen.getByRole('button', { name: 'غيّر الموعد' }))
     expect(repos.groups.all()).toHaveLength(3)
-    // Back on the schedule: Yusuf is one row, with the new time coming.
+    // Back on the schedule, all the groups: Yusuf is one row, with the new time coming.
+    await userEvent.click(await screen.findByRole('button', { name: 'خيارات الجدول' }))
+    await userEvent.click(screen.getByRole('button', { name: 'كل الحلقات' }))
     const rows = within(await screen.findByRole('list', { name: 'الحلقات' })).getAllByRole('link', { name: /يوسف/ })
     expect(rows).toHaveLength(1)
     expect(rows[0]).toHaveTextContent('← من الجمعة، ١ يناير: الاثنين')

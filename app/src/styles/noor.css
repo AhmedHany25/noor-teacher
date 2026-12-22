@@ -1427,3 +1427,95 @@ html:root[data-look="paper"] .td-lab, html:root[data-look="paper"] .td-label { f
 .mushaf-legend i { display: inline-block; width: 1.1rem; height: 0.75rem; margin-inline-end: 0.3rem; vertical-align: middle; border-radius: 3px 3px 0 0; }
 .mushaf-legend .lg-now { background: #d64541; }
 .mushaf-legend .lg-old { background: color-mix(in srgb, var(--mistake) 14%, transparent); box-shadow: inset 0 -3px 0 var(--mistake); }
+
+/* ===== الجدول: real days, four views, what to show, and what is still owed ===== */
+.schedule-screen { --sk-lesson: var(--emerald); --sk-sheikh: #6d5bd0; --sk-work: #2f6fb3; --sk-study: #b36b1f; --sk-personal: #8a5a7a; --sk-other: #6b7280; --sk-free: var(--emerald); }
+html[data-theme='dark'] .schedule-screen { --sk-sheikh: #a99bf0; --sk-work: #7fb0e6; --sk-study: #e0a35c; --sk-personal: #d29ac0; --sk-other: #a8aeb8; }
+.schedule-screen .sched-views { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; gap: 0.25rem; padding: 0.25rem; margin: 0 0 0.6rem; border-radius: var(--radius-control); background: color-mix(in srgb, var(--ink) 6%, var(--surface)); }
+.schedule-screen .sched-views .segment-btn { min-height: 2.6rem; border: 0; border-radius: calc(var(--radius-control) - 4px); background: none; color: var(--ink-muted); font: 600 0.92rem var(--font-ui); cursor: pointer; }
+.schedule-screen .sched-views .segment-btn[aria-pressed="true"] { background: var(--emerald); color: var(--on-emerald); }
+.sched-show { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-bottom: 0.6rem; font-size: 0.85rem; color: var(--ink-muted); }
+.sched-chip {
+  min-height: 2.2rem;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--sk) 45%, var(--line));
+  background: var(--surface);
+  color: var(--ink-muted);
+  font: 600 0.82rem var(--font-ui);
+  cursor: pointer;
+}
+.sched-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--sk) 14%, var(--surface)); color: var(--ink); }
+.sk-lesson { --sk: var(--sk-lesson); } .sk-sheikh { --sk: var(--sk-sheikh); } .sk-teacher { --sk: var(--sk-sheikh); } .sk-work { --sk: var(--sk-work); }
+.sk-study { --sk: var(--sk-study); } .sk-personal { --sk: var(--sk-personal); } .sk-other { --sk: var(--sk-other); } .sk-free { --sk: var(--sk-free); }
+.sched-alerts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.7rem; }
+.sched-alert { min-height: 2.4rem; padding: 0 0.9rem; border-radius: var(--radius-pill); border: 1px solid color-mix(in srgb, var(--warm-text) 35%, transparent); background: var(--warm); color: var(--warm-text); font: 700 0.85rem var(--font-ui); cursor: pointer; }
+.sched-alert[aria-pressed="true"] { background: var(--emerald); border-color: var(--emerald); color: var(--on-emerald); }
+.sched-nav { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.5rem; }
+.schedule-screen .sched-nav .icon-btn { width: 2.75rem; min-width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 1.4rem; display: grid; place-items: center; cursor: pointer; }
+.sched-nav-label { border: 0; background: none; color: var(--ink); font: 700 1rem var(--font-display); cursor: pointer; min-height: 2.75rem; }
+.sched-sum { margin: 0.35rem 0 0.6rem; }
+.sched-list { list-style: none; margin: 0 0 0.75rem; padding: 0; overflow: hidden; }
+.sched-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.85rem; border-inline-start: 4px solid var(--sk, transparent); }
+.sched-list > .sched-row + .sched-row { border-top: 1px solid var(--line); }
+.sched-row > a, .sched-row > span, .sched-row > div:first-child { flex: 1; min-width: 0; display: grid; gap: 0.1rem; color: var(--ink); text-decoration: none; }
+.sched-row small { color: var(--ink-muted); font-size: 0.8rem; }
+.sched-row.sk-commit, .sched-row:not(.sk-lesson):not(.sk-free) b { color: var(--ink); }
+.sched-row:not(.sk-lesson):not(.sk-free):not(.sched-owed) { background: color-mix(in srgb, var(--sk, transparent) 8%, var(--surface)); }
+.sched-row.sk-free { background: color-mix(in srgb, var(--emerald) 7%, var(--surface)); }
+.sched-row.sk-free b { color: var(--emerald-strong); font-weight: 600; font-size: 0.9rem; }
+.sched-add { color: var(--emerald-strong); font-weight: 700; text-decoration: none; white-space: nowrap; min-height: 2.4rem; display: grid; place-items: center; padding: 0 0.4rem; }
+.sched-row.is-cancelled b { text-decoration: line-through; color: var(--ink-muted); }
+.sched-row.is-clash { border-inline-start-color: var(--red); }
+.sched-row.is-clash small { color: var(--red); }
+.sched-row:has(.sched-att) { flex-wrap: wrap; }
+.sched-att { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; width: 100%; }
+.sched-att .btn { min-height: 2.6rem; }
+.sched-empty { padding: 1rem 0.85rem; color: var(--ink-muted); }
+.sched-off { margin-bottom: 0.6rem; }
+.sched-owed .log-tag { justify-self: start; }
+.sched-list-day h2 { margin: 0.8rem 0 0.35rem; font: 700 0.95rem var(--font-display); }
+.sched-list-day h2 button { border: 0; background: none; color: var(--ink); font: inherit; padding: 0; cursor: pointer; }
+.sched-settings .workday-list { list-style: none; padding: 0; display: grid; gap: 0.6rem; }
+.sched-settings .workday-list li { display: grid; gap: 0.3rem; }
+.sched-notes { padding-inline-start: 1.1rem; }
+
+.week-grid { margin-bottom: 0.75rem; }
+.wg-head, .wg-body { display: grid; grid-template-columns: 1.4rem repeat(7, minmax(0, 1fr)); gap: 2px; }
+.wg-head button { border: 0; background: none; color: var(--ink-muted); font: 600 0.72rem/1.2 var(--font-ui); display: grid; justify-items: center; padding: 0.2rem 0; border-radius: 10px; cursor: pointer; }
+.wg-head button b { font-size: 0.85rem; color: var(--ink); }
+.wg-head button.is-today { background: var(--emerald); color: var(--on-emerald); }
+.wg-head button.is-today b { color: var(--on-emerald); }
+.wg-body { height: calc(var(--hours) * 2.9rem); }
+.wg-hours { display: grid; grid-template-rows: repeat(var(--hours), 1fr); font-size: 0.68rem; color: var(--ink-muted); }
+.wg-day { position: relative; background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px calc(100% / var(--hours))); border-radius: 6px; }
+.wg-day.is-off { background: color-mix(in srgb, var(--red) 10%, transparent); }
+.wg-off { position: absolute; top: 0.2rem; inset-inline: 0; text-align: center; font-size: 0.68rem; color: var(--red); }
+.wg-item {
+  position: absolute;
+  inset-inline: 1px;
+  min-height: 1.4rem;
+  overflow: hidden;
+  border-radius: 6px;
+  padding: 0.1rem 0.15rem;
+  background: color-mix(in srgb, var(--sk) 16%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--sk) 40%, transparent);
+  color: var(--ink);
+  font: 600 0.66rem/1.25 var(--font-ui);
+  text-align: center;
+  text-decoration: none;
+}
+.wg-item.is-cancelled { text-decoration: line-through; opacity: 0.55; }
+.wg-item.is-clash { background: color-mix(in srgb, var(--red) 16%, var(--surface)); border-color: var(--red); }
+
+.month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 0.75rem; }
+.mg-name { text-align: center; font-size: 0.72rem; color: var(--ink-muted); padding-bottom: 0.2rem; }
+.mg-day { min-width: 0; position: relative; aspect-ratio: 1 / 1.05; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); display: grid; align-content: start; justify-items: center; gap: 0.1rem; padding: 0.3rem 0 0; cursor: pointer; font-family: var(--font-ui); }
+.mg-day b { font-size: 0.85rem; }
+.mg-day small { font-size: 0.7rem; padding: 0 0.35rem; border-radius: 999px; background: var(--emerald-soft); color: var(--emerald-strong); font-weight: 700; }
+.mg-day i { position: absolute; bottom: 0.3rem; width: 5px; height: 5px; border-radius: 50%; background: var(--sk-sheikh); }
+.mg-day.is-today { border: 2px solid var(--emerald); }
+.mg-day.is-off { background: color-mix(in srgb, var(--red) 10%, var(--surface)); }
+.mg-day.is-off small { background: none; color: var(--red); }
+.mg-day.is-clash { box-shadow: inset 0 0 0 1px var(--red); }
+.sched-row > a.btn, .sched-row > button.btn { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 2.6rem; padding: 0 0.9rem; }

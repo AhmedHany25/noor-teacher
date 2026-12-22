@@ -1,3 +1,4 @@
+import type { DaysOff } from '../domain/dayPlan'
 import type { NoteKind } from '../domain/tajweed'
 import type { Academy, AcademyInput } from '../domain/academy'
 import type { Session, SessionInput } from '../domain/attendance'
@@ -70,6 +71,8 @@ export type Profile = {
   jobDaysOff?: Weekday[]
   /** Shortest gap counted as free time, in minutes. */
   minFreeGap?: number
+  /** «أجازة» stretches: no lessons and no free time from one date to another. */
+  daysOff?: DaysOff[]
   /** The teacher asked for a test notification at this time (ms); the sender delivers it and clears it. */
   testPushAt?: number
   /** Google calendars the sender fills, so the phone rings without internet. */

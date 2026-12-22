@@ -68,11 +68,12 @@ describe('a student who stops', () => {
   })
 
   it('who stopped before keeps the time until the teacher frees it from «جدولي»', async () => {
-    const { repos } = renderApp('/schedule', { students: [s('x', 'يوسف', { status: 'left' })], groups: [g('g1', ['x'])] }, { now: NOW })
+    const { repos } = renderApp('/schedule?v=week&d=2026-12-05', { students: [s('x', 'يوسف', { status: 'left' })], groups: [g('g1', ['x'])] }, { now: NOW })
     expect(repos.groups.all()[0].endDate).toBeUndefined()
     await userEvent.click(screen.getByRole('button', { name: 'فضّي المواعيد دي' }))
     expect(repos.groups.all()[0].endDate).toBe('2026-11-26')
-    expect(screen.getByRole('listitem', { name: 'السبت' })).not.toHaveTextContent('يوسف')
+    // Next week has no lesson for him any more.
+    expect(screen.queryByRole('link', { name: /يوسف/ })).not.toBeInTheDocument()
   })
 
   it('removed from a shared group, keeps the attendance of old lessons when they are edited', async () => {
