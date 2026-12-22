@@ -57,7 +57,7 @@ export function GamePlayScreen() {
       </section>
     )
   }
-  if (!quran || loading) return <Loading failed={failed} />
+  if (!quran || loading || setup.loading) return <Loading failed={failed} />
   return <GameView key={`${info.id}?${setup.query}`} info={info} setup={setup} quran={quran} content={content} />
 }
 
@@ -116,7 +116,7 @@ export function GameSeriesScreen() {
       </section>
     )
   }
-  if (!quran || loading) return <Loading failed={failed} />
+  if (!quran || loading || base.loading) return <Loading failed={failed} />
   if (current && session) {
     return <GameView key={`${round}-${step}`} info={current} setup={{ ...base, session }} quran={quran} content={content} />
   }

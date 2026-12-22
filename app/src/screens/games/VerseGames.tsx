@@ -14,14 +14,14 @@ export function OrderGame({ info, setup, quran }: { info: GameInfo; setup: GameS
 }
 
 function OrderRound({ info, setup, quran, onAgain }: { info: GameInfo; setup: GameSetup; quran: QuranText; onAgain: () => void }) {
-  const [tasks] = useState<OrderTask[]>(() => orderTasks(quran, setup.surahs, Math.random, Math.min(setup.count, 10)))
+  const [tasks] = useState<OrderTask[]>(() => orderTasks(quran, setup.surahs, Math.random, Math.min(setup.count, 10), setup.places))
   const [i, setI] = useState(0)
   const [placed, setPlaced] = useState<number[]>([])
   const [wrong, setWrong] = useState(0)
   const [shake, setShake] = useState<number>()
   const [saved, setSaved] = useState(false)
   const { score, review, add } = useScore()
-  const fb = useFeedback()
+  const fb = useFeedback(setup.style)
   const finish = useFinish(info, setup)
   const t = tasks[i]
 
@@ -113,10 +113,16 @@ const firstLetter = (w: string) => w.match(/^[ء-يٱ][ً-ٰٕ]*/)?.[0] ?? w[0]
  * only the first letter of each word. Each «أحسنت» is a star.
  */
 export function EraseGame({ info, setup, quran }: { info: GameInfo; setup: GameSetup; quran: QuranText }) {
-  const [s, setS] = useState(setup.surahs[0] ?? 1)
+  // Start on the lesson's first ayahs when they were chosen, else the first surah's start.
+  const start = setup.places[0]
+  const [s, setS] = useState(start?.s ?? setup.surahs[0] ?? 1)
   const n = ayahCount(s)
-  const [from, setFrom] = useState(1)
-  const [to, setTo] = useState(Math.min(n, 7))
+  const [from, setFrom] = useState(start?.a ?? 1)
+  const [to, setTo] = useState(() => {
+    const f = start?.a ?? 1
+    const inSame = setup.places.filter((p) => p.s === s && p.a >= f).map((p) => p.a)
+    return Math.min(n, f + 6, inSame.length ? Math.max(...inSame) : n)
+  })
   const words = useMemo(() => {
     const out: { a: number; text: string }[] = []
     for (let a = from; a <= to; a++) for (const w of ayahWords(quran, s, a)) out.push({ a, text: w.text })
@@ -128,7 +134,7 @@ export function EraseGame({ info, setup, quran }: { info: GameInfo; setup: GameS
   const [step, setStep] = useState(3)
   const [stars, setStars] = useState(0)
   const [finished, setFinished] = useState<boolean | null>(null)
-  const fb = useFeedback()
+  const fb = useFeedback(setup.style)
   const finish = useFinish(info, setup)
 
   function change(next: Set<number>) {

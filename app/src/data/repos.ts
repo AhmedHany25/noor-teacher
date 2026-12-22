@@ -1,3 +1,5 @@
+import type { CelebSettings } from '../domain/celebrations'
+import type { GameId } from '../domain/gameCatalog'
 import type { DaysOff } from '../domain/dayPlan'
 import type { NoteKind } from '../domain/tajweed'
 import type { Academy, AcademyInput } from '../domain/academy'
@@ -85,6 +87,10 @@ export type Profile = {
   noteKinds?: NoteKind[]
   /** The ready-made games content was loaded once (so deleted items do not come back). */
   gameSeeded?: boolean
+  /** What the student sees after an answer in a game (see domain/celebrations). */
+  celebrations?: CelebSettings
+  /** Games the teacher plays often together, started with one tap (named). */
+  gamePresets?: { name: string; games: GameId[] }[]
 }
 
 /** When a student reminder was sent, users/{uid}/studentReminders/{key}. */

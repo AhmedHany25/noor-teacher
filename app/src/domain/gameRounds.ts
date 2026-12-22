@@ -19,11 +19,8 @@ const ar = (n: number) => String(n).replace(/[0-9]/g, (d) => AR[Number(d)])
 export type OrderTask = { s: number; a: number; words: string[]; shuffled: string[] }
 
 /** «رتّب الآية»: ayahs of 3+ words (the first eight words of long ones), shuffled. */
-export function orderTasks(q: QuranText, surahs: number[], rng: Rng, count = 6): OrderTask[] {
-  const places = shuffle(
-    surahs.flatMap((s) => Array.from({ length: ayahCount(s) }, (_, i) => ({ s, a: i + 1 }))),
-    rng,
-  )
+export function orderTasks(q: QuranText, surahs: number[], rng: Rng, count = 6, only?: { s: number; a: number }[]): OrderTask[] {
+  const places = shuffle(only?.length ? only : surahs.flatMap((s) => Array.from({ length: ayahCount(s) }, (_, i) => ({ s, a: i + 1 }))), rng)
   const out: OrderTask[] = []
   for (const p of places) {
     if (out.length >= count) break

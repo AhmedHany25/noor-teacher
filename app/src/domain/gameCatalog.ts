@@ -2,7 +2,7 @@
 import type { ContentKind } from './gameContent'
 import { QUIZ_ORDER, QUIZ_TYPES, type QuizType } from './quiz'
 
-export type GameId = QuizType | 'order' | 'erase' | 'pic' | 'match' | 'situation'
+export type GameId = QuizType | 'weak' | 'order' | 'erase' | 'pic' | 'match' | 'situation'
 
 export type GameInfo = {
   id: GameId
@@ -40,6 +40,9 @@ export const GAME_GROUPS: { title: string; hint: string; games: GameInfo[] }[] =
   },
 ]
 
-export const ALL_GAMES: GameInfo[] = GAME_GROUPS.flatMap((g) => g.games)
+/** «من غلطاته»: the ayahs the student got wrong in recitation, the most repeated first. */
+export const WEAK_GAME: GameInfo = { id: 'weak', title: 'من غلطاته', icon: '🎯', hint: 'الآيات اللي غلط فيها في التسميع، الأكتر تكرار الأول', choice: false }
+
+export const ALL_GAMES: GameInfo[] = [WEAK_GAME, ...GAME_GROUPS.flatMap((g) => g.games)]
 
 export const gameInfo = (id: string): GameInfo | undefined => ALL_GAMES.find((g) => g.id === id)

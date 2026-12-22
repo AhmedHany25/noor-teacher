@@ -241,12 +241,21 @@ function one(type: QuizType, q: QuranText, surahs: number[], s: number, a: numbe
   }
 }
 
-/** `count` questions of one type from the chosen surahs (whole surahs), never the same place twice. */
-export function quizQuestions(type: QuizType, q: QuranText, surahs: number[], rng: Rng, count = 10): Question[] {
-  const surahLevel = type === 'edge' || type === 'nameb' || type === 'namea' || type === 'cnt' || type === 'namef'
-  const places = surahLevel ? surahs.map((s) => ({ s, a: 1 })) : surahs.flatMap((s) => Array.from({ length: ayahCount(s) }, (_, i) => ({ s, a: i + 1 })))
+/** Questions about a whole surah rather than one ayah. */
+export const isSurahLevel = (type: QuizType): boolean => type === 'edge' || type === 'nameb' || type === 'namea' || type === 'cnt' || type === 'namef'
+
+/**
+ * `count` questions of one type, never the same place twice: from the chosen surahs (whole surahs),
+ * or only from `only` (the lesson's ayahs) when given. `ordered` keeps the order of `only` (weak places first).
+ */
+export function quizQuestions(type: QuizType, q: QuranText, surahs: number[], rng: Rng, count = 10, only?: { s: number; a: number }[], ordered = false): Question[] {
+  const places = isSurahLevel(type)
+    ? surahs.map((s) => ({ s, a: 1 }))
+    : only?.length
+      ? only
+      : surahs.flatMap((s) => Array.from({ length: ayahCount(s) }, (_, i) => ({ s, a: i + 1 })))
   const out: Question[] = []
-  for (const p of shuffle(places, rng)) {
+  for (const p of ordered ? places : shuffle(places, rng)) {
     if (out.length >= count) break
     const x = one(type, q, surahs, p.s, p.a, rng)
     if (x) out.push(x)

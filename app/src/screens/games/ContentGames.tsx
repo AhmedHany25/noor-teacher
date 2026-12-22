@@ -54,7 +54,7 @@ function PicRound({ info, setup, content, onAgain }: { info: GameInfo; setup: Ga
   const [picked, setPicked] = useState<string>()
   const [hint, setHint] = useState(false)
   const [shown, setShown] = useState(false)
-  const fb = useFeedback()
+  const fb = useFeedback(setup.style)
   const tap = setup.mode === 'tap'
   if (!r.items.length) return <NoContent info={info} setup={setup} />
   if (r.over) return setup.session ? null : <ResultAgain info={info} setup={setup} r={r} onAgain={onAgain} />
@@ -148,7 +148,7 @@ function MatchRoundView({ info, setup, content, onAgain }: { info: GameInfo; set
   const [done, setDone] = useState<string[]>([])
   const [missed, setMissed] = useState<string[]>([])
   const [flash, setFlash] = useState<string>()
-  const fb = useFeedback()
+  const fb = useFeedback(setup.style)
   if (!r.items.length) return <NoContent info={info} setup={setup} />
   if (r.over) return setup.session ? null : <ResultAgain info={info} setup={setup} r={r} onAgain={onAgain} />
   const x = r.items[r.i]
@@ -247,7 +247,7 @@ function SituationRound({
 }) {
   const r = useRound<SituationQuestion>(info, setup, () => situationQuestions(contentFor(content, 'situation', setup.surahs), Math.random, setup.count))
   const [picked, setPicked] = useState<string>()
-  const fb = useFeedback()
+  const fb = useFeedback(setup.style)
   if (!r.items.length) return <NoContent info={info} setup={setup} />
   if (r.over) return setup.session ? null : <ResultAgain info={info} setup={setup} r={r} onAgain={onAgain} />
   const x = r.items[r.i]

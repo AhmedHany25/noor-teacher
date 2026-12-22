@@ -20,6 +20,8 @@ export type Student = {
   rate?: number // overrides the academy's rate
   level?: string
   age?: number
+  /** How games look for this student: «صغير» (big celebrations, tapping) or «كبير». Unset: by age. */
+  playStyle?: PlayStyle
   notes?: string
   status: StudentStatus
   createdAt: number
@@ -168,4 +170,12 @@ export function validateStudent(input: StudentInput): StudentErrors {
   if (input.rate !== undefined && !(Number.isFinite(input.rate) && input.rate >= 0)) e.rate = 'السعر لازم يكون رقمًا موجبًا.'
   if (input.age !== undefined && !(Number.isInteger(input.age) && input.age >= 3 && input.age <= 99)) e.age = 'العمر بين ٣ و٩٩ سنة.'
   return e
+}
+
+export type PlayStyle = 'kid' | 'big'
+
+/** The student's play style: as the teacher set it, else «صغير» under 10 years old. */
+export function playStyleOf(st?: { playStyle?: PlayStyle; age?: number }): PlayStyle {
+  if (st?.playStyle) return st.playStyle
+  return st?.age !== undefined && st.age < 10 ? 'kid' : 'big'
 }

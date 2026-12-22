@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import { useAuth } from '../auth/auth'
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useNotifications, useProfile } from '../data/data'
 import { useClashes } from '../data/useClashes'
 import { isRead } from '../data/notifyRead'
@@ -94,9 +94,12 @@ export function TopIcons() {
 }
 
 export function AppShell() {
+  const { pathname } = useLocation()
+  // A game takes the whole screen (shared on Zoom): no navigation bars around it.
+  const playing = /^\/games\/(?!content)[^/]+/.test(pathname)
   useScrollMemory()
   return (
-    <div className="shell">
+    <div className={`shell${playing ? ' shell-play' : ''}`}>
       <nav className="nav" aria-label="التنقل الرئيسي">
         <div className="nav-brand">
           <img src="/pwa-64x64.png" alt="" />

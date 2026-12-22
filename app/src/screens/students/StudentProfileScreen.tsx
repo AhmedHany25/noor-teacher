@@ -1,3 +1,4 @@
+import type { Session } from '../../domain/attendance'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { MoreIcon, WhatsAppIcon } from '../../components/icons'
@@ -169,6 +170,8 @@ export function StudentProfileScreen() {
           )}
 
           <MemoMap map={map} task={task?.memorize ? new Set(map.filter((x) => x.state === 'learning').map((x) => x.s)) : new Set()} juz={juz} onJuz={setJuz} onPick={setPicked} />
+
+          <GamesResults student={s} sessions={sessions} />
 
           <Link className="card stu-money" to={`/mistakes?student=${s.id}`}>
             <span>
@@ -463,5 +466,61 @@ function StudentMoney({ student }: { student: Student }) {
       <span>{text}</span>
       <span aria-hidden="true">‹</span>
     </Link>
+  )
+}
+
+const gameDate = new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+/** «الألعاب» in progress: the last games played in lessons, and the ayahs they showed need review. */
+function GamesResults({ student, sessions }: { student: Student; sessions: Session[] }) {
+  const played = sessions
+    .flatMap((x) => (x.notes?.[student.id]?.games ?? []).map((g) => ({ ...g, date: x.date })))
+    .sort((a, b) => b.at - a.at)
+  if (!played.length)
+    return (
+      <Link className="card stu-money" to={`/games?student=${student.id}`}>
+        <span>
+          <b>الألعاب</b>
+          <br />
+          <small>لسه ما لعبش. العب معاه في الحصة على آياته.</small>
+        </span>
+        <span aria-hidden="true">‹</span>
+      </Link>
+    )
+  const recent = played.slice(0, 5)
+  const all = played.reduce((t, g) => ({ ok: t.ok + g.ok, total: t.total + g.ok + g.help + g.bad }), { ok: 0, total: 0 })
+  const counts = new Map<string, number>()
+  for (const g of played.slice(0, 20)) for (const r of g.review) counts.set(r, (counts.get(r) ?? 0) + 1)
+  const weak = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6)
+  return (
+    <section className="card stu-games" aria-label={`ألعاب ${student.name}`}>
+      <div className="stu-games-head">
+        <h2 className="stu-section-title">الألعاب</h2>
+        <Link to={`/games?student=${student.id}`} className="btn btn-quiet btn-sm">
+          العب
+        </Link>
+      </div>
+      <p className="gm-hint">
+        {played.length === 1 ? 'لعبة واحدة' : played.length === 2 ? 'لعبتين' : `${toArabicDigits(played.length)} ألعاب`}، والإجابات {toArabicDigits(all.total ? Math.round((all.ok / all.total) * 100) : 0)}٪ منها صح
+      </p>
+      <ul className="stu-games-list">
+        {recent.map((g) => (
+          <li key={g.at}>
+            <span>
+              <b>{g.title}</b>
+              <small>{gameDate.format(new Date(`${g.date}T00:00:00Z`))}</small>
+            </span>
+            <span className="stu-games-score" aria-label={`${toArabicDigits(g.ok)} صح، ${toArabicDigits(g.help)} بمساعدة، ${toArabicDigits(g.bad)} غلط`}>
+              ✅ {toArabicDigits(g.ok)}  🟡 {toArabicDigits(g.help)}  ❌ {toArabicDigits(g.bad)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {weak.length > 0 && (
+        <p className="gm-hint">
+          محتاج يراجع من اللعب: <b>{weak.map(([r]) => r).join('، ')}</b>
+        </p>
+      )}
+    </section>
   )
 }

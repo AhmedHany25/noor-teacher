@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { CelebrationsTab } from './CelebrationsTab'
 import { PageHeader } from '../../components/PageHeader'
 import { useData, useGameContent } from '../../data/data'
 import { CONTENT_KIND_TEXT, contentFor, surahsWith, type ContentKind, type GameContent, type GameContentInput } from '../../domain/gameContent'
@@ -67,12 +68,39 @@ function inputOf(kind: ContentKind, d: Draft): GameContentInput | string {
   }
 }
 
-/** Route: /games/content — pictures, word meanings and situations, each tied to a surah. */
+/** Route: /games/content — «إدارة الألعاب»: the content some games need, and the celebrations. */
 export function GameContentScreen() {
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'celebrations' ? 'celebrations' : 'content'
+  return (
+    <>
+      <PageHeader
+        title="إدارة الألعاب"
+        subtitle="جهّز قبل الحصة: محتوى الألعاب والاحتفالات"
+        action={
+          <Link to="/games" className="btn btn-ghost-light">
+            الألعاب
+          </Link>
+        }
+      />
+      <div className="seg-tabs gm-manage-tabs" role="tablist" aria-label="إدارة الألعاب">
+        <button type="button" role="tab" aria-selected={tab === 'content'} onClick={() => setParams({}, { replace: true })}>
+          المحتوى
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'celebrations'} onClick={() => setParams({ tab: 'celebrations' }, { replace: true })}>
+          الاحتفالات
+        </button>
+      </div>
+      {tab === 'content' ? <ContentTab first={(params.get('kind') as ContentKind) || 'pic'} /> : <CelebrationsTab />}
+    </>
+  )
+}
+
+function ContentTab({ first }: { first: ContentKind }) {
   useSeedGameContent()
   const { repos, notify } = useData()
   const { items } = useGameContent()
-  const [kind, setKind] = useState<ContentKind>('pic')
+  const [kind, setKind] = useState<ContentKind>(first in CONTENT_KIND_TEXT ? first : 'pic')
   const [filter, setFilter] = useState(0)
   const [editing, setEditing] = useState<{ id?: string; draft: Draft } | null>(null)
   const [error, setError] = useState('')
@@ -103,16 +131,6 @@ export function GameContentScreen() {
 
   return (
     <>
-      <PageHeader
-        title="محتوى الألعاب"
-        subtitle="للألعاب اللي محتاجة تأليف: الصور والمعاني والمواقف"
-        action={
-          <Link to="/games" className="btn btn-ghost-light">
-            الألعاب
-          </Link>
-        }
-      />
-
       <div className="tabs view-tabs" role="tablist" aria-label="نوع المحتوى">
         {(Object.keys(CONTENT_KIND_TEXT) as ContentKind[]).map((k) => (
           <button

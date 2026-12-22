@@ -2,8 +2,12 @@ import { useEffect, useState } from 'react'
 import type { GameInfo } from '../../domain/gameCatalog'
 import type { QuranText } from '../../domain/mushaf'
 import { quizQuestions, type Question, type QuizType } from '../../domain/quiz'
+import { toArabicDigits } from '../../lib/format'
 import { useFeedback, useFinish, useScore, type GameSetup, type Judgement } from './gameHooks'
 import { GameFrame, JudgeBar, Progress, ResultView } from './shared'
+
+/** Picked when the time ran out in «تحدّي بالوقت» (matches no option). */
+const TIME_UP = '\u0000'
 
 /** One memorisation game: the student answers aloud and the teacher judges, or taps one of the options. */
 export function QuizGame({ info, setup, quran }: { info: GameInfo; setup: GameSetup; quran: QuranText }) {
@@ -12,13 +16,13 @@ export function QuizGame({ info, setup, quran }: { info: GameInfo; setup: GameSe
 }
 
 function QuizRound({ info, setup, quran, onAgain }: { info: GameInfo; setup: GameSetup; quran: QuranText; onAgain: () => void }) {
-  const [questions] = useState<Question[]>(() => quizQuestions(info.id as QuizType, quran, setup.surahs, Math.random, setup.count))
+  const [questions] = useState<Question[]>(() => info.id === 'weak' ? weakQuestions(quran, setup) : quizQuestions(info.id as QuizType, quran, setup.surahs, Math.random, setup.count, setup.places))
   const [i, setI] = useState(0)
   const [shown, setShown] = useState(false)
   const [picked, setPicked] = useState<string>()
   const [saved, setSaved] = useState(false)
   const { score, review, add } = useScore()
-  const fb = useFeedback()
+  const fb = useFeedback(setup.style)
   const finish = useFinish(info, setup)
   const tap = info.choice && setup.mode === 'tap'
   const x = questions[i]
@@ -35,6 +39,25 @@ function QuizRound({ info, setup, quran, onAgain }: { info: GameInfo; setup: Gam
     return () => window.removeEventListener('keydown', onKey)
   }, [tap])
 
+  // «تحدّي بالوقت»: seconds left on this question; when time runs out it counts as wrong.
+  const [clock, setClock] = useState({ i: 0, left: setup.timer })
+  const left = clock.i === i ? clock.left : setup.timer
+  const answered = !!picked || shown
+  useEffect(() => {
+    if (!setup.timer || answered || i >= questions.length) return
+    const t = setTimeout(() => {
+      if (left - 1 > 0) return setClock({ i, left: left - 1 })
+      setClock({ i, left: 0 })
+      if (tap) {
+        setPicked(TIME_UP)
+        fb.bad()
+      } else setShown(true)
+    }, 1000)
+    return () => clearTimeout(t)
+    // fb is a fresh object each render; only the clock matters here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [left, answered, setup.timer, i, questions.length, tap])
+
   // No questions possible: in a series, move on to the next game.
   useEffect(() => {
     if (!questions.length) setup.session?.onDone({ ok: 0, help: 0, bad: 0 }, [])
@@ -42,7 +65,7 @@ function QuizRound({ info, setup, quran, onAgain }: { info: GameInfo; setup: Gam
 
   function next(j: Judgement) {
     const r = add(j, x.review)
-    if (!tap) fb.judge(j)
+    if (!tap) fb.judge(j, info.id === 'weak')
     if (i + 1 < questions.length) {
       setI(i + 1)
       setShown(false)
@@ -77,6 +100,12 @@ function QuizRound({ info, setup, quran, onAgain }: { info: GameInfo; setup: Gam
       {fb.layer}
       <section className="game-card card" aria-label="السؤال">
         <Progress i={i} n={questions.length} />
+        {setup.timer > 0 && (
+          <div className={`game-timer${left <= 5 ? ' is-low' : ''}`} role="timer" aria-label={`فاضل ${toArabicDigits(Math.max(0, left))} ثانية`}>
+            <i style={{ width: `${(Math.max(0, left) / setup.timer) * 100}%` }} />
+            <span>{answered ? '' : left > 0 ? `⏱ ${toArabicDigits(left)}` : 'الوقت خلص'}</span>
+          </div>
+        )}
         <p className="game-ask">{x.ask}</p>
         {x.plain && <p className="game-plain">{x.plain}</p>}
         {x.quran && <p className="game-quran">{x.quran}</p>}
@@ -93,7 +122,7 @@ function QuizRound({ info, setup, quran, onAgain }: { info: GameInfo; setup: Gam
                   disabled={!tap || !!picked}
                   onClick={() => {
                     setPicked(o)
-                    if (o === x.answer) fb.ok()
+                    if (o === x.answer) fb.ok(info.id === 'weak')
                     else fb.bad()
                   }}
                 >
@@ -121,7 +150,7 @@ function QuizRound({ info, setup, quran, onAgain }: { info: GameInfo; setup: Gam
       {tap ? (
         picked && (
           <div className="game-next">
-            <b>{picked === x.answer ? 'صح، برافو!' : 'الإجابة الصح متعلّم عليها بالأخضر'}</b>
+            <b>{picked === x.answer ? 'صح، برافو!' : picked === TIME_UP ? 'الوقت خلص. الإجابة الصح متعلّم عليها بالأخضر' : 'الإجابة الصح متعلّم عليها بالأخضر'}</b>
             <button type="button" className="btn btn-primary" onClick={() => next(picked === x.answer ? 'ok' : 'bad')}>
               {i + 1 < questions.length ? 'التالي' : setup.session ? 'اللعبة اللي بعدها' : 'النتيجة'}
             </button>
@@ -132,4 +161,19 @@ function QuizRound({ info, setup, quran, onAgain }: { info: GameInfo; setup: Gam
       )}
     </GameFrame>
   )
+}
+
+/** «من غلطاته»: for each weak ayah (most repeated first), complete it or find its missing word. */
+function weakQuestions(quran: QuranText, setup: GameSetup): Question[] {
+  const out: Question[] = []
+  for (const p of setup.weak) {
+    if (out.length >= setup.count) break
+    // Complete it or find the missing word; a short ayah (under 4 words) asks for the next or previous one.
+    const first: QuizType = out.length % 2 === 0 ? 'from' : 'missing'
+    const kinds: QuizType[] = [first, first === 'from' ? 'missing' : 'from', 'next', 'prev']
+    let q: Question | undefined
+    for (const k of kinds) if (!q) q = quizQuestions(k, quran, [p.s], Math.random, 1, [p], true)[0]
+    if (q) out.push({ ...q, ask: `${q.ask} (غلط فيها ${p.times === 2 ? 'مرتين' : p.times > 2 ? `${toArabicDigits(p.times)} مرات` : 'قبل كده'})` })
+  }
+  return out
 }
