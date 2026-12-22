@@ -1,3 +1,4 @@
+import { RewardNews } from './RewardNews'
 import '@fontsource/amiri-quran/arabic-400.css'
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
@@ -193,6 +194,7 @@ export function GameSeriesScreen() {
             الألعاب
           </Link>
         </div>
+        {base.student && played.length > 0 && <RewardNews studentId={base.student.id} name={base.student.name} count={played.length} />}
       </section>
     </>
   )

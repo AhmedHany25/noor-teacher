@@ -1,3 +1,4 @@
+import { RewardNews } from './RewardNews'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
@@ -142,6 +143,7 @@ export function ResultView({
             ? `مفيش حصة لـ${setup.student.name} النهارده، فالنتيجة مااتسجلتش.`
             : 'اختار الطالب من صفحة الألعاب عشان النتيجة تتسجل في حصته.'}
       </p>
+      {saved && setup.student && <RewardNews studentId={setup.student.id} name={setup.student.name} count={1} />}
       <div className="play-again">
         <button type="button" className="btn btn-primary" onClick={onAgain}>
           العب تاني

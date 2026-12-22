@@ -1862,3 +1862,17 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--emerald); outline-
 .stu-games-list li > span:first-child { display: grid; }
 .stu-games-list small { color: var(--ink-muted); font-size: 0.78rem; }
 .stu-games-score { white-space: nowrap; font-size: 0.85rem; font-weight: 700; }
+.stu-rewards { display: grid; gap: 0.5rem; padding: 0.85rem 0.9rem; margin-top: 0.6rem; }
+.stu-rewards-head { display: flex; align-items: center; gap: 0.7rem; }
+.stu-rewards-head > div { display: grid; }
+.stu-rewards-head b { font-family: var(--font-display); font-size: 1.25rem; }
+.stu-rewards-head small { color: var(--ink-muted); font-weight: 700; }
+.stu-rewards-icon { font-size: 2.6rem; line-height: 1; }
+.stu-rewards-bar { height: 0.7rem; border-radius: 999px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+.stu-rewards-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--emerald), var(--gold, #b8860b)); border-radius: inherit; }
+.stu-rewards-sub { margin: 0.3rem 0 0; font-size: 0.95rem; }
+.stu-badges { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr)); gap: 0.45rem; }
+.stu-badges li { display: grid; justify-items: center; gap: 0.15rem; padding: 0.45rem 0.25rem; border-radius: 12px; border: 1px dashed var(--line); text-align: center; opacity: 0.55; filter: grayscale(1); }
+.stu-badges li.is-on { opacity: 1; filter: none; border-style: solid; border-color: color-mix(in srgb, var(--gold, #b8860b) 50%, transparent); background: color-mix(in srgb, var(--gold, #b8860b) 10%, transparent); }
+.stu-badges span { font-size: 1.6rem; line-height: 1; }
+.stu-badges small { font-size: 0.72rem; font-weight: 700; line-height: 1.25; }

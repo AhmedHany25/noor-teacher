@@ -2,7 +2,8 @@ import { addMonths, monthLabel } from '../domain/schedule'
 import { toArabicDigits } from '../lib/format'
 
 /** A straight bar filled to `pct`, with a label on one side and the percentage on the other. `by`: colour it by another percentage. */
-export function RatingBar({ pct, label, by = pct }: { pct: number; label: string; by?: number }) {
+/** `text` replaces the percentage on the end (points, for example). */
+export function RatingBar({ pct, label, by = pct, text }: { pct: number; label: string; by?: number; text?: string }) {
   const tone = by >= 80 ? 'good' : by >= 50 ? 'mid' : 'low'
   return (
     <div className={`rating-bar is-${tone}`}>
@@ -11,7 +12,7 @@ export function RatingBar({ pct, label, by = pct }: { pct: number; label: string
       </div>
       <div className="rating-legend">
         <span>{label}</span>
-        <b>{toArabicDigits(pct)}٪</b>
+        <b>{text ?? `${toArabicDigits(pct)}٪`}</b>
       </div>
     </div>
   )

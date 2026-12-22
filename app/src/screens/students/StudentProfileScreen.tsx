@@ -1,4 +1,5 @@
 import type { Session } from '../../domain/attendance'
+import { BADGES, badgesOf, levelOf, PART_TEXT, pointsOf, type PointParts } from '../../domain/rewards'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { MoreIcon, WhatsAppIcon } from '../../components/icons'
@@ -145,6 +146,7 @@ export function StudentProfileScreen() {
       {tab === 'progress' && (
         <>
           <Level student={s} today={today} />
+          <Rewards student={s} sessions={sessions} month={today.slice(0, 7)} />
 
           {sugs.length > 0 && (
             <>
@@ -521,6 +523,58 @@ function GamesResults({ student, sessions }: { student: Student; sessions: Sessi
           محتاج يراجع من اللعب: <b>{weak.map(([r]) => r).join('، ')}</b>
         </p>
       )}
+    </section>
+  )
+}
+
+/** Points, level and badges, worked out from the lessons (see domain/rewards). */
+function Rewards({ student, sessions, month }: { student: Student; sessions: Session[]; month: string }) {
+  const all = pointsOf(sessions, student.id)
+  const now = pointsOf(sessions, student.id, `${month}-01`, `${month}-31`)
+  const lv = levelOf(all.total)
+  const earned = new Map(badgesOf(sessions, student.id).map((b) => [b.id, b.date]))
+  const parts = (Object.keys(PART_TEXT) as (keyof PointParts)[]).filter((k) => now.parts[k] > 0)
+  return (
+    <section className="card stu-rewards" aria-label={`نقاط ${student.name}`}>
+      <div className="stu-rewards-head">
+        <span className="stu-rewards-icon" aria-hidden="true">
+          {lv.level.icon}
+        </span>
+        <div>
+          <b>{lv.level.name}</b>
+          <small>{toArabicDigits(all.total)} نقطة</small>
+        </div>
+      </div>
+      {lv.next ? (
+        <>
+          <div className="stu-rewards-bar" role="progressbar" aria-valuenow={lv.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`للمستوى الجاي ${toArabicDigits(lv.pct)}٪`}>
+            <i style={{ width: `${lv.pct}%` }} />
+          </div>
+          <p className="gm-hint">
+            فاضله {toArabicDigits(lv.left)} نقطة على {lv.next.icon} «{lv.next.name}»
+          </p>
+        </>
+      ) : (
+        <p className="gm-hint">وصل لأعلى مستوى، ما شاء الله.</p>
+      )}
+      <p className="gm-hint">
+        الشهر ده: <b>{toArabicDigits(now.total)} نقطة</b>
+        {parts.length > 0 && ` (${parts.map((k) => `${PART_TEXT[k]} ${toArabicDigits(now.parts[k])}`).join('، ')})`}
+      </p>
+      <h3 className="stu-rewards-sub">
+        الأوسمة: {toArabicDigits(earned.size)} من {toArabicDigits(BADGES.length)}
+      </h3>
+      <ul className="stu-badges">
+        {BADGES.map((b) => {
+          const date = earned.get(b.id)
+          return (
+            <li key={b.id} className={date ? 'is-on' : ''} title={b.hint} aria-label={`${b.title}: ${date ? 'اتاخد' : `لسه، ${b.hint}`}`}>
+              <span aria-hidden="true">{b.icon}</span>
+              <small>{b.title}</small>
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }

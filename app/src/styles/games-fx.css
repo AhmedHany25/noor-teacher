@@ -175,3 +175,17 @@ button.game-tile:disabled { cursor: not-allowed; }
 .game-timer.is-low i { background: var(--red, #c0392b); }
 .game-timer span { position: relative; display: block; text-align: center; font-weight: 800; line-height: 1.6rem; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .game-timer i { transition: none; } }
+
+/* Points after games, and the new level / badge celebration. */
+.reward-points { margin: 0.6rem 0 0; text-align: center; font-weight: 800; font-size: 1.15rem; color: var(--gold, #b8860b); }
+.reward-over { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 1.2rem; background: color-mix(in srgb, #000 55%, transparent); }
+.reward-over .fx { position: fixed; }
+.reward-card { position: relative; z-index: 1; display: grid; gap: 0.8rem; justify-items: center; max-width: 24rem; width: 100%; padding: 1.6rem 1.3rem; border-radius: var(--radius-card, 18px); background: var(--surface); color: var(--ink); text-align: center; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35); animation: reward-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.reward-icon { font-size: 5rem; line-height: 1; }
+.reward-title { font-family: var(--font-display); font-size: 1.6rem; }
+.reward-badges { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; width: 100%; }
+.reward-badges li { display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; align-items: center; text-align: start; padding: 0.55rem 0.7rem; border-radius: 12px; background: color-mix(in srgb, var(--gold, #b8860b) 14%, transparent); }
+.reward-badges li > span { grid-row: span 2; font-size: 2rem; }
+.reward-badges small { color: var(--ink-muted); }
+@keyframes reward-pop { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .reward-card { animation: none; } }

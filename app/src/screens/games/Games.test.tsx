@@ -122,6 +122,8 @@ describe('Games', () => {
     const games = repos.sessions.all()[0].notes?.y1?.games
     expect(games?.map((g) => g.game)).toEqual(['next', 'cnt'])
     expect(games?.[0].surahs).toEqual([112])
+    // 3 right answers × 2 points; they show after the summary.
+    expect(await screen.findByText(/\+٦ نقطة لـيوسف/)).toBeInTheDocument()
   })
 
   it("plays «من غلطاته» on the ayahs the student got wrong, the most repeated first, and celebrates a fixed one", async () => {

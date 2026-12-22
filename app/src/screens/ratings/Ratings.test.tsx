@@ -46,6 +46,7 @@ describe('Ratings', () => {
   it('ranks attendance, then level, for the month', async () => {
     renderApp('/ratings', seed, { now: NOW })
     expect(screen.getByRole('heading', { level: 2, name: 'نوفمبر ٢٠٢٦' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'الحضور' }))
     const att = screen.getByRole('list', { name: 'ترتيب الحضور' })
     expect(names(att)).toEqual(['يوسف', 'زياد', 'عمر'])
     expect(within(att).getByRole('meter', { name: 'حضر ٢ من حصتين' })).toHaveAttribute('aria-valuenow', '100')
@@ -57,21 +58,33 @@ describe('Ratings', () => {
     expect(within(level).getByRole('meter', { name: '٥ غلطات في حصة واحدة' })).toHaveAttribute('aria-valuenow', '50')
   })
 
-  it("counts what the student attended out of the whole month's schedule", () => {
+  it("counts what the student attended out of the whole month's schedule", async () => {
     const sessions = [
       { ...ses('2026-11-03', { s1: ['p'] }), id: 'g2_2026-11-03', groupId: 'g2' },
       { ...ses('2026-11-05', { s1: ['p'] }), id: 'g2_2026-11-05', groupId: 'g2' },
     ]
     renderApp('/ratings', { students: seed.students, groups: [group], sessions }, { now: NOW })
+    await userEvent.click(screen.getByRole('radio', { name: 'الحضور' }))
     expect(screen.getByRole('meter', { name: 'حضر ٢ من ٨ حصص، لسه ٦' })).toHaveAttribute('aria-valuenow', '25')
   })
 
-  it('keeps the month at the package of 8 when the calendar has more lessons', () => {
+  it('keeps the month at the package of 8 when the calendar has more lessons', async () => {
     // December 2026 has five Tuesdays and five Thursdays; all are recorded, one of them excused.
     const days = ['01', '03', '08', '10', '15', '17', '22', '24', '29', '31']
     const sessions = days.map((d, i) => ({ ...ses(`2026-12-${d}`, { s1: [i === 2 ? 'e' : 'p'] }), id: `g2_2026-12-${d}`, groupId: 'g2' }))
     renderApp('/ratings', { students: seed.students, groups: [group], sessions }, { now: new Date(2026, 11, 31, 20, 0) })
+    await userEvent.click(screen.getByRole('radio', { name: 'الحضور' }))
     expect(screen.getByRole('meter', { name: 'حضر ٨ من ٨ حصص، وحصة زيادة، اعتذر ١' })).toHaveAttribute('aria-valuenow', '100')
+  })
+
+  it('ranks by points from the lessons, for this week or the month, with each one\'s level', async () => {
+    renderApp('/ratings', seed, { now: NOW })
+    const list = screen.getByRole('list', { name: 'ترتيب النقاط' })
+    expect(names(list).length).toBeGreaterThan(0)
+    expect(list).toHaveTextContent('نقطة')
+    expect(list).toHaveTextContent('مبتدئ')
+    await userEvent.click(screen.getByRole('radio', { name: 'الأسبوع ده' }))
+    expect(screen.queryByRole('heading', { level: 2, name: 'نوفمبر ٢٠٢٦' })).not.toBeInTheDocument()
   })
 
   it('shows each student from the first month to now', async () => {
