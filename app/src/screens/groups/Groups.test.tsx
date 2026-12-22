@@ -136,9 +136,7 @@ describe('Today', () => {
       },
       { now: NOW },
     )
-    const items = within(screen.getByRole('list', { name: 'حصص اليوم' })).getAllByRole('listitem')
-    expect(items[1]).toHaveTextContent('الحصة الجاية')
-    expect(items[0]).not.toHaveTextContent('الحصة الجاية')
+    expect(screen.getByRole('region', { name: 'الحصة الجاية: يوسف' })).toHaveTextContent('٥:٠٠ م')
   })
 
   it('guides a new teacher to add students, then groups', () => {

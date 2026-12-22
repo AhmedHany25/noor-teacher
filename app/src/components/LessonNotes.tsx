@@ -25,8 +25,24 @@ import { useQuran } from '../lib/quranText'
 import { SURAH_OPTIONS, draftOf, emptyDraft, rangeOf, type RangeDraft } from '../lib/rangeDraft'
 import { RangeField } from './RangeField'
 
-/** Notes for one student who attended: memorisation, review, rating, homework. */
-export function LessonNotes({ session, student, sessions }: { session: Session; student: Pick<Student, 'id' | 'name' | 'task'>; sessions: Session[] }) {
+/**
+ * Notes for one student who attended. The lesson shows them in two steps from the same state:
+ * «today» (the last homework, memorisation, review, mistakes, rating, note) and «next» (what is asked for the next lesson).
+ * Each step's button saves everything and moves on.
+ */
+export function LessonNotes({
+  session,
+  student,
+  sessions,
+  part = 'today',
+  onDone,
+}: {
+  session: Session
+  student: Pick<Student, 'id' | 'name' | 'task'>
+  sessions: Session[]
+  part?: 'today' | 'next'
+  onDone?: () => void
+}) {
   const { repos, notify } = useData()
   const { profile } = useProfile()
   const saved = session.notes?.[student.id]
@@ -46,7 +62,8 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
   const repeat = repeatRule(profile.repeatRule)
   const isRepeated = repeatChecker(sessions, student.id, session.date, repeat)
 
-  function save() {
+  /** Saves everything written so far; false when something is incomplete. */
+  function persist(quiet = false): boolean {
     const m = rangeOf(mem)
     const r = rev ? rangeOf(rev) : undefined
     const nm = rangeOf(nextMem)
@@ -54,11 +71,11 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
     const bad = [m, r, nm, nr].find((x) => typeof x === 'string')
     if (bad) {
       setError(bad as string)
-      return
+      return false
     }
     if ((!nm && nextMem.fs) || (!nr && nextRec.fs)) {
       setError('كمّل المطلوب للحصة الجاية: من آية كام لآية كام، أو دوس «السورة كلها».')
-      return
+      return false
     }
     const next: LessonNote = {}
     if (m) next.memorized = m as Range
@@ -80,68 +97,84 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
     if (passage) next.passage = passage
     setError('')
     repos.sessions.patch(session.id, { notes: { ...session.notes, [student.id]: next } })
-    notify('تم حفظ الملاحظات')
+    if (!quiet) notify('تم حفظ الملاحظات')
+    return true
+  }
+
+  function save() {
+    if (persist()) onDone?.()
   }
 
   return (
-    <section className="lesson-section card notes" aria-label={`ملاحظات ${student.name}`}>
-      <h2 className="lesson-section-title">ملاحظات {student.name}</h2>
+    <section className="notes" aria-label={`ملاحظات ${student.name}`}>
+      <h2 className="lesson-sub">{student.name}</h2>
 
-      {prevHw && (
-        <div className="prev-hw">
-          <p>
-            <b>المطلوب منه: {taskText(prevHw)}</b>
-            <span className="field-hint"> ({longDate(prevHw.date)})</span>
-          </p>
-          <div className="segmented">
-            {(Object.keys(HOMEWORK_TEXT) as HomeworkStatus[]).map((k) => (
-              <label key={k} className="segment">
-                <input type="radio" name={`hw-${student.id}`} checked={hwStatus === k} onChange={() => setHwStatus(k)} />
-                <span>{HOMEWORK_TEXT[k]}</span>
-              </label>
-            ))}
+      {part === 'today' ? (
+        <>
+          {prevHw && (
+            <div className="card lesson-card lesson-row prev-hw">
+              <p className="lesson-hint">
+                الحصة اللي فاتت ({longDate(prevHw.date)}) كان مطلوب
+              </p>
+              <p>
+                <b>المطلوب منه: {taskText(prevHw)}</b>
+              </p>
+              <div className="segmented">
+                {(Object.keys(HOMEWORK_TEXT) as HomeworkStatus[]).map((k) => (
+                  <label key={k} className="segment">
+                    <input type="radio" name={`hw-${student.id}`} checked={hwStatus === k} onChange={() => setHwStatus(k)} />
+                    <span>{HOMEWORK_TEXT[k]}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="card lesson-card lesson-row">
+            <RangeField legend="حفظ جديد" value={mem} onChange={setMem} onRemove={() => setMem(emptyDraft)} />
+            {rev ? (
+              <RangeField legend="مراجعة" value={rev} onChange={setRev} onRemove={() => setRev(null)} />
+            ) : (
+              <button type="button" className="btn btn-dashed add-review" onClick={() => setRev(emptyDraft)}>
+                إضافة مراجعة
+              </button>
+            )}
+            <MushafLink session={session} studentId={student.id} draft={mem.fs ? mem : (rev ?? mem)} onOpen={() => persist(true)} />
+          </div>
+
+          <div className="card lesson-card lesson-row">
+            <MistakesField mistakes={mistakes} onChange={setMistakes} defaultSurah={mem.fs || (rev?.fs ?? '')} repeated={isRepeated} repeatText={repeat.text} />
+          </div>
+
+          <div className="card lesson-card lesson-row">
+            <fieldset className="field">
+              <legend>التقييم</legend>
+              <div className="segmented wrap">
+                {(Object.keys(RATING_TEXT) as Rating[]).map((k) => (
+                  <label key={k} className="segment">
+                    <input type="radio" name={`rate-${student.id}`} checked={rating === k} onChange={() => setRating(k)} />
+                    <span>{RATING_TEXT[k]}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div className="field">
+              <label htmlFor={`note-${student.id}`}>ملاحظة على الحصة</label>
+              <textarea id={`note-${student.id}`} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلًا: محتاج يركّز في المدود" />
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="card lesson-card lesson-row">
+          <p className="lesson-hint">المطلوب للحصة الجاية. بيظهر في «اليوم» وفي الرسالة.</p>
+          <RangeField legend="حفظ مطلوب" value={nextMem} onChange={setNextMem} onRemove={() => setNextMem(emptyDraft)} />
+          <RangeField legend="تسميع مطلوب" value={nextRec} onChange={setNextRec} onRemove={() => setNextRec(emptyDraft)} />
+          <div className="field">
+            <label htmlFor={`hw-${student.id}-next`}>حاجة تانية مطلوبة</label>
+            <input id={`hw-${student.id}-next`} value={homework} onChange={(e) => setHomework(e.target.value)} placeholder="مثل: نور البيان صفحة ٥" />
           </div>
         </div>
       )}
-
-      <RangeField legend="حفظ جديد" value={mem} onChange={setMem} onRemove={() => setMem(emptyDraft)} />
-
-      {rev ? (
-        <RangeField legend="مراجعة" value={rev} onChange={setRev} onRemove={() => setRev(null)} />
-      ) : (
-        <button type="button" className="btn btn-quiet add-review" onClick={() => setRev(emptyDraft)}>
-          إضافة مراجعة
-        </button>
-      )}
-
-      <MushafLink session={session} studentId={student.id} draft={mem.fs ? mem : (rev ?? mem)} />
-
-      <MistakesField mistakes={mistakes} onChange={setMistakes} defaultSurah={mem.fs || (rev?.fs ?? '')} repeated={isRepeated} repeatText={repeat.text} />
-
-      <fieldset className="field">
-        <legend>التقييم</legend>
-        <div className="segmented wrap">
-          {(Object.keys(RATING_TEXT) as Rating[]).map((k) => (
-            <label key={k} className="segment">
-              <input type="radio" name={`rate-${student.id}`} checked={rating === k} onChange={() => setRating(k)} />
-              <span>{RATING_TEXT[k]}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      <h3 className="next-title">المطلوب للحصة الجاية</h3>
-      <RangeField legend="حفظ مطلوب" value={nextMem} onChange={setNextMem} onRemove={() => setNextMem(emptyDraft)} />
-      <RangeField legend="تسميع مطلوب" value={nextRec} onChange={setNextRec} onRemove={() => setNextRec(emptyDraft)} />
-      <div className="field">
-        <label htmlFor={`hw-${student.id}-next`}>حاجة تانية مطلوبة</label>
-        <input id={`hw-${student.id}-next`} value={homework} onChange={(e) => setHomework(e.target.value)} placeholder="مثل: نور البيان صفحة ٥" />
-      </div>
-
-      <div className="field">
-        <label htmlFor={`note-${student.id}`}>ملاحظة</label>
-        <textarea id={`note-${student.id}`} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
-      </div>
 
       {error && (
         <p className="field-error" role="alert">
@@ -149,26 +182,23 @@ export function LessonNotes({ session, student, sessions }: { session: Session; 
         </p>
       )}
 
-      <div className="form-actions">
-        <button type="button" className="btn btn-primary" onClick={save}>
-          حفظ الملاحظات
-        </button>
-      </div>
+      <button type="button" className="btn btn-primary btn-block" onClick={save}>
+        {part === 'today' ? 'حفظ، والتالي: الحصة الجاية' : 'حفظ، والتالي: الرسالة'}
+      </button>
     </section>
   )
 }
 
 /** Opens the mushaf on this lesson's passage, where tapping a word records a mistake. */
-function MushafLink({ session, studentId, draft }: { session: Session; studentId: string; draft: RangeDraft }) {
+function MushafLink({ session, studentId, draft, onOpen }: { session: Session; studentId: string; draft: RangeDraft; onOpen: () => boolean }) {
   const q = new URLSearchParams({ session: session.id, student: studentId, s: draft.fs || '1' })
   if (draft.fa) q.set('a', draft.fa)
   if (draft.ta && (!draft.cross || draft.ts === draft.fs)) q.set('to', draft.ta)
   return (
     <p className="mushaf-open">
-      <Link to={`/mushaf?${q}`} className="btn btn-quiet">
-        افتح المصحف وسجّل الأخطاء على الكلمات
+      <Link to={`/mushaf?${q}`} className="btn btn-quiet" onClick={(e) => !onOpen() && e.preventDefault()}>
+        افتح المصحف وسجّل الغلطات على الكلمات
       </Link>
-      <span className="field-hint">احفظ الملاحظات الأول لو كتبت حاجة جديدة.</span>
     </p>
   )
 }

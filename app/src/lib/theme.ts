@@ -1,16 +1,16 @@
 export type Theme = 'auto' | 'light' | 'dark'
 
-/** Per-device preference; index.html reads the same key before the first paint. */
+/** Per-device preference, light unless chosen otherwise; index.html reads the same key before the first paint. */
 export const THEME_KEY = 'noor-theme'
 
-const THEME_COLORS = { light: '#0A6B54', dark: '#0D1A17' }
+const THEME_COLORS = { light: '#0f5c4a', dark: '#0D1A17' }
 
 export function getTheme(): Theme {
   try {
     const t = localStorage.getItem(THEME_KEY)
-    return t === 'light' || t === 'dark' ? t : 'auto'
+    return t === 'auto' || t === 'dark' ? t : 'light'
   } catch {
-    return 'auto'
+    return 'light'
   }
 }
 
@@ -28,7 +28,7 @@ export function applyTheme(t: Theme) {
 
 export function setTheme(t: Theme) {
   try {
-    if (t === 'auto') localStorage.removeItem(THEME_KEY)
+    if (t === 'light') localStorage.removeItem(THEME_KEY)
     else localStorage.setItem(THEME_KEY, t)
   } catch {
     // Private mode or blocked storage: still apply for this visit.

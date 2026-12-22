@@ -18,22 +18,23 @@ const notes: NotificationEntry[] = [
 ]
 
 describe('Navigation', () => {
-  it('has the five phone items with «المزيد», and the full list for the desktop rail', () => {
+  it('has the five phone items ending with «الحساب», and the full list for the desktop rail', () => {
     renderApp('/', {}, { now: NOW })
     const nav = screen.getByRole('navigation', { name: 'التنقل الرئيسي' })
-    for (const label of ['اليوم', 'الحضور', 'الطلاب', 'جدولي', 'التزاماتي', 'الحساب', 'التقييمات', 'الإعدادات', 'المزيد']) {
+    for (const label of ['اليوم', 'الجدول', 'المصحف', 'الطلاب', 'الحساب', 'سجل الأخطاء', 'الألعاب', 'الإعدادات', 'المزيد']) {
       expect(within(nav).getByRole('link', { name: label })).toBeInTheDocument()
     }
-    expect(within(nav).getByRole('link', { name: 'جدولي' })).toHaveClass('rail-only')
-    expect(within(nav).getByRole('link', { name: 'المزيد' })).toHaveClass('mobile-only')
+    expect(within(nav).getByRole('link', { name: 'الحساب' })).not.toHaveClass('rail-only')
+    expect(within(nav).getByRole('link', { name: 'سجل الأخطاء' })).toHaveClass('rail-only')
+    expect(within(nav).getByRole('link', { name: 'المزيد' })).toHaveClass('rail-only')
   })
 
-  it('lists the other sections under «المزيد»', async () => {
+  it('opens «المزيد» from the teacher\'s initial on Today', async () => {
     renderApp('/', {}, { now: NOW })
-    await userEvent.click(screen.getByRole('link', { name: 'المزيد' }))
+    await userEvent.click(screen.getByRole('link', { name: /المزيد والإعدادات/ }))
     expect(screen.getByRole('heading', { level: 1, name: 'المزيد' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^التزاماتي.*شيخ/ })).toHaveAttribute('href', '/commitments')
-    expect(screen.getByRole('link', { name: /^جدولي.*الوقت الفاضي/ })).toHaveAttribute('href', '/schedule')
+    expect(screen.getByRole('link', { name: /^الحساب.*الأكاديميات/ })).toHaveAttribute('href', '/academies')
   })
 })
 
@@ -54,7 +55,6 @@ describe('Bell', () => {
     await userEvent.click(within(list[0]).getByRole('button', { name: 'علّمه اتقرا' }))
     expect(repos.profileNow().notifyRead).toEqual([notes[0].id])
     expect(within(screen.getByRole('list', { name: 'الإشعارات' })).getAllByRole('listitem')[0]).toHaveClass('is-read')
-    expect(screen.getByRole('link', { name: 'الإشعارات' })).toBeInTheDocument()
   })
 
   it('invites turning reminders on when there are none', async () => {

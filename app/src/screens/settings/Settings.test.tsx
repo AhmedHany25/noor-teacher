@@ -74,57 +74,46 @@ describe('Backup', () => {
 })
 
 describe('Appearance', () => {
-  it('shows the top bar with the name, search and quick add in the new design', async () => {
+  it('shows quick add, the bell and the teacher\'s initial beside the day on Today', async () => {
     localStorage.clear()
     renderApp('/')
-    expect(screen.getByRole('link', { name: /أحمد، الإعدادات/ })).toHaveAttribute('href', '/settings')
-    expect(screen.getByRole('link', { name: 'ابحث عن طالب' })).toHaveAttribute('href', '/students?find')
+    expect(screen.getByRole('link', { name: /أحمد، المزيد والإعدادات/ })).toHaveAttribute('href', '/more')
     await userEvent.click(screen.getByLabelText('إضافة'))
     expect(screen.getByRole('menuitem', { name: 'طالب جديد' })).toHaveAttribute('href', '/students/new')
     expect(screen.getAllByRole('link', { name: /^الإشعارات/ })).toHaveLength(1)
   })
 
-  it('starts on the new design over the dusk sky, and remembers another background', async () => {
+  it('switches between the three looks and remembers the choice', async () => {
     localStorage.clear()
     renderApp('/settings')
-    expect(screen.getByRole('radio', { name: 'الجديد' })).toBeChecked()
-    expect(screen.getByRole('button', { name: 'سما المغرب' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(screen.getByRole('button', { name: 'ليل' }))
-    expect(document.documentElement.dataset.sky).toBe('night')
-    expect(localStorage.getItem('noor-sky')).toBe('night')
-    expect(screen.getByText('صورة من عندك')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('وضوح الكروت'), { target: { value: '90' } })
-    expect(localStorage.getItem('noor-glass')).toBe('90')
-    expect(document.documentElement.style.getPropertyValue('--glass-alpha')).toBe('0.9')
-    await userEvent.click(screen.getByRole('button', { name: 'البحر' }))
-    expect(document.documentElement.dataset.sky).toBe('sea')
-    expect(within(screen.getByRole('group', { name: 'لون التطبيق' })).getByRole('button', { name: 'تركواز' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(within(screen.getByRole('group', { name: 'لون التطبيق' })).getByRole('button', { name: 'بنفسجي' }))
-    expect(document.documentElement.dataset.accent).toBe('violet')
-    expect(localStorage.getItem('noor-accent')).toBe('violet')
+    const looks = screen.getByRole('group', { name: 'الشكل' })
+    expect(within(looks).getByRole('button', { name: /الكلاسيكي/ })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(within(looks).getByRole('button', { name: /ورق المصحف/ }))
+    expect(document.documentElement.dataset.look).toBe('paper')
+    expect(localStorage.getItem('noor-look')).toBe('paper')
+    await userEvent.click(within(looks).getByRole('button', { name: /ليلة/ }))
+    expect(document.documentElement.dataset.look).toBe('night')
     await userEvent.click(screen.getByLabelText('خط أتقل وأوضح'))
     expect(document.documentElement.hasAttribute('data-bold')).toBe(true)
     localStorage.clear()
   })
 
-  it('switches between auto, light and dark in the classic design and remembers the choice', async () => {
+  it('starts light, switches to dark or the system\'s, and remembers the choice', async () => {
     localStorage.clear()
     document.documentElement.removeAttribute('data-theme')
     renderApp('/settings')
-    await userEvent.click(screen.getByRole('radio', { name: 'الكلاسيكي' }))
-    expect(document.documentElement.dataset.design).toBe('classic')
-    expect(localStorage.getItem('noor-design')).toBe('classic')
-    expect(screen.getByRole('radio', { name: 'تلقائي' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'فاتح' })).toBeChecked()
 
     await userEvent.click(screen.getByRole('radio', { name: 'ليلي' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(localStorage.getItem('noor-theme')).toBe('dark')
 
-    await userEvent.click(screen.getByRole('radio', { name: 'فاتح' }))
-    expect(document.documentElement.dataset.theme).toBe('light')
-
     await userEvent.click(screen.getByRole('radio', { name: 'تلقائي' }))
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
+    expect(localStorage.getItem('noor-theme')).toBe('auto')
+
+    await userEvent.click(screen.getByRole('radio', { name: 'فاتح' }))
+    expect(document.documentElement.dataset.theme).toBe('light')
     expect(localStorage.getItem('noor-theme')).toBeNull()
     localStorage.clear()
   })

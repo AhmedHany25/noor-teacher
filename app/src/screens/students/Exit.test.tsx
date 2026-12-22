@@ -77,6 +77,8 @@ describe('a student who stops', () => {
 
   it('removed from a shared group, keeps the attendance of old lessons when they are edited', async () => {
     const { repos } = renderApp('/lessons/g1/2026-11-21', { students: [s('x', 'يوسف'), s('y', 'عمر')], groups: [g('g1', ['y'])], sessions: [lesson] }, { now: NOW })
+    // A recorded lesson opens on the step that still needs the teacher; attendance is its first tab.
+    await userEvent.click(screen.getByRole('tab', { name: /الحضور/ }))
     await userEvent.click(within(screen.getByRole('group', { name: 'عمر' })).getByRole('radio', { name: 'حضر' }))
     await userEvent.click(screen.getByRole('button', { name: 'حفظ الحضور' }))
     expect(Object.keys(repos.sessions.all()[0].attendance).sort()).toEqual(['x', 'y'])

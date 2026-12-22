@@ -1,11 +1,11 @@
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useGoBack } from '../../lib/navigation'
 import { Field } from '../../components/Field'
 import { LessonNotes } from '../../components/LessonNotes'
 import { ParentMessage } from '../../components/ParentMessage'
-import { TaskBox } from '../../components/TaskBox'
 import { PageHeader } from '../../components/PageHeader'
+import { BoardIcon, GamesIcon, MoreIcon } from '../../components/icons'
 import { useData, useGroups, useSessions, useAllStudents } from '../../data/data'
 import {
   STATUS_TEXT,
@@ -67,17 +67,40 @@ function groupInput(g: Group, exceptions: Record<string, GroupException>) {
   return { ...rest, exceptions }
 }
 
+type Step = 0 | 1 | 2 | 3
+const STEPS = ['الحضور', 'التسميع', 'الحصة الجاية', 'الرسالة'] as const
+
+/** Where a lesson opens: the first step that still needs the teacher. */
+function firstStep(session: Session | undefined, present: string[], excused = false): Step {
+  // Everyone excused: the only thing left is a new time, which is on the attendance step.
+  if (!session || excused) return 0
+  if (!present.length) return 3
+  const notes = present.map((id) => session.notes?.[id])
+  if (notes.some((n) => !n || (!n.memorized && !n.reviewed && !n.rating && !n.mistakes?.length))) return 1
+  if (notes.some((n) => !n?.next && !n?.homework)) return 2
+  return 3
+}
+
 function Lesson({ group, lesson, session, students, sessions }: { group: Group; lesson: Occurrence; session?: Session; students: Student[]; sessions: Session[] }) {
   const { repos, notify } = useData()
   const { today } = useClock()
   const upcoming = lesson.date > today
   const title = groupTitle(group, students)
   const people = group.studentIds.map((id) => students.find((s) => s.id === id) ?? { id, name: 'طالب محذوف' })
+  const present = people.filter((p) => session?.attendance[p.id]?.status === 'p')
+  const recorded = people.filter((p) => session?.attendance[p.id])
 
   const [att, setAtt] = useState<Record<string, StudentAttendance | undefined>>(() => ({ ...session?.attendance }))
   const [duration, setDuration] = useState(session?.actualDurationMin ?? lesson.durationMin)
   const [error, setError] = useState('')
-  const [panel, setPanel] = useState<'none' | 'cancel' | 'move'>('none')
+  const [step, setStep] = useState<Step>(() =>
+    firstStep(
+      session,
+      present.map((p) => p.id),
+      !!session && people.length > 0 && people.every((p) => session.attendance[p.id]?.status === 'e'),
+    ),
+  )
+  const [sheet, setSheet] = useState<'none' | 'menu' | 'cancel' | 'move'>('none')
   const [toDate, setToDate] = useState(addDays(lesson.date, 1))
   const [toTime, setToTime] = useState(lesson.time)
 
@@ -85,6 +108,12 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
   // Everyone excused themselves: the lesson is only waiting for a new time, never billed.
   const excused = !!session && people.length > 0 && people.every((p) => session.attendance[p.id]?.status === 'e')
   const allExcusedNow = people.every((p) => att[p.id]?.status === 'e')
+  const done = [
+    !!session,
+    present.length > 0 && firstStep(session, present.map((p) => p.id)) > 1,
+    present.length > 0 && firstStep(session, present.map((p) => p.id)) > 2,
+    recorded.length > 0 && recorded.every((p) => session?.sent?.[p.id]),
+  ]
 
   function setStatus(id: string, status: AttendanceStatus) {
     setAtt((a) => ({ ...a, [id]: { status, billable: defaultBillable(status) } }))
@@ -110,20 +139,26 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
       ...(session?.noMakeup ? { noMakeup: true } : {}),
       updatedAt: stamp(),
     })
+    setError('')
     notify('تم حفظ الحضور')
-    goBack()
+    // Present: on to the recitation. Nobody present: straight to the message (or back, when it is only waiting for a new time).
+    if (people.some((p) => att[p.id]?.status === 'p')) setStep(1)
+    else if (allExcusedNow) goBack()
+    else setStep(3)
   }
 
   function clear() {
     repos.sessions.remove(sessionId(group.id, lesson.date))
     setAtt({})
+    setSheet('none')
+    setStep(0)
     notify('تم مسح التسجيل')
   }
 
   function cancel(by: CancelledBy) {
     repos.groups.update(group.id, groupInput(group, cancelLesson(group, lesson.date, by)))
     if (session) repos.sessions.remove(session.id)
-    setPanel('none')
+    setSheet('none')
     notify('تم إلغاء الحصة')
   }
 
@@ -140,27 +175,44 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
     notify('رجعت الحصة لموعدها')
   }
 
+  const first = people[0]
+  const moveFields = (
+    <>
+      <div className="form-row">
+        <Field id="toDate" label="اليوم الجديد">
+          <input id="toDate" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+        </Field>
+        <Field id="toTime" label="الوقت الجديد">
+          <input id="toTime" type="time" value={toTime} onChange={(e) => setToTime(e.target.value)} />
+        </Field>
+      </div>
+      <button type="button" className="btn btn-primary btn-block" onClick={move}>
+        نقل
+      </button>
+    </>
+  )
+
   return (
-    <div className="form">
+    <div className="lesson-screen">
       <PageHeader
         title={title}
         subtitle={
           <>
-            {longDate(lesson.date)}، {time12(lesson.time)}، {toArabicDigits(lesson.durationMin)} دقيقة
+            {longDate(lesson.date)}، {time12(lesson.time)}، {toArabicDigits(duration)} دقيقة
           </>
         }
         action={
           !lesson.cancelledBy && (
             <div className="band-actions">
-              <Link to={`/mushaf?student=${people[0].id}${session ? `&session=${session.id}` : ''}`} className="btn btn-ghost-light">
-                المصحف
+              <Link to={people.length === 1 ? `/board/${first.id}` : '/board'} className="icon-btn" aria-label="السبورة">
+                <BoardIcon />
               </Link>
-              <Link to={people.length === 1 ? `/board/${people[0].id}` : '/board'} className="btn btn-ghost-light">
-                السبورة
+              <Link to={`/games?student=${first.id}`} className="icon-btn" aria-label="الألعاب">
+                <GamesIcon />
               </Link>
-              <Link to={`/games?student=${people[0].id}`} className="btn btn-ghost-light">
-                الألعاب
-              </Link>
+              <button type="button" className="icon-btn" aria-label="خيارات الحصة" onClick={() => setSheet('menu')}>
+                <MoreIcon />
+              </button>
             </div>
           )
         }
@@ -187,136 +239,174 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
             </section>
           )}
 
-          {people.map((p) => (
-            <div key={p.id} className="card task-card">
-              <TaskBox student={p} sessions={sessions} date={lesson.date} title={people.length > 1 ? `المطلوب من ${p.name}` : 'المطلوب في الحصة دي'} />
-            </div>
-          ))}
+          <div className="lesson-steps" role="tablist" aria-label="خطوات الحصة">
+            {STEPS.map((name, i) => {
+              const locked = i > 0 && !session
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  role="tab"
+                  aria-selected={step === i}
+                  aria-disabled={locked}
+                  className={done[i] && step !== i ? 'is-done' : undefined}
+                  onClick={() => !locked && setStep(i as Step)}
+                >
+                  {done[i] && step !== i && <span aria-label="خلصت">✓ </span>}
+                  {name}
+                </button>
+              )
+            })}
+          </div>
 
-          <section className="lesson-section card" aria-label="الحضور">
-            <h2 className="lesson-section-title">الحضور</h2>
-            {upcoming ? (
-              <p className="field-hint">الحصة لسه مجاتش. تقدر تسجّل حضورها في يومها.</p>
-            ) : (
-              <>
-                {people.map((p) => {
-                  const a = att[p.id]
-                  return (
-                    <fieldset key={p.id} className="field att-student" aria-label={p.name}>
-                      <legend>{p.name}</legend>
-                      <div className="segmented">
-                        {STATUSES.map((s) => (
-                          <label key={s} className="segment">
-                            <input type="radio" name={`att-${p.id}`} checked={a?.status === s} onChange={() => setStatus(p.id, s)} />
-                            <span>{STATUS_TEXT[s]}</span>
-                          </label>
-                        ))}
+          {step === 0 && (
+            <section className="lesson-panel" role="tabpanel" aria-label="الحضور">
+              {upcoming ? (
+                <p className="lesson-hint">الحصة لسه مجاتش. تقدر تسجّل حضورها في يومها.</p>
+              ) : (
+                <>
+                  <div className="card lesson-card">
+                    {people.map((p) => {
+                      const a = att[p.id]
+                      return (
+                        <fieldset key={p.id} className="lesson-row att-student" aria-label={p.name}>
+                          <legend>{p.name}</legend>
+                          <div className="segmented">
+                            {STATUSES.map((s) => (
+                              <label key={s} className="segment">
+                                <input type="radio" name={`att-${p.id}`} checked={a?.status === s} onChange={() => setStatus(p.id, s)} />
+                                <span>{STATUS_TEXT[s]}</span>
+                              </label>
+                            ))}
+                          </div>
+                          {a && a.status === 'a' && (
+                            <label className="check">
+                              <input type="checkbox" checked={a.billable} onChange={(e) => setAtt((x) => ({ ...x, [p.id]: { ...a, billable: e.target.checked } }))} />
+                              <span>تُحتسب في المستحقات</span>
+                            </label>
+                          )}
+                        </fieldset>
+                      )
+                    })}
+                    {!allExcusedNow && (
+                      <div className="lesson-row">
+                        <Field id="duration" label="المدة الفعلية">
+                          <select id="duration" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
+                            {[...new Set([...DURATIONS, lesson.durationMin, duration])]
+                              .sort((x, y) => x - y)
+                              .map((m) => (
+                                <option key={m} value={m}>
+                                  {toArabicDigits(m)} دقيقة
+                                </option>
+                              ))}
+                          </select>
+                        </Field>
                       </div>
-                      {a && a.status === 'a' && (
-                        <label className="check">
-                          <input type="checkbox" checked={a.billable} onChange={(e) => setAtt((x) => ({ ...x, [p.id]: { ...a, billable: e.target.checked } }))} />
-                          <span>تُحتسب في المستحقات</span>
-                        </label>
-                      )}
-                    </fieldset>
-                  )
-                })}
+                    )}
+                  </div>
 
-                {!allExcusedNow && (
-                  <Field id="duration" label="المدة الفعلية">
-                    <select id="duration" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-                      {[...new Set([...DURATIONS, lesson.durationMin, duration])]
-                        .sort((x, y) => x - y)
-                        .map((m) => (
-                          <option key={m} value={m}>
-                            {toArabicDigits(m)} دقيقة
-                          </option>
-                        ))}
-                    </select>
-                  </Field>
-                )}
+                  {excused && !lesson.movedFrom && (
+                    <section className="card lesson-card lesson-row" aria-label="نقل لموعد آخر">
+                      <h2 className="lesson-sub">نقل لموعد آخر</h2>
+                      <p className="lesson-hint">الطالب اعتذر، والحصة مش هتتحسب. اختار لها يوم ووقت جديد.</p>
+                      {moveFields}
+                    </section>
+                  )}
 
-                {error && (
-                  <p className="field-error" role="alert">
-                    {error}
-                  </p>
-                )}
-
-                <div className="form-actions">
-                  <button type="button" className="btn btn-primary" onClick={save}>
+                  {error && (
+                    <p className="field-error" role="alert">
+                      {error}
+                    </p>
+                  )}
+                  <p className="lesson-hint">بعد «حضر» بتروح للتسميع. بعد «غاب» أو «اعتذر» بتروح للرسالة.</p>
+                  <button type="button" className="btn btn-primary btn-block" onClick={save}>
                     حفظ الحضور
                   </button>
+                </>
+              )}
+            </section>
+          )}
+
+          {(step === 1 || step === 2) &&
+            (present.length ? (
+              <section className="lesson-panel" role="tabpanel" aria-label={STEPS[step]}>
+                {present.map((p) => (
+                  <LessonNotes key={`${session!.id}-${p.id}`} session={session!} student={p} sessions={sessions} part={step === 1 ? 'today' : 'next'} onDone={() => setStep(step === 1 ? 2 : 3)} />
+                ))}
+              </section>
+            ) : (
+              <section className="lesson-panel" role="tabpanel" aria-label={STEPS[step]}>
+                <p className="lesson-info">محدش حضر، فمفيش تسميع. المطلوب بيفضل زي ما هو للحصة الجاية.</p>
+                <button type="button" className="btn btn-primary btn-block" onClick={() => setStep(3)}>
+                  التالي: الرسالة
+                </button>
+              </section>
+            ))}
+
+          {step === 3 && session && (
+            <section className="lesson-panel" role="tabpanel" aria-label="الرسالة">
+              {excused ? (
+                <p className="lesson-info">الطالب اعتذر والحصة مستنية موعد جديد، فمفيش رسالة دلوقتي.</p>
+              ) : (
+                recorded.map((p) => <ParentMessage key={`${session.id}-${p.id}`} session={session} student={p} />)
+              )}
+            </section>
+          )}
+        </>
+      )}
+
+      {sheet !== 'none' && (
+        <div className="sheet-overlay" onClick={(e) => e.target === e.currentTarget && setSheet('none')}>
+          <div className="sheet-body lesson-sheet" role="dialog" aria-label={sheet === 'move' ? 'نقل لموعد آخر' : sheet === 'cancel' ? 'إلغاء الحصة' : 'خيارات الحصة'}>
+            {sheet === 'menu' && (
+              <>
+                <h2 className="lesson-sub">الحصة</h2>
+                <div className="lesson-menu">
+                  <Link to={`/mushaf?student=${first.id}${session ? `&session=${session.id}` : ''}`}>افتح المصحف لوحده</Link>
+                  {!excused && !lesson.movedFrom && (
+                    <>
+                      <button type="button" onClick={() => setSheet('move')}>
+                        نقل لموعد آخر
+                      </button>
+                      <button type="button" onClick={() => setSheet('cancel')}>
+                        إلغاء الحصة
+                      </button>
+                    </>
+                  )}
+                  <Link to={`/groups/${group.id}`}>تعديل الحلقة (الأيام والمواعيد الأساسية)</Link>
                   {session && (
-                    <button type="button" className="btn btn-quiet" onClick={clear}>
+                    <button type="button" className="is-danger" onClick={clear}>
                       مسح التسجيل
                     </button>
                   )}
                 </div>
               </>
             )}
-          </section>
-
-          {session &&
-            !excused &&
-            people
-              .filter((p) => session.attendance[p.id])
-              .map((p) => (
-                <Fragment key={`${session.id}-${p.id}`}>
-                  {session.attendance[p.id].status === 'p' && <LessonNotes session={session} student={p} sessions={sessions} />}
-                  <ParentMessage session={session} student={p} />
-                </Fragment>
-              ))}
-
-          {!lesson.movedFrom && (
-            <section className="reschedule lesson-section card" aria-label="تغيير الموعد">
-              <h2 className="lesson-section-title">{excused ? 'نقل لموعد آخر' : 'تغيير الموعد'}</h2>
-              {excused && <p className="field-hint">الطالب اعتذر، والحصة مش هتتحسب. اختار لها يوم ووقت جديد.</p>}
-              {!excused && (
-                <div className="reschedule-actions">
-                  <button type="button" className="btn btn-quiet" onClick={() => setPanel(panel === 'cancel' ? 'none' : 'cancel')}>
-                    إلغاء الحصة
+            {sheet === 'cancel' && (
+              <>
+                <h2 className="lesson-sub">إلغاء الحصة</h2>
+                <p className="lesson-hint">مين اللي لغى؟ لو إنت، هتتسجل للطالب حصة تعويض مستحقة.</p>
+                <div className="lesson-two">
+                  <button type="button" className="btn btn-quiet" onClick={() => cancel('student')}>
+                    ألغاها الطالب
                   </button>
-                  <button type="button" className="btn btn-quiet" onClick={() => setPanel(panel === 'move' ? 'none' : 'move')}>
-                    نقل لموعد آخر
+                  <button type="button" className="btn btn-quiet" onClick={() => cancel('teacher')}>
+                    ألغيتها أنا
                   </button>
                 </div>
-              )}
-
-              {panel === 'cancel' && (
-                <div className="reschedule-panel">
-                  <p>مين اللي لغى؟ لو إنت، هتتسجل للطالب حصة تعويض مستحقة.</p>
-                  <div className="reschedule-actions">
-                    <button type="button" className="btn btn-quiet" onClick={() => cancel('student')}>
-                      ألغاها الطالب
-                    </button>
-                    <button type="button" className="btn btn-quiet" onClick={() => cancel('teacher')}>
-                      ألغيتها أنا
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {(panel === 'move' || excused) && (
-                <div className="reschedule-panel">
-                  <div className="form-row">
-                    <Field id="toDate" label="اليوم الجديد">
-                      <input id="toDate" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-                    </Field>
-                    <Field id="toTime" label="الوقت الجديد">
-                      <input id="toTime" type="time" value={toTime} onChange={(e) => setToTime(e.target.value)} />
-                    </Field>
-                  </div>
-                  <button type="button" className="btn btn-primary" onClick={move}>
-                    نقل
-                  </button>
-                </div>
-              )}
-              <Link to={`/groups/${group.id}`} className="form-link">
-                تعديل الحلقة (الأيام والمواعيد الأساسية)
-              </Link>
-            </section>
-          )}
-        </>
+              </>
+            )}
+            {sheet === 'move' && (
+              <>
+                <h2 className="lesson-sub">نقل لموعد آخر</h2>
+                {moveFields}
+              </>
+            )}
+            <button type="button" className="btn btn-quiet btn-block" onClick={() => setSheet('none')}>
+              قفل
+            </button>
+          </div>
+        </div>
       )}
     </div>
   )

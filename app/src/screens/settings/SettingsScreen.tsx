@@ -11,32 +11,18 @@ import { useClock } from '../../lib/clock'
 import { toArabicDigits } from '../../lib/format'
 import { deviceLabel, pushSupported } from '../../lib/pushSupport'
 import {
-  GLASS_MAX,
-  GLASS_MIN,
   getBold,
   getTextSize,
   setTextSize,
   TEXT_SIZES,
   type TextSize,
-  getDesign,
-  getGlass,
-  getSky,
-  getSkyPhoto,
-  photoToDataUrl,
   setBold,
-  setDesign,
-  setGlass,
-  setSky,
-  setSkyPhoto,
-  SKIES,
-  ACCENTS,
-  getAccent,
-  setAccent,
-  type Accent,
-  type Design,
-  type Sky,
+  LOOKS,
+  getLook,
+  setLook,
+  type Look,
 } from '../../lib/look'
-import { applyTheme, getTheme, setTheme, type Theme } from '../../lib/theme'
+import { getTheme, setTheme, type Theme } from '../../lib/theme'
 import { CalendarSection } from './CalendarSection'
 import { NotificationsSection, type PushApi } from './NotificationsSection'
 
@@ -202,11 +188,6 @@ function BackupSection() {
   )
 }
 
-const DESIGNS: { value: Design; label: string }[] = [
-  { value: 'glass', label: 'الجديد' },
-  { value: 'classic', label: 'الكلاسيكي' },
-]
-
 const THEMES: { value: Theme; label: string }[] = [
   { value: 'auto', label: 'تلقائي' },
   { value: 'light', label: 'فاتح' },
@@ -214,160 +195,70 @@ const THEMES: { value: Theme; label: string }[] = [
 ]
 
 function AppearanceSection() {
-  const { notify } = useData()
   const [theme, setChoice] = useState<Theme>(getTheme)
-  const [design, setDesignChoice] = useState<Design>(getDesign)
-  const [sky, setSkyChoice] = useState<Sky>(getSky)
-  const [photoError, setPhotoError] = useState('')
-  const [glass, setGlassChoice] = useState(getGlass)
   const [bold, setBoldChoice] = useState(getBold)
   const [textSize, setTextChoice] = useState<TextSize>(getTextSize)
-  const [accent, setAccentChoice] = useState<Accent>(getAccent)
-  const hasPhoto = !!getSkyPhoto()
+  const [look, setLookChoice] = useState<Look>(getLook)
 
   function choose(t: Theme) {
     setChoice(t)
     setTheme(t)
   }
 
-  function chooseDesign(d: Design) {
-    setDesignChoice(d)
-    setDesign(d)
-    if (d === 'classic') applyTheme(getTheme())
-  }
-
-  function chooseSky(k: Sky) {
-    setSkyChoice(k)
-    setSky(k)
-  }
-
-  async function pickPhoto(file: File | undefined) {
-    setPhotoError('')
-    if (!file) return
-    try {
-      const url = await photoToDataUrl(file)
-      if (!setSkyPhoto(url)) return setPhotoError('الصورة كبيرة على مساحة الجهاز. جرّب صورة أصغر.')
-      setSkyChoice('photo')
-      notify('اتحطت صورتك خلفية')
-    } catch (e) {
-      setPhotoError(e instanceof Error ? e.message : 'الصورة دي مش هتنفع. جرّب صورة تانية.')
-    }
-  }
-
   return (
     <section className="settings-block">
       <h2 className="section-title">المظهر</h2>
+
       <fieldset className="field">
-        <legend className="field-label">التصميم</legend>
+        <legend className="field-label">الشكل</legend>
+        <div className="look-picks">
+          {LOOKS.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              className="look-pick"
+              aria-pressed={look === l.id}
+              onClick={() => {
+                setLookChoice(l.id)
+                setLook(l.id)
+              }}
+            >
+              <span className="look-swatch" aria-hidden="true">
+                {l.swatches.map((c) => (
+                  <i key={c} style={{ background: c }} />
+                ))}
+              </span>
+              <b>{l.label}</b>
+              <small>{l.hint}</small>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="field">
+        <legend className="field-label">فاتح أو غامق</legend>
         <div className="segmented">
-          {DESIGNS.map((d) => (
-            <label key={d.value} className="segment">
-              <input type="radio" name="design" checked={design === d.value} onChange={() => chooseDesign(d.value)} />
-              <span>{d.label}</span>
+          {THEMES.map((t) => (
+            <label key={t.value} className="segment">
+              <input type="radio" name="theme" checked={theme === t.value} onChange={() => choose(t.value)} />
+              <span>{t.label}</span>
             </label>
           ))}
         </div>
       </fieldset>
 
-      {design === 'glass' ? (
-        <fieldset className="field">
-          <legend className="field-label">الخلفية</legend>
-          <div className="sky-picks">
-            {SKIES.filter((k) => k.id !== 'photo').map((k) => (
-              <button key={k.id} type="button" className={`sky-pick sky-${k.id}`} aria-pressed={sky === k.id} onClick={() => chooseSky(k.id)}>
-                <span className="sky-swatch" aria-hidden="true" />
-                {k.label}
-              </button>
-            ))}
-            {hasPhoto && (
-              <button type="button" className="sky-pick sky-photo" aria-pressed={sky === 'photo'} onClick={() => chooseSky('photo')}>
-                <span className="sky-swatch" aria-hidden="true" style={{ backgroundImage: `url(${getSkyPhoto()})` }} />
-                صورتي
-              </button>
-            )}
-            <label className="sky-pick sky-upload">
-              <span className="sky-swatch" aria-hidden="true">
-                +
-              </span>
-              {hasPhoto ? 'غيّر الصورة' : 'صورة من عندك'}
-              <input type="file" accept="image/*" className="sr-only" onChange={(e) => void pickPhoto(e.target.files?.[0])} />
-            </label>
-          </div>
-          {photoError && <p className="field-error">{photoError}</p>}
-        </fieldset>
-      ) : null}
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={bold}
+          onChange={(e) => {
+            setBoldChoice(e.target.checked)
+            setBold(e.target.checked)
+          }}
+        />
+        خط أتقل وأوضح
+      </label>
 
-      {design === 'glass' ? (
-        <fieldset className="field">
-          <legend className="field-label">لون التطبيق</legend>
-          <div className="accent-picks">
-            {ACCENTS.map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                className="accent-pick"
-                aria-pressed={accent === a.id}
-                onClick={() => {
-                  setAccentChoice(a.id)
-                  setAccent(a.id)
-                }}
-              >
-                <span className="accent-dot" aria-hidden="true" style={{ background: a.color }} />
-                {a.label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
-
-      {design === 'glass' ? (
-        <>
-          <div className="field glass-range">
-            <label htmlFor="glass">وضوح الكروت</label>
-            <div className="glass-range-row">
-              <span aria-hidden="true">شفاف</span>
-              <input
-                id="glass"
-                type="range"
-                min={GLASS_MIN}
-                max={GLASS_MAX}
-                step={1}
-                value={glass}
-                aria-valuetext={`${toArabicDigits(glass)}٪`}
-                onChange={(e) => {
-                  const n = Number(e.target.value)
-                  setGlassChoice(n)
-                  setGlass(n)
-                }}
-              />
-              <span aria-hidden="true">أوضح</span>
-            </div>
-          </div>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={bold}
-              onChange={(e) => {
-                setBoldChoice(e.target.checked)
-                setBold(e.target.checked)
-              }}
-            />
-            خط أتقل وأوضح
-          </label>
-        </>
-      ) : (
-        <fieldset className="field">
-          <legend className="field-label">الألوان</legend>
-          <div className="segmented">
-            {THEMES.map((t) => (
-              <label key={t.value} className="segment">
-                <input type="radio" name="theme" checked={theme === t.value} onChange={() => choose(t.value)} />
-                <span>{t.label}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
       <fieldset className="field">
         <legend className="field-label">حجم الكلام والرسوم</legend>
         <div className="segmented text-sizes">
@@ -388,7 +279,7 @@ function AppearanceSection() {
         </div>
       </fieldset>
       <p className="field-hint settings-hint">
-        {design === 'glass' ? 'الصورة بتفضل على الجهاز ده بس ومش بتترفع في أي مكان.' : '«تلقائي» بيمشي مع إعداد الموبايل أو الكمبيوتر.'} الاختيار محفوظ على الجهاز ده.
+        «تلقائي» بيمشي مع إعداد الموبايل أو الكمبيوتر. الاختيار محفوظ على الجهاز ده.
       </p>
     </section>
   )

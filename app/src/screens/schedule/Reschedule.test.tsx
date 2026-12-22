@@ -110,8 +110,8 @@ describe('اعتذر', () => {
     await userEvent.click(within(ask).getByRole('button', { name: 'من غير تعويض' }))
     expect(repos.sessions.all()[0].noMakeup).toBe(true)
     expect(screen.queryByRole('group', { name: 'تعويض يوسف' })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByText(/اتسجلت النهارده/))
-    await userEvent.click(screen.getByRole('button', { name: 'رجوع عن القرار' }))
+    await userEvent.click(screen.getByText(/خلصوا النهارده/))
+    await userEvent.click(screen.getByRole('button', { name: 'رجوع عن «من غير تعويض»' }))
     expect(repos.sessions.all()[0].noMakeup).toBeUndefined()
     await userEvent.click(within(screen.getByRole('group', { name: 'تعويض يوسف' })).getByRole('button', { name: 'تراجع' }))
     expect(repos.sessions.all()).toHaveLength(0)
@@ -136,10 +136,10 @@ describe('التزاماتي and the clash notification', () => {
 
   it('keeps a clash in the notifications until it is taken off', async () => {
     const clashing = { ...seed, commitments: [{ ...sheikh, slots: [{ weekday: 6 as const, from: '15:30', to: '16:30' }] }] }
-    const { repos } = renderApp('/notifications', clashing, { now: NOW })
+    const { repos } = renderApp('/', clashing, { now: NOW })
+    await userEvent.click(screen.getByRole('link', { name: /الإشعارات، ١ جديدة/ }))
     const list = screen.getByRole('list', { name: 'تعارضات في جدولك' })
     expect(list).toHaveTextContent('السبت: يوسف')
-    expect(screen.getByRole('link', { name: /الإشعارات، ١ جديدة/ })).toBeInTheDocument()
     await userEvent.click(within(list).getByRole('button', { name: /شيل التعارض/ }))
     expect(repos.profileNow().clashHidden).toHaveLength(1)
     expect(screen.queryByRole('list', { name: 'تعارضات في جدولك' })).not.toBeInTheDocument()

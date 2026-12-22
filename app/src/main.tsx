@@ -1,6 +1,9 @@
-import '@fontsource/cairo/arabic-400.css'
-import '@fontsource/cairo/arabic-600.css'
-import '@fontsource/cairo/arabic-700.css'
+import '@fontsource/noto-sans-arabic/arabic-400.css'
+import '@fontsource/noto-sans-arabic/arabic-500.css'
+import '@fontsource/noto-sans-arabic/arabic-600.css'
+import '@fontsource/noto-sans-arabic/arabic-700.css'
+import '@fontsource/noto-naskh-arabic/arabic-500.css'
+import '@fontsource/noto-naskh-arabic/arabic-700.css'
 import '@fontsource/amiri/arabic-700.css'
 import './styles/app.css'
 import './styles/design-v2.css'
@@ -9,14 +12,13 @@ import './styles/games.css'
 import './styles/games-fx.css'
 import './styles/schedule.css'
 import './styles/schedule-views.css'
-import './styles/design-glass.css'
 import './styles/mushaf.css'
 import './styles/task.css'
+import './styles/noor.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import { App } from './App'
-import { Backdrop } from './components/Backdrop'
 import { UpdateBanner } from './components/UpdateBanner'
 import { AuthProvider } from './auth/AuthProvider'
 import { reportWriteError } from './data/data'
@@ -28,12 +30,21 @@ import { startUpdates } from './lib/updates'
 applyLook()
 startUpdates()
 
-const makeRepos = (uid: string) => firestoreRepos(db, uid, reportWriteError)
+let authApi = firebaseAuthApi
+let makeRepos = (uid: string) => firestoreRepos(db, uid, reportWriteError)
+
+if (import.meta.env.DEV) {
+  if (new URLSearchParams(location.search).has('demo')) sessionStorage.setItem('noor-demo', '1')
+  if (sessionStorage.getItem('noor-demo')) {
+    const demo = await import('./demo')
+    authApi = demo.demoAuth
+    makeRepos = demo.demoRepos()
+  }
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AuthProvider api={firebaseAuthApi}>
-      <Backdrop />
+    <AuthProvider api={authApi}>
       <BrowserRouter>
         <App makeRepos={makeRepos} />
         <UpdateBanner />

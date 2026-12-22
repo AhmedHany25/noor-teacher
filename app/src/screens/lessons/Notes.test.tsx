@@ -71,8 +71,12 @@ describe('Lesson notes', () => {
     const mem = within(card).getByRole('group', { name: 'حفظ جديد' })
     await userEvent.type(within(mem).getByLabelText('إلى آية'), '20')
     await userEvent.click(within(card).getByRole('radio', { name: 'جيد جدًا' }))
-    await userEvent.type(within(card).getByLabelText('حاجة تانية مطلوبة'), 'حفظ النبأ ٢١–٣٠')
-    await userEvent.click(within(card).getByRole('button', { name: 'حفظ الملاحظات' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'حفظ، والتالي: الحصة الجاية' }))
+    // The next step: what is asked for the next lesson, from the same notes.
+    expect(screen.getByRole('tab', { name: 'الحصة الجاية' })).toHaveAttribute('aria-selected', 'true')
+    const next = screen.getByRole('region', { name: 'ملاحظات يوسف' })
+    await userEvent.type(within(next).getByLabelText('حاجة تانية مطلوبة'), 'حفظ النبأ ٢١–٣٠')
+    await userEvent.click(within(next).getByRole('button', { name: 'حفظ، والتالي: الرسالة' }))
 
     expect(repos.sessions.all().find((s) => s.id === `g1_${FRI}`)?.notes?.s1).toEqual({
       memorized: { from: { s: 78, a: 11 }, to: { s: 78, a: 20 } },
@@ -96,7 +100,7 @@ describe('Lesson notes', () => {
     await userEvent.click(within(rev).getByRole('button', { name: 'لحد سورة تانية' }))
     await userEvent.selectOptions(within(rev).getByLabelText('لحد سورة'), '79')
     await userEvent.type(within(rev).getByLabelText('إلى آية'), '5')
-    await userEvent.click(within(card).getByRole('button', { name: 'حفظ الملاحظات' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'حفظ، والتالي: الحصة الجاية' }))
     expect(repos.sessions.all().find((s) => s.id === `g1_${FRI}`)?.notes?.s1.reviewed).toEqual({
       from: { s: 78, a: 30 },
       to: { s: 79, a: 5 },
@@ -108,7 +112,7 @@ describe('Lesson notes', () => {
     const card = screen.getByRole('region', { name: 'ملاحظات يوسف' })
     const mem = within(card).getByRole('group', { name: 'حفظ جديد' })
     await userEvent.type(within(mem).getByLabelText('إلى آية'), '99')
-    await userEvent.click(within(card).getByRole('button', { name: 'حفظ الملاحظات' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'حفظ، والتالي: الحصة الجاية' }))
     expect(within(card).getByRole('alert')).toHaveTextContent('النبأ فيها ٤٠ آية')
     expect(repos.sessions.all().find((s) => s.id === `g1_${FRI}`)?.notes).toBeUndefined()
   })
@@ -132,7 +136,7 @@ describe('Mistakes', () => {
     expect(list).not.toHaveTextContent('تجويد')
     expect(list).toHaveTextContent('متكررة')
 
-    await userEvent.click(within(card).getByRole('button', { name: 'حفظ الملاحظات' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'حفظ، والتالي: الحصة الجاية' }))
     expect(repos.sessions.all().find((s) => s.id === `g1_${FRI}`)?.notes?.s1.mistakes).toEqual([{ s: 78, a: 12, type: 'hifz' }])
   })
 })
@@ -157,6 +161,7 @@ describe('Parent message', () => {
 
   it('lets the teacher edit the text before sending', async () => {
     renderApp(`/lessons/g1/${FRI}`, withPhone, { now: NOW })
+    await userEvent.click(screen.getByRole('tab', { name: 'الرسالة' }))
     const box = screen.getByRole('region', { name: 'رسالة ولي أمر يوسف' })
     const text = within(box).getByLabelText('نص الرسالة')
     await userEvent.clear(text)
@@ -164,8 +169,9 @@ describe('Parent message', () => {
     expect(decodeURIComponent(within(box).getByRole('link', { name: 'إرسال على واتساب' }).getAttribute('href')!)).toContain('رسالة خاصة')
   })
 
-  it('also offers a message for an absent student', () => {
+  it('also offers a message for an absent student', async () => {
     renderApp(`/lessons/g1/${FRI}`, withPhone, { now: NOW })
+    await userEvent.click(screen.getByRole('tab', { name: 'الرسالة' }))
     const box = screen.getByRole('region', { name: 'رسالة ولي أمر عمر' })
     expect((within(box).getByLabelText('نص الرسالة') as HTMLTextAreaElement).value).toContain('افتقدنا عمر')
   })

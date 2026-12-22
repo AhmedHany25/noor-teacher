@@ -31,26 +31,30 @@ const seed = {
   ],
 }
 
+const EVENING = new Date(2026, 10, 27, 17, 5)
+
 describe('Today', () => {
-  it("shows only today's lessons as compact cards that open the attendance page", () => {
+  it("shows today's lessons as a short list that opens each lesson", () => {
     renderApp('/', seed, { now: NOW })
-    expect(screen.queryByRole('region', { name: 'الجدول' })).not.toBeInTheDocument()
     const items = within(screen.getByRole('list', { name: 'حصص اليوم' })).getAllByRole('listitem')
     expect(items).toHaveLength(1)
-    expect(items[0]).toHaveTextContent('يوسف')
-    expect(within(items[0]).getByRole('link', { name: /^يوسف/ })).toHaveAttribute('href', '/attendance?date=2026-11-27&focus=fri')
+    expect(within(items[0]).getByRole('link', { name: 'يوسف' })).toHaveAttribute('href', '/lessons/fri/2026-11-27')
   })
 
-  it('saves attendance with one tap and takes the lesson off the list', async () => {
-    const { repos } = renderApp('/', seed, { now: NOW })
+  it('shows حضر / غاب / اعتذر only once the lesson time has come', () => {
+    renderApp('/', seed, { now: NOW })
+    expect(screen.queryByRole('button', { name: 'يوسف: غاب' })).not.toBeInTheDocument()
+  })
+
+  it('saves attendance with one tap and moves the lesson to «خلصوا النهارده»', async () => {
+    const { repos } = renderApp('/', seed, { now: EVENING })
     await userEvent.click(screen.getByRole('button', { name: 'يوسف: غاب' }))
     expect(repos.sessions.all()).toMatchObject([{ id: 'fri_2026-11-27', attendance: { s1: { status: 'a' } } }])
-    expect(screen.queryByRole('button', { name: 'يوسف: غاب' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'حصص اليوم' })).queryAllByRole('listitem')).toHaveLength(0)
     expect(screen.getByRole('list', { name: 'حصص اتسجلت', hidden: true })).toHaveTextContent('يوسف')
   })
 
-  it('opening the lesson link from Today marks the student present', () => {
+  it('opening the lesson link from the next-lesson card marks the student present', () => {
     const { repos } = renderApp('/', { ...seed, students: seed.students.map((x) => (x.id === 's1' ? { ...x, meetingLink: 'zoom.us/j/1' } : x)) }, { now: NOW })
     fireEvent.click(screen.getByRole('link', { name: 'رابط حلقة يوسف' }))
     expect(repos.sessions.all()).toMatchObject([{ id: 'fri_2026-11-27', attendance: { s1: { status: 'p' } } }])
@@ -72,37 +76,26 @@ describe('Today', () => {
   })
 })
 
-describe('Today shortcuts and timeline', () => {
-  it('the new design shows the pages hidden under «المزيد» as a slim row of icons', () => {
+describe('Today next lesson and what needs the teacher', () => {
+  it('shows the next lesson in the green card, with how long until it and the lesson button', () => {
     renderApp('/', seed, { now: NOW })
-    const strip = screen.getByRole('navigation', { name: 'صفحات تانية' })
-    expect(within(strip).getByRole('link', { name: 'جدولي' })).toHaveAttribute('href', '/schedule')
-    expect(within(strip).getAllByRole('link')).toHaveLength(5)
+    const hero = screen.getByRole('region', { name: 'الحصة الجاية: يوسف' })
+    expect(hero).toHaveTextContent('٥:٠٠ م')
+    expect(hero).toHaveTextContent('بعد ٥ ساعات')
+    expect(within(hero).getByRole('link', { name: 'ادخل الحصة' })).toHaveAttribute('href', '/lessons/fri/2026-11-27')
   })
 
-  it('the classic design keeps the shortcut tiles to the pages missing from the bottom bar', () => {
-    localStorage.setItem('noor-design', 'classic')
-    renderApp('/', seed, { now: NOW })
-    localStorage.removeItem('noor-design')
-    const nav = screen.getByRole('navigation', { name: 'اختصارات' })
-    expect(within(nav).getByRole('link', { name: /التزاماتي/ })).toHaveAttribute('href', '/commitments')
-    expect(within(nav).getByRole('link', { name: /جدولي/ })).toHaveAttribute('href', '/schedule')
-    expect(within(nav).getByRole('link', { name: 'تسجيل مبلغ مستلم' })).toHaveAttribute('href', '/payments/new')
-  })
-
-  it('shows progress and marks past lessons that still need recording', () => {
+  it('counts the lessons left and lists earlier days still missing attendance', () => {
     const groups = [
       group({ id: 'am', studentIds: ['s1'], slots: [{ weekday: 5, time: '09:00' }] }),
-      group({ id: 'pm', studentIds: ['s2'], slots: [{ weekday: 5, time: '17:00' }] }),
+      group({ id: 'pm', studentIds: ['s2'], slots: [{ weekday: 4, time: '17:00' }, { weekday: 5, time: '17:00' }] }),
     ]
     renderApp('/', { students: [yusuf, omar], groups }, { now: NOW })
-    const stats = screen.getByRole('region', { name: 'ملخص اليوم' })
-    expect(stats).toHaveTextContent('٠ من ٢اتسجلت')
-    expect(within(stats).getByRole('link', { name: 'الحصة الجاية: عمر' })).toHaveTextContent('٥:٠٠ م')
-    const items = within(screen.getByRole('list', { name: 'حصص اليوم' })).getAllByRole('listitem')
-    expect(items[0]).toHaveTextContent('سجّل')
-    expect(items[1]).toHaveTextContent('دلوقتي')
-    expect(items[1]).toHaveTextContent('الحصة الجاية')
+    expect(screen.getByText(/حصص النهارده: ٢ حصص/)).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'محتاج منك' })).getByRole('link', { name: /حصص فاتت من غير تسجيل/ })).toHaveAttribute(
+      'href',
+      '/attendance?status=none&preset=month',
+    )
   })
 })
 
@@ -178,18 +171,5 @@ describe('Attendance page calendar', () => {
     const region = screen.getByRole('region', { name: 'الحصص' })
     expect(region).not.toHaveTextContent('يوسف')
     expect(screen.getByRole('button', { name: /^الكل/ })).toHaveTextContent('٨') // omar: 4 Thursdays + 4 Saturdays in November
-  })
-})
-
-describe('يومك باختصار', () => {
-  it('sums up the day and ticks what is done by itself', async () => {
-    const groups = [group({ id: 'am', studentIds: ['s1'], slots: [{ weekday: 5, time: '09:00' }], startDate: '2026-11-27' })]
-    renderApp('/', { students: [yusuf], groups }, { now: NOW })
-    const box = screen.getByRole('region', { name: 'يومك باختصار' })
-    expect(box).toHaveTextContent('النهارده حصة واحدة')
-    expect(within(box).getByRole('list', { name: 'اللي خلص النهارده: ١ من ٢' })).toHaveTextContent('سجّلت حضور الحصص (٠ من ١)')
-    await userEvent.click(screen.getByRole('button', { name: 'يوسف: غاب' }))
-    expect(within(box).getByRole('list', { name: 'اللي خلص النهارده: ٢ من ٢' })).toBeInTheDocument()
-    expect(box).toHaveTextContent('خلصت كل حاجة النهارده')
   })
 })

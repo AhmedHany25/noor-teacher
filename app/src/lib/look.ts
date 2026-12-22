@@ -1,45 +1,22 @@
 /**
- * How the app looks on this device: the new glass design over a sky (default) or the classic one.
+ * How the app looks on this device: one of three looks (each with light and dark), text size and weight.
  * Per device, like the light/dark theme; index.html reads the same keys before the first paint.
  */
 import { useEffect, useState } from 'react'
 
-export type Design = 'glass' | 'classic'
-export type Sky = 'dusk' | 'night' | 'garden' | 'sea' | 'rose' | 'desert' | 'photo'
-export type Accent = 'teal' | 'blue' | 'violet' | 'rose' | 'leaf' | 'amber'
+export type Look = 'classic' | 'night' | 'paper'
 
-export const DESIGN_KEY = 'noor-design'
-export const SKY_KEY = 'noor-sky'
-export const SKY_PHOTO_KEY = 'noor-sky-photo'
-export const GLASS_KEY = 'noor-glass'
+export const LOOK_KEY = 'noor-look'
 export const BOLD_KEY = 'noor-bold'
-export const ACCENT_KEY = 'noor-accent'
 export const TEXT_KEY = 'noor-text'
-/** How solid the cards are, in percent: low shows more of the sky, high reads easier. */
-export const GLASS_MIN = 35
-export const GLASS_MAX = 95
-export const GLASS_DEFAULT = 72
-/** Fired on window when the look changes, so the backdrop can redraw. */
+/** Fired on window when the look changes. */
 export const LOOK_EVENT = 'noor-look'
 
-export const SKIES: { id: Sky; label: string; top: string }[] = [
-  { id: 'dusk', label: 'سما المغرب', top: '#1b1f45' },
-  { id: 'night', label: 'ليل', top: '#141a33' },
-  { id: 'garden', label: 'أخضر', top: '#0c2b27' },
-  { id: 'sea', label: 'البحر', top: '#06223a' },
-  { id: 'rose', label: 'وردي', top: '#2a1533' },
-  { id: 'desert', label: 'صحرا', top: '#2b1a12' },
-  { id: 'photo', label: 'صورة من عندك', top: '#141a33' },
-]
-
-/** The colour of buttons, links and what is done; gold stays for what needs the teacher now. */
-export const ACCENTS: { id: Accent; label: string; color: string }[] = [
-  { id: 'teal', label: 'تركواز', color: '#36c9ad' },
-  { id: 'blue', label: 'أزرق', color: '#5aa9f5' },
-  { id: 'violet', label: 'بنفسجي', color: '#a58cf5' },
-  { id: 'rose', label: 'بمبي', color: '#f28bb0' },
-  { id: 'leaf', label: 'أخضر', color: '#7fcf6a' },
-  { id: 'amber', label: 'برتقالي', color: '#f5a25a' },
+/** The swatches show the look's header, action colour and page colour. */
+export const LOOKS: { id: Look; label: string; hint: string; swatches: string[] }[] = [
+  { id: 'classic', label: 'الكلاسيكي', hint: 'شريط أخضر بالنجوم وخط دهبي', swatches: ['#0a6b54', '#e9b949', '#f3f5f1'] },
+  { id: 'night', label: 'ليلة', hint: 'سما الليل والمآذن فوق', swatches: ['#28285a', '#127a68', '#f4f5f8'] },
+  { id: 'paper', label: 'ورق المصحف', hint: 'ورق كريمي وإطار دهبي', swatches: ['#f8f3e7', '#1d5c47', '#b88a2e'] },
 ]
 
 function read(key: string): string | null {
@@ -60,32 +37,22 @@ function write(key: string, value: string | null): boolean {
   }
 }
 
-export const getDesign = (): Design => (read(DESIGN_KEY) === 'classic' ? 'classic' : 'glass')
-
-export function getSky(): Sky {
-  const s = read(SKY_KEY)
-  if (s === 'photo') return read(SKY_PHOTO_KEY) ? 'photo' : 'dusk'
-  return SKIES.some((k) => k.id === s) ? (s as Sky) : 'dusk'
+export function getLook(): Look {
+  const l = read(LOOK_KEY)
+  return LOOKS.some((k) => k.id === l) ? (l as Look) : 'classic'
 }
 
-export const getSkyPhoto = (): string | null => read(SKY_PHOTO_KEY)
-
-export function getGlass(): number {
-  const n = Number(read(GLASS_KEY))
-  return Number.isFinite(n) && n >= GLASS_MIN && n <= GLASS_MAX ? n : GLASS_DEFAULT
-}
-
-export function getAccent(): Accent {
-  const a = read(ACCENT_KEY)
-  return ACCENTS.some((k) => k.id === a) ? (a as Accent) : 'teal'
-}
-
-export function setAccent(a: Accent) {
-  write(ACCENT_KEY, a === 'teal' ? null : a)
+export function setLook(l: Look) {
+  write(LOOK_KEY, l === 'classic' ? null : l)
   applyLook()
 }
 
 export const getBold = (): boolean => read(BOLD_KEY) === '1'
+
+export function setBold(on: boolean) {
+  write(BOLD_KEY, on ? '1' : null)
+  applyLook()
+}
 
 /** The size of all text and icons on this device; small by default so phones show more. */
 export type TextSize = 'xs' | 's' | 'm' | 'l' | 'xl'
@@ -106,51 +73,14 @@ export function setTextSize(t: TextSize) {
   applyLook()
 }
 
-export function setGlass(n: number) {
-  write(GLASS_KEY, n === GLASS_DEFAULT ? null : String(Math.round(n)))
-  applyLook()
-}
-
-export function setBold(on: boolean) {
-  write(BOLD_KEY, on ? '1' : null)
-  applyLook()
-}
-
 export function applyLook() {
   const root = document.documentElement
-  const design = getDesign()
-  root.setAttribute('data-design', design)
-  root.setAttribute('data-sky', getSky())
-  root.style.setProperty('--glass-alpha', String(getGlass() / 100))
+  root.setAttribute('data-look', getLook())
   root.toggleAttribute('data-bold', getBold())
-  root.setAttribute('data-accent', getAccent())
   root.style.fontSize = `${TEXT_SIZES.find((k) => k.id === getTextSize())!.px}px`
-  if (design === 'glass') {
-    const top = SKIES.find((k) => k.id === getSky())?.top ?? '#141a33'
-    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => (m.content = top))
-  }
   window.dispatchEvent(new Event(LOOK_EVENT))
 }
 
-export function setDesign(d: Design) {
-  write(DESIGN_KEY, d === 'glass' ? null : d)
-  applyLook()
-}
-
-export function setSky(s: Sky) {
-  write(SKY_KEY, s === 'dusk' ? null : s)
-  applyLook()
-}
-
-/** Keeps the teacher's own picture on this device. False when it does not fit in storage. */
-export function setSkyPhoto(dataUrl: string): boolean {
-  if (!write(SKY_PHOTO_KEY, dataUrl)) return false
-  write(SKY_KEY, 'photo')
-  applyLook()
-  return true
-}
-
-/** Shrinks a picked image to a light JPEG (longest side 1400px) so it fits in local storage. */
 export async function photoToDataUrl(file: File, max = 1400): Promise<string> {
   const url = URL.createObjectURL(file)
   try {
@@ -171,13 +101,13 @@ export async function photoToDataUrl(file: File, max = 1400): Promise<string> {
   }
 }
 
-/** The current design, following changes made in Settings. */
-export function useDesign(): Design {
-  const [design, set] = useState(getDesign)
+/** The current look, following changes made in Settings. */
+export function useLook(): Look {
+  const [look, set] = useState(getLook)
   useEffect(() => {
-    const update = () => set(getDesign())
+    const update = () => set(getLook())
     window.addEventListener(LOOK_EVENT, update)
     return () => window.removeEventListener(LOOK_EVENT, update)
   }, [])
-  return design
+  return look
 }

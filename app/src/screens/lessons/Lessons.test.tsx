@@ -83,7 +83,7 @@ describe('Lesson page', () => {
     expect(screen.getByRole('status')).toHaveTextContent('تم حفظ الحضور')
   })
 
-  it('offers a notebook picture of the mistakes only when there are some', () => {
+  it('offers a notebook picture of the mistakes only when there are some', async () => {
     const marked: Session = {
       id: `g1_${FRI}`,
       groupId: 'g1',
@@ -95,10 +95,12 @@ describe('Lesson page', () => {
       notes: { s1: { reviewSurahs: [114], mistakes: [{ s: 78, a: 9, type: 'hifz', note: 'بالضم' }] } },
     }
     renderApp(`/lessons/g1/${FRI}`, { students: [yusuf], groups: [group()], sessions: [marked] }, { now: NOW })
+    await userEvent.click(screen.getByRole('tab', { name: 'الرسالة' }))
     expect(screen.getByRole('button', { name: /صورة الأخطاء للطالب/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /صورة للأهل/ })).not.toBeInTheDocument()
     expect((screen.getByLabelText('نص الرسالة') as HTMLTextAreaElement).value).toContain('🔁 سورة الناس كاملة تحتاج مراجعة')
     expect((screen.getByLabelText('نص الرسالة') as HTMLTextAreaElement).value).toContain('١. آية ٩ ← ملاحظة: بالضم')
+    await userEvent.click(screen.getByRole('tab', { name: /التسميع/ }))
     expect(screen.getByRole('list', { name: 'أخطاء الحصة' })).toHaveTextContent('ملاحظة: بالضم')
   })
 
@@ -124,6 +126,7 @@ describe('Lesson page', () => {
 
   it('cancels a lesson by the teacher and can undo it', async () => {
     const { repos } = renderApp(`/lessons/g1/${FRI}`, { students: [yusuf], groups: [group()] }, { now: NOW })
+    await userEvent.click(screen.getByRole('button', { name: 'خيارات الحصة' }))
     await userEvent.click(screen.getByRole('button', { name: 'إلغاء الحصة' }))
     await userEvent.click(screen.getByRole('button', { name: 'ألغيتها أنا' }))
     expect(repos.groups.all()[0].exceptions[FRI]).toEqual({ type: 'cancel', by: 'teacher' })
@@ -134,6 +137,7 @@ describe('Lesson page', () => {
 
   it('moves a lesson to another day', async () => {
     const { repos } = renderApp(`/lessons/g1/${FRI}`, { students: [yusuf], groups: [group()] }, { now: NOW })
+    await userEvent.click(screen.getByRole('button', { name: 'خيارات الحصة' }))
     await userEvent.click(screen.getByRole('button', { name: 'نقل لموعد آخر' }))
     await userEvent.clear(screen.getByLabelText('اليوم الجديد'))
     await userEvent.type(screen.getByLabelText('اليوم الجديد'), '2026-11-28')
@@ -154,6 +158,7 @@ describe('Lesson page', () => {
       updatedAt: 1,
     }
     const { repos } = renderApp(`/lessons/g1/${FRI}`, { students: [yusuf], groups: [group()], sessions: [recorded] }, { now: NOW })
+    await userEvent.click(screen.getByRole('button', { name: 'خيارات الحصة' }))
     await userEvent.click(screen.getByRole('button', { name: 'مسح التسجيل' }))
     expect(repos.sessions.all()).toHaveLength(0)
   })
