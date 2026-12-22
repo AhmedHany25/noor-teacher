@@ -41,7 +41,7 @@ export function NoteKindsSection() {
 
   return (
     <section className="settings-block" aria-label="الملاحظات الجاهزة وألوانها" id="note-kinds">
-      <h2 className="section-title">الملاحظات الجاهزة وألوانها</h2>
+      <h3 className="section-title">الملاحظات الجاهزة وألوانها</h3>
       <p className="field-hint">لما تختار ملاحظة من دول لغلطة في المصحف، الكلمة بتتلوّن بلونها في مصحف الطالب. الغلطة من غير ملاحظة بتفضل حمرا.</p>
       <ul className="note-kinds">
         {mine.map((k) => row(k, true))}

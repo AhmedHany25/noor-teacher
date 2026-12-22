@@ -42,7 +42,7 @@ export function CalendarSection() {
 
   return (
     <section className="settings-block" aria-label="تذكير من غير نت">
-      <h2 className="section-title">تذكير من غير نت</h2>
+      <h3 className="section-title">تذكير من غير نت</h3>
       <p className="field-hint settings-hint">حصصك والتزاماتك لـ٢١ يوم جاية تتكتب في تقويم جوجل على موبايلك، والموبايل ينبّهك في ميعادها حتى والنت مقفول.</p>
 
       {!cal.wanted ? (

@@ -51,9 +51,11 @@ describe('the mistakes picture page', () => {
     expect(saved.cardVerdicts?.levels?.[1]).toMatchObject({ upTo: 3, design: 'mushaf' })
   })
 
-  it('is one link in Settings', async () => {
+  it('is reached from the lessons part of Settings, with a row straight to the repeated-mistake rule', async () => {
     renderApp('/settings')
-    expect(screen.getByRole('link', { name: /شكل الصورة حسب عدد الغلطات/ })).toHaveAttribute('href', '/designs')
+    const lessons = screen.getByRole('region', { name: 'الحصص' })
+    expect(within(lessons).getByRole('link', { name: /صورة الأخطاء/ })).toHaveAttribute('href', '/designs')
+    expect(within(lessons).getByRole('link', { name: /الغلطة المتكررة/ })).toHaveAttribute('href', '/designs#repeat')
   })
 })
 

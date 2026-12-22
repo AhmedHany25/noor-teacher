@@ -14,6 +14,7 @@ import {
   type DocumentData,
   type Firestore,
 } from 'firebase/firestore'
+import { BACKUP_COLLECTIONS } from '../domain/importData'
 import { NOTIFY_KEEP_DAYS, type CollectionRepo, type NotificationEntry, type Profile, type Repos } from './repos'
 
 /** Firestore rejects `undefined`: on create drop such keys, on update delete the stored field. */
@@ -87,9 +88,10 @@ export function firestoreRepos(db: Firestore, uid: string, onWriteError: (e: Err
 
     importAll: (data) => {
       const writes: [string, string, DocumentData][] = []
-      for (const name of ['students', 'academies', 'groups', 'sessions', 'payments'] as const) {
-        for (const { id, ...rest } of data[name] as { id: string }[]) writes.push([name, id, forCreate(rest)])
+      for (const name of BACKUP_COLLECTIONS) {
+        for (const { id, ...rest } of (data[name] ?? []) as { id: string }[]) writes.push([name, id, forCreate(rest)])
       }
+      if (data.profile) setDoc(doc(db, ...base), forCreate(data.profile), { merge: true }).catch(onWriteError)
       for (const [key, value] of Object.entries(data.legacy)) {
         const json = JSON.stringify(value)
         if (json.length <= MAX_LEGACY_CHARS) writes.push(['legacy', key, { json }])

@@ -1,4 +1,8 @@
 import type { Academy } from './academy'
+import type { Board } from './board'
+import type { CardDesign } from './cardDesign'
+import type { Commitment } from './commitment'
+import type { GameContent } from './gameContent'
 import type { AttendanceStatus, Session } from './attendance'
 import { monthDues, type Payment } from './dues'
 import { weekdayOf, type Group, type GroupException, type LessonKind, type Slot, type Weekday } from './schedule'
@@ -13,7 +17,17 @@ export type BackupData = {
   payments: Payment[]
   /** Old-site data with no screen yet (plans, progress, marks), kept verbatim. */
   legacy: Record<string, unknown>
+  // Since 2026-12: the rest of what the teacher made, so a backup brings back everything.
+  commitments?: Commitment[]
+  gameContent?: GameContent[]
+  cardDesigns?: CardDesign[]
+  boards?: Board[]
+  /** The teacher's preferences (notifications, ready words, picture words…). */
+  profile?: Record<string, unknown>
 }
+
+/** Collections written as they are by a backup, in order. */
+export const BACKUP_COLLECTIONS = ['students', 'academies', 'groups', 'sessions', 'payments', 'commitments', 'gameContent', 'cardDesigns', 'boards'] as const
 
 export type ImportSummary = { students: number; academies: number; groups: number; sessions: number; payments: number }
 

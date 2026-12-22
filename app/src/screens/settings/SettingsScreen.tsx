@@ -1,12 +1,12 @@
 import { PageHeader } from '../../components/PageHeader'
 import '../../styles/picture-designs.css'
 import { NoteKindsSection } from './NoteKindsSection'
-import { useState, type ChangeEvent } from 'react'
+import { useId, useState, type ChangeEvent, type ReactNode } from 'react'
 import { useAuth } from '../../auth/auth'
-import { useAllStudents, useAcademies, useData, useGroups, usePayments, useSessions, useStudents } from '../../data/data'
+import { useAllStudents, useAcademies, useBoards, useCardDesigns, useCommitments, useData, useGameContent, useGroups, usePayments, useProfile, useSessions, useStudents } from '../../data/data'
 import { Link } from 'react-router'
 import { DEFAULT_BASE_CURRENCY } from '../../domain/dues'
-import { exportBackup, parseBackup, type BackupData, type ImportSummary } from '../../domain/importData'
+import { BACKUP_COLLECTIONS, exportBackup, parseBackup, type BackupData, type ImportSummary } from '../../domain/importData'
 import { useClock } from '../../lib/clock'
 import { toArabicDigits } from '../../lib/format'
 import { deviceLabel, pushSupported } from '../../lib/pushSupport'
@@ -40,8 +40,14 @@ export function SettingsScreen() {
   return (
     <>
       <PageHeader title="الإعدادات" />
-      <section className="account" aria-label="الحساب">
-        {user.photoUrl && <img className="account-photo" src={user.photoUrl} alt="" referrerPolicy="no-referrer" />}
+      <section className="set-account" aria-label="حسابك">
+        {user.photoUrl ? (
+          <img className="account-photo" src={user.photoUrl} alt="" referrerPolicy="no-referrer" />
+        ) : (
+          <span className="set-initial" aria-hidden="true">
+            {(user.name || '؟').trim().charAt(0)}
+          </span>
+        )}
         <div className="account-text">
           <strong>{user.name}</strong>
           {user.email && <span>{user.email}</span>}
@@ -51,30 +57,65 @@ export function SettingsScreen() {
         </button>
       </section>
 
-      <NotificationsSection push={pushApi} />
-      <CalendarSection />
-      <AppearanceSection />
-      <NoteKindsSection />
-      <PictureLink />
-      <ImportSection />
-      <BackupSection />
+      <SetGroup title="الإشعارات">
+        <NotificationsSection push={pushApi} />
+        <CalendarSection />
+      </SetGroup>
+
+      <SetGroup title="الحصص">
+        <NoteKindsSection />
+        <PictureLinks />
+      </SetGroup>
+
+      <SetGroup title="المظهر">
+        <LookSection />
+        <TextSection />
+      </SetGroup>
+
+      <SetGroup title="بياناتك">
+        <BackupSection />
+        <ImportSection />
+      </SetGroup>
+
       <p className="app-version">النسخة: {versionText()}</p>
     </>
   )
 }
 
-/** The mistakes picture has its own page; here only the way to it. */
-function PictureLink() {
+/** A titled group of settings cards. */
+function SetGroup({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <section className="set-group" aria-labelledby={id}>
+      <h2 id={id} className="set-group-title">
+        {title}
+      </h2>
+      <div className="set-cards">{children}</div>
+    </section>
+  )
+}
+
+/** The mistakes picture and the repeated-mistake rule have their own page; here only the ways to them. */
+function PictureLinks() {
   return (
     <section className="settings-block" aria-label="صورة الأخطاء">
-      <h2 className="section-title">صورة الأخطاء</h2>
-      <Link to="/designs" className="settings-link">
-        <span>
-          <b>شكل الصورة حسب عدد الغلطات، وتصميماتك</b>
-          <small>الميداليات، والجمل، والإيموجي، والخلفيات</small>
-        </span>
-        <span aria-hidden="true">‹</span>
-      </Link>
+      <h3 className="section-title">صورة الأخطاء والغلطة المتكررة</h3>
+      <div className="set-rows">
+        <Link to="/designs" className="settings-link">
+          <span>
+            <b>صورة الأخطاء</b>
+            <small>شكلها حسب عدد الغلطات: الميداليات، والجمل، والإيموجي، والخلفيات</small>
+          </span>
+          <span aria-hidden="true">‹</span>
+        </Link>
+        <Link to="/designs#repeat" className="settings-link">
+          <span>
+            <b>الغلطة المتكررة</b>
+            <small>إمتى الغلطة تتعلّم «متكررة» في الحصص والصورة</small>
+          </span>
+          <span aria-hidden="true">‹</span>
+        </Link>
+      </div>
     </section>
   )
 }
@@ -93,7 +134,7 @@ function ImportSection() {
     setPending(null)
     const r = parseBackup(await f.text(), DEFAULT_BASE_CURRENCY)
     if (!r.ok) setError(r.error)
-    else if (r.summary.students === 0 && r.summary.groups === 0) setError('الملف فاضي: مفيش طلاب ولا حلقات فيه.')
+    else if (isEmpty(r.data)) setError('الملف فاضي: مفيش فيه بيانات.')
     else setPending({ data: r.data, summary: r.summary, source: r.source })
   }
 
@@ -108,9 +149,9 @@ function ImportSection() {
 
   return (
     <section className="settings-block">
-      <h2 className="section-title">نقل بياناتك من الموقع القديم</h2>
+      <h3 className="section-title">استرجاع من ملف</h3>
       <p className="field-hint settings-hint">
-        في الموقع القديم افتح الإعدادات ونزّل النسخة الاحتياطية، وبعدها اختار الملف هنا. الموقع القديم مش هيتأثر، وتقدر تكرر الاستيراد من غير ما البيانات تتكرر.
+        اختار نسخة احتياطية نزّلتها من هنا، أو من الموقع القديم (من إعداداته). اللي في الملف بيتضاف لبياناتك، وتقدر تكرر الاسترجاع من غير ما حاجة تتكرر.
       </p>
       <label className="btn btn-quiet file-btn">
         اختيار ملف
@@ -134,6 +175,9 @@ function ImportSection() {
             <li>{n(pending.summary.groups)} حلقة</li>
             <li>{n(pending.summary.sessions)} حصة مسجلة</li>
             {pending.summary.payments > 0 && <li>{n(pending.summary.payments)} مبلغ مستلم</li>}
+            {(pending.data.commitments?.length ?? 0) > 0 && <li>{n(pending.data.commitments!.length)} التزام</li>}
+            {(pending.data.gameContent?.length ?? 0) + (pending.data.cardDesigns?.length ?? 0) > 0 && <li>محتوى الألعاب وتصميمات الصورة</li>}
+            {pending.data.profile && <li>إعداداتك (الإشعارات والكلمات الجاهزة)</li>}
           </ul>
           {students.length > 0 && (
             <p className="import-warning">عندك {n(students.length)} طالب في التطبيق بالفعل. اللي أضفتهم هنا بنفسك هيفضلوا، فلو نفس الطلاب موجودين في الملف ممكن يتكرروا.</p>
@@ -155,9 +199,10 @@ function ImportSection() {
 function BackupSection() {
   const { repos, notify } = useData()
   const { today } = useClock()
-  const live = [useAllStudents(), useAcademies(), useGroups(), useSessions(), usePayments()]
-  const ready = live.every((l) => !l.loading)
-  const [students, academies, groups, sessions, payments] = live.map((l) => l.items)
+  const live = [useAllStudents(), useAcademies(), useGroups(), useSessions(), usePayments(), useCommitments(), useGameContent(), useCardDesigns(), useBoards()]
+  const { profile, loading: profileLoading } = useProfile()
+  const ready = !profileLoading && live.every((l) => !l.loading)
+  const [students, academies, groups, sessions, payments, commitments, gameContent, cardDesigns, boards] = live.map((l) => l.items)
 
   async function download() {
     let legacy: Record<string, unknown> = {}
@@ -166,7 +211,11 @@ function BackupSection() {
     } catch {
       // Offline with nothing cached: the backup still has everything else.
     }
-    const data = { students, academies, groups, sessions, payments, legacy } as BackupData
+    // Read marks and hidden lists are this device's state, not the teacher's work.
+    const { notifySeenAt: _seen, notifyRead: _read, ...prefs } = profile
+    void _seen
+    void _read
+    const data = { students, academies, groups, sessions, payments, commitments, gameContent, cardDesigns, boards, profile: prefs, legacy } as BackupData
     const blob = new Blob([exportBackup(data)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -179,8 +228,10 @@ function BackupSection() {
 
   return (
     <section className="settings-block">
-      <h2 className="section-title">نسخة احتياطية</h2>
-      <p className="field-hint settings-hint">بياناتك متزامنة على حسابك تلقائيًا. النسخة دي أمان زيادة: ملف فيه كل حاجة، تقدر ترجّعه من «اختيار ملف» فوق في أي وقت.</p>
+      <h3 className="section-title">نسخة احتياطية</h3>
+      <p className="field-hint settings-hint">
+        بياناتك متزامنة على حسابك لوحدها. النسخة دي أمان زيادة: ملف فيه كل حاجة (الطلاب والحصص والفلوس والالتزامات ومحتوى الألعاب والسبورات وإعداداتك)، ترجّعه من «استرجاع من ملف» تحت.
+      </p>
       <button type="button" className="btn btn-quiet" onClick={download} disabled={!ready}>
         تنزيل نسخة احتياطية
       </button>
@@ -194,21 +245,13 @@ const THEMES: { value: Theme; label: string }[] = [
   { value: 'dark', label: 'ليلي' },
 ]
 
-function AppearanceSection() {
+/** The look (classic, night, paper) and light or dark. */
+function LookSection() {
   const [theme, setChoice] = useState<Theme>(getTheme)
-  const [bold, setBoldChoice] = useState(getBold)
-  const [textSize, setTextChoice] = useState<TextSize>(getTextSize)
   const [look, setLookChoice] = useState<Look>(getLook)
 
-  function choose(t: Theme) {
-    setChoice(t)
-    setTheme(t)
-  }
-
   return (
-    <section className="settings-block">
-      <h2 className="section-title">المظهر</h2>
-
+    <section className="settings-block" aria-label="الشكل والألوان">
       <fieldset className="field">
         <legend className="field-label">الشكل</legend>
         <div className="look-picks">
@@ -240,25 +283,32 @@ function AppearanceSection() {
         <div className="segmented">
           {THEMES.map((t) => (
             <label key={t.value} className="segment">
-              <input type="radio" name="theme" checked={theme === t.value} onChange={() => choose(t.value)} />
+              <input
+                type="radio"
+                name="theme"
+                checked={theme === t.value}
+                onChange={() => {
+                  setChoice(t.value)
+                  setTheme(t.value)
+                }}
+              />
               <span>{t.label}</span>
             </label>
           ))}
         </div>
       </fieldset>
+      <p className="field-hint settings-hint">«تلقائي» بيمشي مع إعداد الموبايل أو الكمبيوتر. الاختيار محفوظ على الجهاز ده.</p>
+    </section>
+  )
+}
 
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={bold}
-          onChange={(e) => {
-            setBoldChoice(e.target.checked)
-            setBold(e.target.checked)
-          }}
-        />
-        خط أتقل وأوضح
-      </label>
+/** Text size and a heavier font, for this device. */
+function TextSection() {
+  const [bold, setBoldChoice] = useState(getBold)
+  const [textSize, setTextChoice] = useState<TextSize>(getTextSize)
 
+  return (
+    <section className="settings-block" aria-label="حجم الكلام">
       <fieldset className="field">
         <legend className="field-label">حجم الكلام والرسوم</legend>
         <div className="segmented text-sizes">
@@ -278,11 +328,25 @@ function AppearanceSection() {
           ))}
         </div>
       </fieldset>
-      <p className="field-hint settings-hint">
-        «تلقائي» بيمشي مع إعداد الموبايل أو الكمبيوتر. الاختيار محفوظ على الجهاز ده.
-      </p>
+      <label className="set-switch">
+        <span>خط أتقل وأوضح</span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={bold}
+          onChange={(e) => {
+            setBoldChoice(e.target.checked)
+            setBold(e.target.checked)
+          }}
+        />
+      </label>
     </section>
   )
+}
+
+/** Nothing at all to bring back. */
+function isEmpty(d: BackupData): boolean {
+  return BACKUP_COLLECTIONS.every((k) => !(d[k]?.length ?? 0)) && !d.profile
 }
 
 const versionFmt = new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })

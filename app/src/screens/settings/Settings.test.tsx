@@ -67,6 +67,38 @@ describe('Import from the old site', () => {
 })
 
 describe('Backup', () => {
+  it('brings back everything from a backup of this app: commitments, games content, designs, boards and preferences', async () => {
+    const backup = {
+      app: 'noor-teacher-app',
+      v: 1,
+      exportedAt: 1,
+      data: {
+        students: [],
+        academies: [],
+        groups: [],
+        sessions: [],
+        payments: [],
+        legacy: {},
+        commitments: [{ id: 'k1', title: 'تسميع على الشيخ', kind: 'recite', slots: [] }],
+        gameContent: [{ id: 'c1', kind: 'word', surah: 78, word: 'مهادا', meaning: 'فرش' }],
+        cardDesigns: [{ id: 'd1', name: 'رمضان', base: 'notebook', color: '#8a5cd6' }],
+        boards: [{ id: 'general', strokes: [] }],
+        profile: { boardPhrases: ['أحسنت'] },
+      },
+    }
+    const { repos } = renderApp('/settings')
+    await userEvent.upload(screen.getByLabelText('اختيار ملف النسخة الاحتياطية'), file(JSON.stringify(backup)))
+    const summary = await screen.findByRole('region', { name: 'ملخص الاستيراد' })
+    expect(summary).toHaveTextContent('١ التزام')
+    expect(summary).toHaveTextContent('إعداداتك')
+    await userEvent.click(within(summary).getByRole('button', { name: 'استيراد' }))
+    expect(repos.commitments.all().map((c) => c.id)).toEqual(['k1'])
+    expect(repos.gameContent.all().map((c) => c.id)).toEqual(['c1'])
+    expect(repos.cardDesigns.all().map((c) => c.id)).toEqual(['d1'])
+    expect(repos.boards.all().map((c) => c.id)).toEqual(['general'])
+    expect(repos.profileNow().boardPhrases).toEqual(['أحسنت'])
+  })
+
   it('offers downloading a full backup', async () => {
     renderApp('/settings')
     await waitFor(() => expect(screen.getByRole('button', { name: 'تنزيل نسخة احتياطية' })).toBeEnabled())

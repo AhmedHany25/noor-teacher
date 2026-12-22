@@ -73,7 +73,7 @@ export function NotificationsSection({ push }: { push: PushApi }) {
 
   return (
     <section className="settings-block" aria-label="الإشعارات">
-      <h2 className="section-title">الإشعارات</h2>
+      <h3 className="section-title">إشعارات على الأجهزة</h3>
 
       {!push.supported() ? (
         <p className="field-hint settings-hint">المتصفح ده مش بيدعم الإشعارات. جرّب Chrome على الموبايل بعد ما تضيف التطبيق للشاشة الرئيسية.</p>

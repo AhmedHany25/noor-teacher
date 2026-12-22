@@ -1675,3 +1675,65 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--emerald); outline-
 .add-step { display: grid; text-align: start; padding: 0.75rem 0.9rem; color: var(--ink); text-decoration: none; font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--surface); }
 .add-step small { color: var(--ink-muted); }
 .msg-preview { white-space: pre-wrap; font: 0.9rem/1.7 var(--font-ui); background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 0.75rem; margin: 0.5rem 0 0.75rem; }
+
+
+/* ── Settings: grouped cards (2026-12) ── */
+.set-account {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem var(--shell-pad, 1rem) 0;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+.set-initial {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--emerald);
+  color: var(--on-emerald);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.set-group { margin: 1.4rem var(--shell-pad, 1rem) 0; }
+.set-group-title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--emerald-strong);
+  margin: 0 0.25rem 0.5rem;
+}
+.set-cards {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.set-cards > .settings-block { padding: 0.95rem 1rem; border-bottom: 1px solid var(--line); }
+.set-cards > .settings-block:last-child { border-bottom: 0; }
+.set-cards .section-title { font-size: 0.95rem; margin-bottom: 0.6rem; }
+.set-rows { display: grid; gap: 0.5rem; }
+.set-cards .settings-link { background: var(--paper); box-shadow: none; border: 1px solid var(--line); min-height: 3rem; }
+.set-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  margin-top: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.set-cards .look-pick { min-height: 44px; }
+.app-version { margin: 1.25rem var(--shell-pad, 1rem) 1.5rem; text-align: center; color: var(--ink-muted); font-size: 0.8rem; }
+.set-cards .note-kinds { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.set-cards .note-kinds li { padding: 0.2rem 0.3rem 0.2rem 0.55rem; border-radius: 999px; gap: 0.3rem; }
+.set-cards .note-kind-name { flex: none; font-size: 0.85rem; }
+.set-cards .note-kinds input[type='color'] { width: 1.6rem; height: 1.6rem; border-radius: 50%; overflow: hidden; }
+.set-cards .text-sizes { flex-wrap: wrap; justify-content: center; }

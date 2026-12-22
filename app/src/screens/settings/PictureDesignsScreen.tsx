@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
 import { useCardDesigns, useData, useProfile } from '../../data/data'
 import { BASE_TEXT, type CardDesign } from '../../domain/cardDesign'
@@ -374,8 +374,17 @@ function RepeatSection() {
   const { profile } = useProfile()
   const r = repeatRule(profile.repeatRule)
   const set = (p: Partial<RepeatRule>) => repos.profile.patch({ repeatRule: { ...profile.repeatRule, ...p } })
+  // Opened from the settings' «الغلطة المتكررة» row: bring this part into view.
+  const { hash } = useLocation()
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (hash !== '#repeat') return
+    // After the page above has laid out (the levels load first), or the jump lands short.
+    const t = setTimeout(() => ref.current?.scrollIntoView({ block: 'start' }), 150)
+    return () => clearTimeout(t)
+  }, [hash])
   return (
-    <section className="pd-block" aria-label="الغلطة المتكررة">
+    <section className="pd-block" aria-label="الغلطة المتكررة" id="repeat" ref={ref}>
       <h2 className="pd-title">الغلطة المتكررة</h2>
       <div className="pd-card">
         <label className="pd-switch">

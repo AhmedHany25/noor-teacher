@@ -49,7 +49,7 @@ describe('App when signed in', () => {
 
   it('shows the account in settings and signs out from there', async () => {
     const api = renderAt('/settings')
-    expect(screen.getByRole('region', { name: 'الحساب' })).toHaveTextContent('teacher@example.com')
+    expect(screen.getByRole('region', { name: 'حسابك' })).toHaveTextContent('teacher@example.com')
     await userEvent.click(screen.getByRole('button', { name: 'تسجيل الخروج' }))
     expect(api.signOut).toHaveBeenCalledOnce()
   })

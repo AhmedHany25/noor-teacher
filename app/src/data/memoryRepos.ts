@@ -5,7 +5,7 @@ import type { GameContent, GameContentInput } from '../domain/gameContent'
 import type { Academy } from '../domain/academy'
 import type { Session } from '../domain/attendance'
 import type { Payment } from '../domain/dues'
-import type { BackupData } from '../domain/importData'
+import { BACKUP_COLLECTIONS, type BackupData } from '../domain/importData'
 import type { Group } from '../domain/schedule'
 import type { Student } from '../domain/student'
 import type { CollectionRepo, Device, NotificationEntry, Profile, ReminderMark, Repos } from './repos'
@@ -100,9 +100,13 @@ export function memoryRepos(
   return {
     ...repos,
     importAll: (data: BackupData) => {
-      for (const name of ['students', 'academies', 'groups', 'sessions', 'payments'] as const) {
+      for (const name of BACKUP_COLLECTIONS) {
         const r = repos[name] as unknown as CollectionRepo<{ id: string }, object>
-        for (const { id, ...rest } of data[name] as { id: string }[]) r.put(id, rest)
+        for (const { id, ...rest } of (data[name] ?? []) as { id: string }[]) r.put(id, rest)
+      }
+      if (data.profile) {
+        profile = { ...profile, ...(data.profile as Profile) }
+        profileListeners.forEach((l) => l(profile))
       }
       legacy = { ...legacy, ...data.legacy }
     },
