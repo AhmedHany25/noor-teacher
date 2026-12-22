@@ -14,9 +14,15 @@ export type Academy = {
   cycleLessons?: number
   /** Start of the current unpaid batch; empty = the day after the last payment. */
   trackFrom?: string
+  /** How many جنيه one unit of its currency is (the account is in جنيه). */
+  fx?: number
+  /** Money the academy had with the teacher (+) or owed (−) when the account started. */
+  ledgerOpening?: number
+  /** The teacher checked this account once. */
+  ledgerReviewed?: boolean
 }
 
-export type AcademyInput = Omit<Academy, 'id' | 'trackFrom'>
+export type AcademyInput = Omit<Academy, 'id' | 'trackFrom' | 'fx' | 'ledgerOpening' | 'ledgerReviewed'>
 
 export const CURRENCIES = ['جنيه', 'ريال', 'درهم', 'دينار', 'دولار', 'يورو']
 

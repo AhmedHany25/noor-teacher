@@ -17,7 +17,6 @@ import { groupTitle, occurrencesOn } from '../../domain/schedule'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
 import { useEntryState } from '../../lib/navigation'
-import { BatchStarts } from './BatchStarts'
 
 const PRESETS: { value: Preset; label: string }[] = [
   { value: 'today', label: 'النهارده' },
@@ -179,7 +178,6 @@ export function AttendanceScreen() {
         </section>
       )}
 
-      <BatchStarts />
     </>
   )
 }

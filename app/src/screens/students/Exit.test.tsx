@@ -47,8 +47,9 @@ describe('a student who stops', () => {
     expect(screen.getByText('أضف أول طالب')).toBeInTheDocument()
     expect(repos.students.all()[0].guardianPhone).toBeUndefined()
     expect(repos.groups.all()[0]).toMatchObject({ endDate: '2026-11-26', archived: false })
-    await userEvent.click(screen.getByRole('link', { name: 'المستحقات' }))
-    expect(screen.getByRole('button', { name: /الفرقان/ })).toHaveTextContent('٤٠ ريال')
+    await userEvent.click(screen.getByRole('link', { name: 'الحساب' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'الأكاديميات' }))
+    expect(within(screen.getByRole('list', { name: 'الأكاديميات' })).getByRole('link', { name: /الفرقان/ })).toHaveTextContent('٤٠ ريال')
   })
 
   it('does nothing when the deletion is not confirmed', async () => {

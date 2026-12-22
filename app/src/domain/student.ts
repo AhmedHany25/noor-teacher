@@ -33,6 +33,14 @@ export type Student = {
   cycleStarts?: Record<string, string>
   /** Lessons taken in the current unpaid batch before using the app; count in dues until the next payment. */
   openingLessons?: OpeningLessons
+  /** The account (ledger.ts) counts lessons from this one (a lesson key); before it all is settled. '' = from the first lesson. */
+  ledgerStart?: string
+  /** Money already received toward the student's first month in the account. */
+  ledgerPaid?: number
+  /** Private students only: money the family had with the teacher (+) or owed (−) when the account started. */
+  ledgerOpening?: number
+  /** Private students only: the teacher checked this account once. */
+  ledgerReviewed?: boolean
   /** Deleted by the teacher (ms): hidden everywhere, kept only so past lessons and dues stay right. */
   deletedAt?: number
   /** When each monthly report was sent to the parent: month (YYYY-MM) → ms since epoch. */
@@ -48,7 +56,7 @@ export type Student = {
 }
 
 /** The editable part of a student (what the form produces). */
-export type StudentInput = Omit<Student, 'id' | 'createdAt' | 'trackFrom' | 'cycleCuts' | 'cycleStarts' | 'reportsSent' | 'openingLessons' | 'deletedAt' | 'task'>
+export type StudentInput = Omit<Student, 'id' | 'createdAt' | 'trackFrom' | 'cycleCuts' | 'cycleStarts' | 'reportsSent' | 'openingLessons' | 'ledgerStart' | 'ledgerPaid' | 'ledgerOpening' | 'ledgerReviewed' | 'deletedAt' | 'task'>
 
 export const STATUS_LABELS: Record<StudentStatus, string> = {
   active: 'نشط',

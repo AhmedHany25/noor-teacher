@@ -21,7 +21,7 @@ describe('Navigation', () => {
   it('has the five phone items with «المزيد», and the full list for the desktop rail', () => {
     renderApp('/', {}, { now: NOW })
     const nav = screen.getByRole('navigation', { name: 'التنقل الرئيسي' })
-    for (const label of ['اليوم', 'الحضور', 'الطلاب', 'جدولي', 'التزاماتي', 'المستحقات', 'التقييمات', 'الإعدادات', 'المزيد']) {
+    for (const label of ['اليوم', 'الحضور', 'الطلاب', 'جدولي', 'التزاماتي', 'الحساب', 'التقييمات', 'الإعدادات', 'المزيد']) {
       expect(within(nav).getByRole('link', { name: label })).toBeInTheDocument()
     }
     expect(within(nav).getByRole('link', { name: 'جدولي' })).toHaveClass('rail-only')

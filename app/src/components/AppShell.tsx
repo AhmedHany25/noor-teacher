@@ -38,7 +38,7 @@ const ITEMS: Item[] = [
   { to: '/schedule', label: 'جدولي', icon: <WeekIcon />, mobile: false, rail: true },
   { to: '/commitments', label: 'التزاماتي', icon: <CircleIcon />, mobile: false, rail: true },
   { to: '/games', label: 'الألعاب', icon: <GamesIcon />, mobile: false, rail: true },
-  { to: '/academies', label: 'المستحقات', icon: <AcademyIcon />, mobile: true, rail: true },
+  { to: '/academies', label: 'الحساب', icon: <AcademyIcon />, mobile: true, rail: true },
   { to: '/ratings', label: 'التقييمات', icon: <ReportIcon />, mobile: false, rail: true },
   { to: '/settings', label: 'الإعدادات', icon: <SettingsIcon />, mobile: false, rail: true },
   { to: '/more', label: 'المزيد', icon: <MoreIcon />, mobile: true, rail: false },

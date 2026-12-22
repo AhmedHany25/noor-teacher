@@ -53,7 +53,7 @@ describe('Student file', () => {
     expect(card).toHaveTextContent('غاب ١ (٢٥٪)')
     expect(within(card).getByRole('meter', { name: 'جيد جدًا · ٢ غلطة في ٢ حصة' })).toHaveAttribute('aria-valuenow', '85')
     expect(card).toHaveTextContent('المعدل التراكمي من أول حصة: ٨٥٪ (جيد جدًا) من ٢ حصة')
-    expect(card).toHaveTextContent('٣٠٠ جنيه عن ٣ حصة')
+    expect(card).toHaveTextContent('شهره الماشي: ٣ من ٤ حصص')
     expect(card).not.toHaveTextContent('آية')
 
     // An earlier month: nothing recorded.

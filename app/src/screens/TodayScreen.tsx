@@ -6,7 +6,6 @@ import { PageHeader } from '../components/PageHeader'
 import { useDesign } from '../lib/look'
 import { TaskBox } from '../components/TaskBox'
 import { StudentRemindersCard } from '../components/StudentRemindersCard'
-import { FinishedMonthsCard } from './academies/FinishedMonths'
 import '../styles/dues.css'
 import { useCommitments, useData, useProfile, useGroups, useSessions, useAllStudents } from '../data/data'
 import { COMMITMENT_KINDS, commitmentsOn, withJobDaysOff, type CommitmentOccurrence } from '../domain/commitment'
@@ -324,7 +323,6 @@ export function TodayScreen() {
       <TodayDigest lessons={lessons} sessions={sessions} groups={groups} commitments={todayCommitments} nowTime={nowTime} missed={missed} />
 
       <StudentRemindersCard />
-      <FinishedMonthsCard />
 
       {lessons.length === 0 && todayCommitments.length === 0 ? (
         <section className="empty card">

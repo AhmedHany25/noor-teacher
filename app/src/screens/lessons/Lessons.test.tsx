@@ -192,12 +192,4 @@ describe('Missed lessons and the current batch', () => {
     )
     expect(screen.getByRole('link', { name: /١ حصص فاتت من غير تسجيل/ })).toBeInTheDocument() // only Nov 20
   })
-
-  it('lets the teacher set where a batch starts from the attendance page', async () => {
-    const { repos } = renderApp('/attendance', { students: [yusuf], groups: [group()] }, { now: NOW })
-    const input = screen.getByLabelText('بداية دفعة يوسف')
-    await userEvent.clear(input)
-    await userEvent.type(input, '2026-11-25')
-    expect(repos.students.all()[0].trackFrom).toBe('2026-11-25')
-  })
 })

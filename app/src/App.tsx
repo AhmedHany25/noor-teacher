@@ -5,10 +5,10 @@ import { AppShell } from './components/AppShell'
 import { DataProvider } from './data/DataProvider'
 import type { Repos } from './data/repos'
 import { ClockContext, TEACHER_TZ } from './lib/clock'
-import { AcademiesScreen } from './screens/academies/AcademiesScreen'
+import { AccountScreen } from './screens/account/AccountScreen'
+import { ReceiveScreen } from './screens/account/ReceiveScreen'
+import { ReviewScreen as AccountReviewScreen } from './screens/account/ReviewScreen'
 import { AcademyFormScreen } from './screens/academies/AcademyFormScreen'
-import { OldDuesScreen } from './screens/academies/OldDuesScreen'
-import { PaymentFormScreen } from './screens/academies/PaymentFormScreen'
 import { GroupFormScreen } from './screens/groups/GroupFormScreen'
 import { TrialFormScreen } from './screens/groups/TrialFormScreen'
 import { BoardScreen } from './screens/board/BoardScreen'
@@ -90,11 +90,12 @@ function SignedInApp({ uid, makeRepos }: { uid: string; makeRepos: (uid: string)
           <Route path="lessons/:groupId/:date" element={<LessonScreen />} />
           <Route path="review" element={<ReviewScreen />} />
           <Route path="attendance" element={<AttendanceScreen />} />
-          <Route path="academies" element={<AcademiesScreen />} />
+          <Route path="academies" element={<AccountScreen />} />
           <Route path="academies/new" element={<AcademyFormScreen />} />
-          <Route path="academies/old" element={<OldDuesScreen />} />
+          <Route path="academies/review" element={<AccountReviewScreen />} />
+          <Route path="academies/old" element={<Navigate to="/academies" replace />} />
           <Route path="academies/:id" element={<AcademyFormScreen />} />
-          <Route path="payments/new" element={<PaymentFormScreen />} />
+          <Route path="payments/new" element={<ReceiveScreen />} />
           <Route path="settings" element={<SettingsScreen />} />
           <Route path="designs" element={<PictureDesignsScreen />} />
           <Route path="designs/new" element={<CardDesignScreen />} />

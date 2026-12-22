@@ -6,7 +6,9 @@ import { MonthNav, RatingBar } from '../../components/RatingBar'
 import { useAcademies, useGroups, useSessions, useStudents } from '../../data/data'
 import { STATUS_TEXT } from '../../domain/attendance'
 import { DEFAULT_TIME_ZONE } from '../../domain/countries'
-import { DEFAULT_BASE_CURRENCY, monthSize, studentMonthDues, type DuesInput } from '../../domain/dues'
+import { DEFAULT_BASE_CURRENCY, monthSize, type DuesInput } from '../../domain/dues'
+import { payerKey } from '../../domain/dues'
+import { egp, lessonsWord, shortDate, useAccount } from '../account/useAccount'
 import { encodePlan, planFor } from '../../domain/games'
 import { RATING_TEXT } from '../../domain/notes'
 import { studentProgress } from '../../domain/progress'
@@ -163,7 +165,6 @@ function StudentRatings({ student, month, today, onMonth, input }: { student: St
   const level = levelRating(input.sessions, student.id, month)
   const before = levelRating(input.sessions, student.id, addMonths(month, -1))
   const total = cumulativeLevel(input.sessions, student.id, month)
-  const dues = studentMonthDues(student, input, month)
   return (
     <section className="card student-ratings" aria-label={`تقييم ${student.name}`}>
       <MonthNav month={month} max={max} onChange={onMonth} />
@@ -198,19 +199,7 @@ function StudentRatings({ student, month, today, onMonth, input }: { student: St
           <p className="field-hint">محضرش حصص في الشهر ده.</p>
         )}
       </div>
-      <div className="student-rating">
-        <h3>المستحق</h3>
-        {dues ? (
-          <p className="field-hint">
-            <span className="dues-amount">
-              {toArabicDigits(dues.amount)} {dues.currency}
-            </span>{' '}
-            عن {toArabicDigits(dues.lessons)} حصة
-          </p>
-        ) : (
-          <p className="field-hint">مفيش حصص بتتحسب في الشهر ده.</p>
-        )}
-      </div>
+      <StudentMoney student={student} />
     </section>
   )
 }
@@ -237,5 +226,26 @@ ${link}`
         </a>
       </div>
     </section>
+  )
+}
+
+/** One line of money: the student's running month, and what is owed for finished ones (all in «الحساب»). */
+function StudentMoney({ student }: { student: Student }) {
+  const { ledgers, loading } = useAccount()
+  if (loading) return null
+  const l = ledgers.find((x) => x.key === payerKey(student))
+  if (!l) return null
+  const run = l.running.find((p) => p.studentId === student.id)
+  const due = l.due.filter((p) => p.studentId === student.id)
+  const owed = due.reduce((n, p) => n + p.price - p.paid, 0)
+  return (
+    <div className="student-rating">
+      <h3>الحساب</h3>
+      <p className="field-hint">
+        {run ? `شهره الماشي: ${toArabicDigits(run.n)} من ${toArabicDigits(run.size)} حصص، من ${shortDate(run.start)}.` : 'مفيش شهر ماشي.'}{' '}
+        {owed > 0.5 ? `عليه ${egp(owed)} عن ${lessonsWord(due.reduce((n, p) => n + p.n, 0))} خلصت.` : 'الشهور اللي خلصت اتدفعت.'}{' '}
+        <Link to="/academies">افتح الحساب</Link>
+      </p>
+    </div>
   )
 }

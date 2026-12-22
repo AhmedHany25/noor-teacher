@@ -17,6 +17,8 @@ export type Payment = {
   settled?: Record<string, string>
   /** Old payments only: true = covered every lesson up to its day, false = money on account. */
   resetsCycle?: boolean
+  /** Recorded in the account by money (see ledger.ts): it pays the payer's oldest months first. */
+  ledger?: boolean
   note?: string
 }
 
@@ -73,7 +75,7 @@ const round2 = (x: number) => Math.round(x * 100) / 100
  * is not counted, so the student's month still ends after its number of lessons); a trial only when it was
  * agreed to be paid.
  */
-function countsKind(kind: Session['kind'], g: Group | undefined): boolean {
+export function countsKind(kind: Session['kind'], g: Group | undefined): boolean {
   return kind === 'regular' || kind === 'makeup' || (kind === 'trial' && !!g?.trial?.paid)
 }
 
@@ -234,7 +236,7 @@ export type UnpaidLesson = Billable & { key: string }
 
 const keyOf = (date: string, time: string, id: string) => `${date}|${time}|${id}`
 
-function billableKeyed(student: Student, sessions: Session[], groups: Group[]): UnpaidLesson[] {
+export function billableKeyed(student: Student, sessions: Session[], groups: Group[]): UnpaidLesson[] {
   const out: UnpaidLesson[] = []
   const o = student.openingLessons
   if (o && o.count > 0) out.push({ date: o.date, lessons: o.count, minutes: o.minutes, key: keyOf(o.date, '00:00', 'opening') })

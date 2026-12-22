@@ -12,7 +12,7 @@ describe('Academies', () => {
     expect(screen.getByRole('heading', { name: 'أضف الأكاديميات اللي بتشتغل معاها' })).toBeInTheDocument()
   })
 
-  it('lists academies with their rate and number of active students', () => {
+  it('lists academies with their rate and number of active students', async () => {
     renderApp('/academies', {
       academies: [furqan],
       students: [
@@ -20,6 +20,7 @@ describe('Academies', () => {
         { id: 's2', name: 'عمر', academyId: 'a1', status: 'left', createdAt: 1 },
       ],
     })
+    await userEvent.click(screen.getByRole('tab', { name: 'الأكاديميات' }))
     const row = within(screen.getByRole('list', { name: 'الأكاديميات' })).getByRole('listitem')
     expect(row).toHaveTextContent('الفرقان')
     expect(row).toHaveTextContent('٤٠ ريال بالحصة')
