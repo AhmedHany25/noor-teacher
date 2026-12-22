@@ -400,6 +400,18 @@ export function MushafScreen() {
             {marking
               ? `دوسة على كلمة بتسجّلها غلطة في ${target?.today ? 'حصة النهارده' : `حصة ${session ? longDate(session.date) : ''}`}، ودوسة طويلة ملاحظة.`
               : `مفيش حصص لـ${student.name} لسه، فبتقرأ بس. غلطاته القديمة هي اللي بتظهر.`}
+            {wordCounts.size > 0 && (
+              <span className="mushaf-legend">
+                <span>
+                  <i className="lg-now" aria-hidden="true" />
+                  غلطة الحصة دي
+                </span>
+                <span>
+                  <i className="lg-old" aria-hidden="true" />
+                  غلط فيها قبل كده، والرقم عدد المرات
+                </span>
+              </span>
+            )}
           </p>
         )}
       </div>

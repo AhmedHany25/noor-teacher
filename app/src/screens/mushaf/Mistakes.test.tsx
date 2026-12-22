@@ -32,32 +32,58 @@ const sessions = [
 const NOW = new Date(2026, 11, 21, 18, 0)
 
 describe('Mistakes log', () => {
-  it('lists every student of a day, then opens one with that day on their mushaf', async () => {
-    renderApp('/mistakes?date=2026-12-12', { students, sessions }, { now: NOW })
-    const day = await screen.findByRole('region', { name: 'أخطاء السبت، ١٢ ديسمبر' })
-    const rows = within(day).getAllByRole('listitem')
+  it('lists each student once for the period, with lessons and mistakes, and finds by name', async () => {
+    renderApp('/mistakes?period=month', { students, sessions }, { now: NOW })
+    const list = await screen.findByRole('list', { name: 'الطلاب' })
+    const rows = within(list).getAllByRole('listitem')
     expect(rows.map((r) => r.querySelector('b')?.textContent)).toEqual(['يوسف', 'سارة', 'عمر'])
-    expect(rows[0]).toHaveTextContent('غلطة واحدة')
-    expect(rows[0]).toHaveTextContent('سورة الإخلاص من آية ٢ لآية ٣')
-    expect(rows[1]).toHaveTextContent('مفيش غلطات')
+    expect(rows[0]).toHaveTextContent('حصتين')
+    expect(rows[0]).toHaveTextContent('غلطتين')
+    expect(rows[1]).toHaveTextContent('من غير غلط')
     expect(rows[2]).toHaveTextContent('غاب')
-
-    await userEvent.click(within(rows[0]).getByRole('button'))
-    const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
-    expect(text.querySelectorAll('.is-marked')).toHaveLength(2)
-    expect(text.querySelectorAll('.to-review')).toHaveLength(6)
-    expect(screen.getByRole('region', { name: 'أخطاء السبت، ١٢ ديسمبر' })).toHaveTextContent('إدغام')
-
-    // The day stays when moving to another student.
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'الطالب' }), 's2')
-    expect(screen.getByLabelText('اليوم')).toHaveValue('2026-12-12')
-    expect(screen.getByRole('region', { name: 'أخطاء السبت، ١٢ ديسمبر' })).toHaveTextContent('مفيش غلطات')
+    await userEvent.type(screen.getByRole('searchbox', { name: 'دوّر باسم الطالب' }), 'سار')
+    expect(within(screen.getByRole('list', { name: 'الطلاب' })).getAllByRole('listitem')).toHaveLength(1)
   })
 
-  it("sends the chosen day's mistakes to the parent, whatever came after", async () => {
-    const { repos } = renderApp('/mistakes?student=s1&date=2026-12-12', { students, sessions }, { now: NOW })
-    await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
-    await userEvent.click(screen.getByRole('button', { name: 'ابعت لولي الأمر' }))
+  it('changes the period, and says when it has no lessons', async () => {
+    renderApp('/mistakes?period=month', { students, sessions }, { now: NOW })
+    await userEvent.click(await screen.findByRole('button', { name: 'النهارده' }))
+    expect(screen.getByText('مفيش حصص متسجلة في الفترة دي.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'من يوم لـ يوم' }))
+    await userEvent.clear(screen.getByLabelText('من يوم'))
+    await userEvent.type(screen.getByLabelText('من يوم'), '2026-12-15')
+    expect(within(screen.getByRole('list', { name: 'الطلاب' })).getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('opens a student: lessons folded, a mistake opens the mushaf in its own lesson', async () => {
+    renderApp('/mistakes?period=month&student=s1', { students, sessions }, { now: NOW })
+    expect(await screen.findByRole('heading', { name: 'يوسف' })).toBeInTheDocument()
+    expect(screen.getByText(/الشهر ده: حصتين، غلطتين/)).toBeInTheDocument()
+    const day = screen.getByRole('region', { name: /السبت، ١٢ ديسمبر/ })
+    expect(within(day).queryByRole('link')).not.toBeInTheDocument()
+    await userEvent.click(within(day).getByRole('button'))
+    expect(day).toHaveTextContent('محتاج مراجعة: سورة الإخلاص من آية ٢ لآية ٣')
+    expect(day).toHaveTextContent('إدغام')
+    expect(within(day).getByRole('link')).toHaveAttribute('href', '/mushaf?student=s1&session=s1_2026-12-12&s=112&a=1')
+    // One group open at a time.
+    const other = screen.getByRole('region', { name: /الثلاثاء، ١٥ ديسمبر/ })
+    await userEvent.click(within(other).getByRole('button'))
+    expect(within(screen.getByRole('region', { name: /السبت، ١٢ ديسمبر/ })).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('groups by surah, most mistakes first, and puts what keeps coming back on top', async () => {
+    const again = lesson('s1', '2026-12-19', { mistakes: [{ s: 112, a: 1, w: 1, type: 'hifz' }] })
+    renderApp('/mistakes?period=month&student=s1&by=surah', { students, sessions: [...sessions, again] }, { now: NOW })
+    const groups = await screen.findAllByRole('region')
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['بتتكرر', 'سورة الإخلاص', 'سورة الناس'])
+    expect(groups[0]).toHaveTextContent('كلمة واحدة')
+    await userEvent.click(within(groups[0]).getByRole('button'))
+    expect(groups[0]).toHaveTextContent('مرتين')
+  })
+
+  it('one lesson in the period: sends that lesson to the parent', async () => {
+    const { repos } = renderApp('/mistakes?date=2026-12-12&student=s1', { students, sessions }, { now: NOW })
+    await userEvent.click(await screen.findByRole('button', { name: 'ابعت رسالة الحصة لولي الأمر' }))
     const message = (screen.getByLabelText('نص الرسالة') as HTMLTextAreaElement).value
     expect(message).toContain('السبت، ١٢ ديسمبر')
     expect(message).toContain('سورة الإخلاص من آية ٢ لآية ٣ تحتاج مراجعة')
@@ -66,29 +92,13 @@ describe('Mistakes log', () => {
     expect(repos.sessions.all().find((x) => x.id === 's1_2026-12-12')?.sent?.s1).toBeTruthy()
   })
 
-  it('shows all days of a student, and says so when a day has no lesson', async () => {
-    renderApp('/mistakes?student=s1', { students, sessions }, { now: NOW })
-    await screen.findByRole('article', { name: 'نص سورة الناس' })
-    expect(screen.queryByRole('button', { name: 'ابعت لولي الأمر' })).not.toBeInTheDocument()
-    const days = screen.getByRole('group', { name: 'أيام فيها أخطاء' })
-    await userEvent.click(within(days).getByRole('button', { name: /١٢ ديسمبر/ }))
-    expect(await screen.findByRole('article', { name: 'نص سورة الإخلاص' })).toBeInTheDocument()
-  })
-
-  it('says when the student had no lesson that day', async () => {
-    renderApp('/mistakes?student=s1&date=2026-12-13', { students, sessions }, { now: NOW })
-    expect(await screen.findByText(/مفيش حصة متسجلة لـيوسف/)).toBeInTheDocument()
-  })
-
-  it('sends one report for the days chosen', async () => {
-    renderApp('/mistakes?student=s1', { students, sessions }, { now: NOW })
-    await userEvent.click(await screen.findByRole('button', { name: 'ابعت تقرير فترة لولي الأمر' }))
-    const text = () => (screen.getByLabelText('نص التقرير') as HTMLTextAreaElement).value
-    expect(text()).toContain('الحصص: حصة واحدة') // the last week: 15 December only
-    await userEvent.click(screen.getByRole('button', { name: 'الشهر ده' }))
-    expect(text()).toContain('الحصص: حصتين')
-    expect(text()).toContain('إدغام')
-    expect(text()).toContain('سورة الإخلاص من آية ٢ لآية ٣')
+  it('more lessons: one report for the period', async () => {
+    renderApp('/mistakes?period=month&student=s1', { students, sessions }, { now: NOW })
+    await userEvent.click(await screen.findByRole('button', { name: 'ابعت تقرير الفترة لولي الأمر' }))
+    const text = (screen.getByLabelText('نص التقرير') as HTMLTextAreaElement).value
+    expect(text).toContain('الحصص: حصتين')
+    expect(text).toContain('إدغام')
+    expect(text).toContain('سورة الإخلاص من آية ٢ لآية ٣')
     expect(screen.getByRole('link', { name: 'إرسال على واتساب' })).toHaveAttribute('href', expect.stringContaining('wa.me'))
   })
 })

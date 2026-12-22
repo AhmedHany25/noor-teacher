@@ -239,6 +239,18 @@ describe('Mushaf', () => {
     expect(text.querySelectorAll('.w-c1')).toHaveLength(1)
   })
 
+  it('shows how many earlier lessons a word was wrong in, from the second time', async () => {
+    const m = { notes: { s1: { mistakes: [{ s: 112, a: 2, w: 0, type: 'hifz' as const }] } } }
+    const sessions = [lesson('2026-11-13', m), lesson('2026-11-20', m), lesson('2026-11-23', { notes: { s1: { mistakes: [{ s: 112, a: 1, w: 0, type: 'hifz' as const }] } } }), lesson('2026-11-27')]
+    renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions }, { now: NOW })
+    const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
+    const twice = text.querySelector('.w-c3')!
+    expect(twice).toHaveAttribute('data-times', '٢')
+    expect(twice).toHaveAccessibleName(/غلط فيها قبل كده مرتين/)
+    expect(text.querySelector('.w-c1')).not.toHaveAttribute('data-times')
+    expect(screen.getByText(/غلط فيها قبل كده، والرقم عدد المرات/)).toBeInTheDocument()
+  })
+
   it('two words read together are one mistake: asked after marking both, and from the long-press menu', async () => {
     const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [lesson('2026-11-27')] }, { now: NOW })
     const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })

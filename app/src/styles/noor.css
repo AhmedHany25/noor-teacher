@@ -1348,3 +1348,82 @@ html:root[data-look="paper"] .td-lab, html:root[data-look="paper"] .td-label { f
 }
 .segment-btn[aria-pressed="true"] { background: var(--emerald); border-color: var(--emerald); color: var(--on-emerald); }
 .lesson-sheet .segmented { display: flex; gap: 0.4rem; }
+
+/* ===== سجل الأخطاء: a period, students once, folded groups ===== */
+.log-periods { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.6rem; }
+.log-periods button {
+  min-height: 2.5rem;
+  padding: 0 0.85rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 0.85rem var(--font-ui);
+  cursor: pointer;
+}
+.log-periods button[aria-pressed="true"] { background: var(--emerald); border-color: var(--emerald); color: var(--on-emerald); }
+.log-range { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.6rem; }
+.log-range label { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--ink-muted); }
+.log-range input { min-height: 2.6rem; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); padding: 0 0.5rem; }
+.log-search { margin-bottom: 0.7rem; }
+.log-list { list-style: none; margin: 0 0 0.5rem; padding: 0; overflow: hidden; }
+.log-list li + li { border-top: 1px solid var(--line); }
+.log-list button, .log-group > button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 3.6rem;
+  padding: 0.6rem 0.85rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.log-row-text { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
+.log-row-text small, .log-rows small { color: var(--ink-muted); font-size: 0.8rem; }
+.log-chev { color: var(--ink-muted); font-size: 1.1rem; }
+.log-tag { font-size: 0.78rem; padding: 0.15rem 0.6rem; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--ink) 8%, var(--surface)); color: var(--ink-muted); white-space: nowrap; }
+.log-tag.is-warm { background: var(--warm); color: var(--warm-text); }
+.log-tag.is-clean { background: var(--emerald-soft); color: var(--emerald-strong); }
+.log-group { padding: 0; overflow: hidden; margin: 0 0 0.6rem; }
+.log-rows { list-style: none; margin: 0; padding: 0; }
+.log-rows li { border-top: 1px solid var(--line); border-inline-start: 3px solid var(--rule, var(--red)); }
+.log-rows a { display: grid; gap: 0.1rem; padding: 0.55rem 0.85rem; color: var(--ink); text-decoration: none; }
+.log-rows .quran-text { font-size: 1.25rem; }
+.log-review { margin: 0; padding: 0.5rem 0.85rem; border-top: 1px solid var(--line); color: var(--warm-text); font-size: 0.85rem; }
+.log-absent { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 0.8rem 0.85rem; }
+.log-student-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; }
+.log-student-head .icon-btn { width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 1.4rem; display: grid; place-items: center; flex: none; }
+.log-student-head h2 { margin: 0; font: 700 1.2rem/1.3 var(--font-display); }
+.log-student-head p { margin: 0; color: var(--ink-muted); font-size: 0.85rem; }
+.log-by { display: flex; gap: 0.4rem; margin-bottom: 0.75rem; }
+.log-send { margin: 0.4rem 0 0.75rem; }
+.log-empty { color: var(--ink-muted); }
+
+/* Mistakes from earlier lessons stay on the student's mushaf: clear red under the word, stronger when repeated,
+   and from the second time the number of times sits small over the word. */
+.qw.w-c1 { box-shadow: inset 0 -0.16em 0 var(--mistake); background: color-mix(in srgb, var(--mistake) 14%, transparent); border-radius: 6px 6px 0 0; }
+.qw.w-c3 { box-shadow: inset 0 -0.22em 0 var(--mistake); background: color-mix(in srgb, var(--mistake) 26%, transparent); border-radius: 6px 6px 0 0; }
+.qw[data-times] { position: relative; }
+.qw[data-times]::after {
+  content: attr(data-times);
+  position: absolute;
+  top: -0.55em;
+  inset-inline-end: -0.2em;
+  min-width: 1.25em;
+  height: 1.25em;
+  padding: 0 0.2em;
+  border-radius: 999px;
+  background: var(--mistake);
+  color: #fff;
+  font: 700 0.38em/1.25em var(--font-ui);
+  text-align: center;
+  pointer-events: none;
+}
+.mushaf-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin: 0.35rem 0 0; font-size: 0.8rem; color: var(--ink-muted); }
+.mushaf-legend i { display: inline-block; width: 1.1rem; height: 0.75rem; margin-inline-end: 0.3rem; vertical-align: middle; border-radius: 3px 3px 0 0; }
+.mushaf-legend .lg-now { background: #d64541; }
+.mushaf-legend .lg-old { background: color-mix(in srgb, var(--mistake) 14%, transparent); box-shadow: inset 0 -3px 0 var(--mistake); }

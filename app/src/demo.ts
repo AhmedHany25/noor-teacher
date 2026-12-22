@@ -1,7 +1,7 @@
 import type { AuthApi } from './auth/auth'
 import type { Academy } from './domain/academy'
 import type { Session } from './domain/attendance'
-import type { Group } from './domain/schedule'
+import type { Group, Weekday } from './domain/schedule'
 import type { Student } from './domain/student'
 import { memoryRepos } from './data/memoryRepos'
 
@@ -47,8 +47,8 @@ function seed() {
     studentIds: [s.id],
     startDate: '2026-10-01',
     slots: [
-      { weekday: (wd + (i % 3 === 0 ? 0 : i)) % 7, time: times[i] },
-      { weekday: (wd + 3 + i) % 7, time: times[i] },
+      { weekday: ((wd + (i % 3 === 0 ? 0 : i)) % 7) as Weekday, time: times[i] },
+      { weekday: ((wd + 3 + i) % 7) as Weekday, time: times[i] },
     ],
     durationMin: 30,
     pausedMonths: [],
@@ -70,6 +70,18 @@ function seed() {
         time: slot.time,
         kind: 'regular',
         attendance: { [g.studentIds[0]]: { status, billable: status !== 'e' } },
+        // A few made-up mistakes in النبأ and عبس, some on the same words, so the log has something to show.
+        notes:
+          status === 'p' && (back + Number(g.id.slice(1))) % 3 !== 0
+            ? {
+                [g.studentIds[0]]: {
+                  mistakes: [
+                    { s: 78, a: 1 + (back % 4), w: 0, type: 'hifz' as const },
+                    ...(back % 2 ? [{ s: 80, a: 1 + (back % 3), w: 1, type: 'hifz' as const, note: 'مد' }] : []),
+                  ],
+                },
+              }
+            : undefined,
         updatedAt: 1,
       })
     }

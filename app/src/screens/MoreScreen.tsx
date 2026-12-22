@@ -4,7 +4,7 @@ import { PageHeader } from '../components/PageHeader'
 
 const LINKS = [
   { to: '/academies', label: 'الحساب', hint: 'الأكاديميات والمستحقات والمبالغ المستلمة', icon: <AcademyIcon /> },
-  { to: '/mistakes', label: 'سجل الأخطاء', hint: 'أخطاء كل طالب في أي يوم على مصحفه، وابعتها لولي الأمر', icon: <LogIcon /> },
+  { to: '/mistakes', label: 'سجل الأخطاء', hint: 'غلطات كل طالب في أي فترة، بالحصص أو بالسور، وابعتها لولي الأمر', icon: <LogIcon /> },
   { to: '/commitments', label: 'التزاماتي', hint: 'تسميع على شيخ، شغل، دراسة…', icon: <CircleIcon /> },
   { to: '/board', label: 'السبورة', hint: 'اشرح بالقلم والآيات والصور، من غير كيبورد', icon: <BoardIcon /> },
   { to: '/games', label: 'الألعاب', hint: 'ألعاب الحفظ والمعاني للحصة، ومحتواها', icon: <GamesIcon /> },

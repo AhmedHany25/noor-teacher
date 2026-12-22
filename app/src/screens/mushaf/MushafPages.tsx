@@ -443,14 +443,29 @@ function UnitView({
     .filter(Boolean)
     .join(' ')
   const style = rule ? ({ '--rule': rule.color } as CSSProperties) : undefined
+  // Wrong in earlier lessons: how many times, shown small over the word from the second time.
+  const times = !marked && count >= 2 ? toArabicDigits(count) : undefined
+  const past = !marked && count > 0 ? `، غلط فيها قبل كده ${count === 1 ? 'مرة' : count === 2 ? 'مرتين' : `${toArabicDigits(count)} مرات`}` : ''
   return (
     <>
       {marking ? (
-        <button type="button" className={cls} style={style} data-s={s} data-a={u.a} data-w={u.w} onClick={() => onTap?.(s, u.a, u.w)} aria-pressed={!!marked} title={rule?.text}>
+        <button
+          type="button"
+          className={cls}
+          style={style}
+          data-s={s}
+          data-a={u.a}
+          data-w={u.w}
+          data-times={times}
+          onClick={() => onTap?.(s, u.a, u.w)}
+          aria-pressed={!!marked}
+          aria-label={past ? u.word.text + past : undefined}
+          title={rule?.text}
+        >
           {u.word.text}
         </button>
       ) : (
-        <span className={cls} style={style} title={rule?.text}>
+        <span className={cls} style={style} data-times={times} title={rule?.text ?? (past ? past.slice(2) : undefined)}>
           {u.word.text}
         </span>
       )}

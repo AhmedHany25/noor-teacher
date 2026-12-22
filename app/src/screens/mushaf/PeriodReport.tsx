@@ -15,19 +15,22 @@ export function PeriodReport({
   kinds,
   today,
   wordOf,
+  initial,
 }: {
   student: Student
   sessions: Session[]
   kinds: NoteKind[]
   today: string
   wordOf: (s: number, a: number, w: number) => string | undefined
+  /** The days to start with (the log's period); the last week when not given. */
+  initial?: { from: string; to: string }
 }) {
   const presets = [
     { label: 'آخر أسبوع', from: addDays(today, -6) },
     { label: 'آخر ٣٠ يوم', from: addDays(today, -29) },
     { label: 'الشهر ده', from: `${today.slice(0, 7)}-01` },
   ]
-  const [range, setRange] = useState({ from: presets[0].from, to: today })
+  const [range, setRange] = useState(initial ?? { from: presets[0].from, to: today })
   // The text follows the days until the teacher edits it.
   const [custom, setCustom] = useState<string | null>(null)
   const pick = (r: { from: string; to: string }) => {

@@ -1,316 +1,337 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
-import { MushafTabs } from './MushafTabs'
 import { ParentMessage } from '../../components/ParentMessage'
 import { useProfile, useSessions, useStudents } from '../../data/data'
 import { STATUS_TEXT, type Session } from '../../domain/attendance'
 import { ayahWords } from '../../domain/mushaf'
-import { mistakeCounts, mistakeLog, phraseOf, reviewParts, wordMistakeCounts, type Mistake, type MistakeLogEntry } from '../../domain/notes'
+import { phraseOf, reviewParts, type Mistake } from '../../domain/notes'
 import { surahName } from '../../domain/quran'
+import { mistakesWord } from '../../domain/ratings'
+import { addDays, time12, weekStart } from '../../domain/schedule'
 import type { Student } from '../../domain/student'
-import { markOf, noteKinds, noteText, wordMarks } from '../../domain/tajweed'
+import { markOf, noteKinds, noteText } from '../../domain/tajweed'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
 import { useQuran } from '../../lib/quranText'
-import { mistakesWord } from '../../domain/ratings'
+import { MushafTabs } from './MushafTabs'
 import { PeriodReport } from './PeriodReport'
-import { FontSize, Pages, SIZES, useMushafPrefs } from './MushafPages'
 
-/** What a lesson left behind, in one line: «٣ غلطات، ومطلوب مراجعة». */
-function summary(e: Pick<MistakeLogEntry, 'mistakes' | 'reviewSurahs' | 'reviewPassages'>): string {
-  const review = e.reviewSurahs.length + e.reviewPassages.length > 0
-  return mistakesWord(e.mistakes.length) + (review ? '، وفيه مراجعة' : '')
-}
+type Period = 'today' | 'week' | 'month' | 'all' | 'range'
+const PERIODS: [Period, string][] = [
+  ['today', 'النهارده'],
+  ['week', 'الأسبوع ده'],
+  ['month', 'الشهر ده'],
+  ['all', 'كل الحصص'],
+  ['range', 'من يوم لـ يوم'],
+]
+
+const lessonsWord = (n: number) => (n === 1 ? 'حصة واحدة' : n === 2 ? 'حصتين' : `${toArabicDigits(n)} ${n >= 3 && n <= 10 ? 'حصص' : 'حصة'}`)
+const timesWord = (n: number) => (n === 2 ? 'مرتين' : `${toArabicDigits(n)} مرات`)
+const shortDate = (d: string) => longDate(d).replace(/^[^،]*،\s*/, '')
+
+/** One mistake with the lesson it was made in. */
+type Made = Mistake & { lesson: Session }
 
 /**
- * Route: /mistakes?student=ID&date=2026-12-12
- * The students' mistakes log. A student and a day: that day's mistakes on their mushaf, listed beside it,
- * ready to send to the parent. A day alone: every student who had a lesson then. A student alone: all days.
+ * Route: /mistakes?period=week[&from=&to=][&student=ID][&by=surah]
+ * The mistakes log: a period, every student once; inside a student, the mistakes by lesson or by surah,
+ * folded, with what keeps coming back first. A mistake opens the mushaf on its place, in its own lesson.
+ * The old link /mistakes?date=2026-12-12 opens that one day.
  */
 export function MistakesScreen() {
   const [params, setParams] = useSearchParams()
   const { today } = useClock()
   const { items: students, loading } = useStudents()
   const { items: sessions, loading: l2 } = useSessions()
+  const [q, setQ] = useState('')
   if (loading || l2) return null
 
+  const oldDay = params.get('date')
+  const period = (oldDay ? 'range' : (params.get('period') as Period | null)) ?? (params.get('student') ? 'month' : 'week')
+  const from =
+    oldDay ??
+    (period === 'today' ? today : period === 'week' ? weekStart(today) : period === 'month' ? `${today.slice(0, 7)}-01` : period === 'all' ? '' : (params.get('from') ?? addDays(today, -6)))
+  const to = oldDay ?? (period === 'range' ? (params.get('to') ?? today) : today)
   const student = students.find((x) => x.id === params.get('student'))
-  const attended = sessions.filter((x) => x.date <= today && Object.keys(x.attendance).length > 0)
-  const lastDay = attended.reduce((d, x) => (x.date > d ? x.date : d), '')
-  // Without a student there is always a day: the last one with lessons.
-  const date = params.get('date') || (student ? '' : lastDay || today)
+  const by = params.get('by') === 'surah' ? 'surah' : 'lesson'
 
-  function go(next: { student?: string; date?: string }) {
-    const q = new URLSearchParams()
-    const s = next.student ?? student?.id
-    const d = next.date ?? params.get('date') ?? ''
-    if (s) q.set('student', s)
-    if (d) q.set('date', d)
-    setParams(q)
+  function go(patch: Record<string, string | undefined>) {
+    const next = new URLSearchParams(params)
+    next.delete('date')
+    if (oldDay && !('period' in patch)) {
+      next.set('period', 'range')
+      next.set('from', oldDay)
+      next.set('to', oldDay)
+    }
+    for (const [k, v] of Object.entries(patch)) {
+      if (v) next.set(k, v)
+      else next.delete(k)
+    }
+    setParams(next)
   }
 
-  const choices = students.filter((x) => x.status === 'active' || x.id === student?.id).sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+  const inPeriod = sessions.filter((x) => x.date <= today && x.date >= from && x.date <= to && Object.keys(x.attendance).length > 0).sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time))
+
+  const chips = (
+    <>
+      <div className="log-periods" role="group" aria-label="الفترة">
+        {PERIODS.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={period === id}
+            onClick={() => go(id === 'range' ? { period: id, from: from || addDays(today, -6), to } : { period: id, from: undefined, to: undefined })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {period === 'range' && (
+        <div className="log-range">
+          <label>
+            <span>من يوم</span>
+            <input type="date" aria-label="من يوم" value={from} max={today} onChange={(e) => go({ period: 'range', from: e.target.value, to })} />
+          </label>
+          <label>
+            <span>ليوم</span>
+            <input type="date" aria-label="ليوم" value={to} max={today} onChange={(e) => go({ period: 'range', from, to: e.target.value })} />
+          </label>
+        </div>
+      )}
+    </>
+  )
 
   return (
     <div className="mistakes-screen">
       <PageHeader title="سجل الأخطاء" />
       <MushafTabs current="log" studentId={student?.id} />
-      <div className="mushaf-bar log-bar">
-        <label>
-          <span>الطالب</span>
-          <select aria-label="الطالب" value={student?.id ?? ''} onChange={(e) => go({ student: e.target.value })}>
-            <option value="">كل الطلاب</option>
-            {choices.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>اليوم</span>
-          <input type="date" aria-label="اليوم" value={date} max={today} onChange={(e) => go({ date: e.target.value })} />
-        </label>
-      </div>
-
       {student ? (
-        <StudentLog key={student.id} student={student} sessions={sessions} date={date} today={today} onDate={(d) => go({ date: d })} />
+        <StudentLog
+          key={student.id}
+          student={student}
+          lessons={inPeriod.filter((x) => x.attendance[student.id])}
+          sessions={sessions}
+          by={by}
+          range={{ from: from || inPeriod.at(-1)?.date || today, to }}
+          periodText={period === 'range' ? (from === to ? longDate(from) : `من ${shortDate(from)} لـ ${shortDate(to)}`) : PERIODS.find((p) => p[0] === period)![1]}
+          today={today}
+          chips={chips}
+          onBy={(v) => go({ by: v === 'surah' ? 'surah' : undefined })}
+          onBack={() => go({ student: undefined, by: undefined })}
+        />
       ) : (
-        <DayList students={students} sessions={attended.filter((x) => x.date === date)} date={date} onPick={(id) => go({ student: id, date })} />
+        <>
+          {chips}
+          <div className="mushaf-goto log-search">
+            <input type="search" aria-label="دوّر باسم الطالب" placeholder="دوّر باسم الطالب" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <StudentList students={students} lessons={inPeriod} q={q} onPick={(id) => go({ student: id })} />
+        </>
       )}
     </div>
   )
 }
 
-/** Every student who had a lesson that day, most mistakes first. */
-function DayList({ students, sessions, date, onPick }: { students: Student[]; sessions: Session[]; date: string; onPick: (id: string) => void }) {
+/** Every student with lessons in the period, once: how many lessons, how many mistakes. */
+function StudentList({ students, lessons, q, onPick }: { students: Student[]; lessons: Session[]; q: string; onPick: (id: string) => void }) {
   const rows = students
+    .filter((st) => !q.trim() || st.name.includes(q.trim()))
     .flatMap((st) => {
-      const mine = sessions.filter((x) => x.attendance[st.id])
+      const mine = lessons.filter((x) => x.attendance[st.id])
       if (!mine.length) return []
-      const present = mine.some((x) => x.attendance[st.id].status === 'p')
-      const notes = mistakeLog(mine, st.id)
-      return [
-        {
-          st,
-          present,
-          status: mine[0].attendance[st.id].status,
-          count: notes.reduce((n, e) => n + e.mistakes.length, 0),
-          review: notes.flatMap(reviewParts),
-          sent: mine.some((x) => x.sent?.[st.id]),
-        },
-      ]
+      const present = mine.filter((x) => x.attendance[st.id].status === 'p')
+      const count = present.reduce((n, x) => n + (x.notes?.[st.id]?.mistakes?.length ?? 0), 0)
+      return [{ st, mine, present, count }]
     })
-    .sort((a, b) => Number(b.present) - Number(a.present) || b.count - a.count || a.st.name.localeCompare(b.st.name, 'ar'))
+    .sort((a, b) => b.present.length - a.present.length || b.count - a.count || a.st.name.localeCompare(b.st.name, 'ar'))
 
-  return (
-    <section className="day-list" aria-label={`أخطاء ${longDate(date)}`}>
-      <h2>{longDate(date)}</h2>
-      {rows.length === 0 ? (
-        <p className="log-empty">مفيش حصص متسجلة في اليوم ده. اختار يوم تاني من فوق.</p>
-      ) : (
-        <ul>
-          {rows.map((r) => (
-            <li key={r.st.id}>
-              <button type="button" onClick={() => onPick(r.st.id)}>
-                <b>{r.st.name}</b>
-                <span className="day-review">{r.present ? (r.review.length ? `مراجعة: ${r.review.join('، ')}` : '') : STATUS_TEXT[r.status]}</span>
-                {r.sent && <span className="tag tag-sent">اتبعت ✓</span>}
-                {r.present && <span className={r.count ? 'day-count' : 'day-count is-clean'}>{mistakesWord(r.count)}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
-
-/** One student: the days with mistakes, the mushaf with the chosen day's mistakes (or all of them), and the list beside it. */
-function StudentLog({ student, sessions, date, today, onDate }: { student: Student; sessions: Session[]; date: string; today: string; onDate: (d: string) => void }) {
-  const { quran, failed } = useQuran()
-  const { profile } = useProfile()
-  const { prefs, setPrefs } = useMushafPrefs()
-  const kinds = useMemo(() => noteKinds(profile.noteKinds), [profile.noteKinds])
-  const log = useMemo(() => mistakeLog(sessions, student.id), [sessions, student.id])
-  const days = useMemo(() => {
-    const out: { date: string; count: number }[] = []
-    for (const e of log) {
-      const last = out.at(-1)
-      if (last?.date === e.date) last.count += e.mistakes.length
-      else out.push({ date: e.date, count: e.mistakes.length })
-    }
-    return out
-  }, [log])
-  const [place, setPlace] = useState<{ on: string; s: number; a: number; last?: boolean; turned?: boolean }>()
-  const [sending, setSending] = useState('')
-
-  const entries = date ? log.filter((e) => e.date === date) : log
-  const lessons = date ? sessions.filter((x) => x.date === date && x.attendance[student.id]) : []
-
-  // Opens on the first mistake (or passage to review) of what is chosen, until the teacher moves.
-  const first = entries[0]
-  const start =
-    first?.mistakes[0] ??
-    (first?.reviewPassages[0] ? { s: first.reviewPassages[0].s, a: first.reviewPassages[0].from } : first?.reviewSurahs[0] ? { s: first.reviewSurahs[0], a: 1 } : undefined)
-  const at = place?.on === date ? place : { s: start?.s ?? prefs.s, a: start?.a ?? 1, last: false, turned: false }
-  const goTo = (s: number, a: number, last = false) => setPlace({ on: date, s, a, last })
-
-  const shown = useMemo(() => {
-    const mine = date ? sessions.filter((x) => x.date === date) : sessions
-    return {
-      mistakes: date ? mine.flatMap((x) => x.notes?.[student.id]?.mistakes ?? []) : [],
-      words: date ? new Map<string, number>() : wordMistakeCounts(mine, student.id),
-      marks: date ? new Map() : wordMarks(mine, student.id, kinds),
-      ayahs: mistakeCounts(mine, student.id),
-    }
-  }, [sessions, date, student.id, kinds])
-
-  const wordOf = (s: number, a: number, w: number) => (quran ? ayahWords(quran, s, a)[w]?.text : undefined)
-
+  if (!rows.length) return <p className="log-empty">{q.trim() ? 'مفيش طالب بالاسم ده في الفترة دي.' : 'مفيش حصص متسجلة في الفترة دي.'}</p>
   return (
     <>
-      <div className="day-chips" role="group" aria-label="أيام فيها أخطاء">
-        <button type="button" aria-pressed={!date} onClick={() => onDate('')}>
-          كل الأيام
-        </button>
-        {days.map((d) => (
-          <button key={d.date} type="button" aria-pressed={date === d.date} onClick={() => onDate(d.date)}>
-            {longDate(d.date)}
-            {d.count > 0 && <b>{toArabicDigits(d.count)}</b>}
-          </button>
-        ))}
-      </div>
-
-      <div className="mushaf-desk has-side">
-        <div className="mushaf-main">
-          {failed ? (
-            <section className="empty card">
-              <p>تعذّر تحميل المصحف. اتأكد من النت وافتح الصفحة تاني.</p>
-            </section>
-          ) : !quran ? (
-            <p className="mushaf-loading" role="status">
-              جارٍ تحميل المصحف…
-            </p>
-          ) : (
-            <Pages
-              key={prefs.layout === 'madinah' ? 'madinah' : `${date}-${at.s}-${at.a}-${!!at.last}`}
-              quran={quran}
-              s={at.s}
-              from={at.a}
-              to={0}
-              tint={!at.turned}
-              layout={prefs.layout}
-              onLayout={(layout) => setPrefs({ layout })}
-              onPlace={(s, a) => setPlace({ on: date, s, a, turned: true })}
-              atEnd={!!at.last}
-              fontPx={SIZES[prefs.size]}
-              marking={false}
-              lessonMistakes={shown.mistakes}
-              wordCounts={shown.words}
-              oldMarks={shown.marks}
-              kinds={kinds}
-              ayahCounts={shown.ayahs}
-              review={entries.flatMap((e) => e.reviewPassages)}
-              reviewWhole={entries.flatMap((e) => e.reviewSurahs)}
-              onSurah={(s, last) => goTo(s, 1, last)}
-            />
-          )}
-          <FontSize size={prefs.size} onSize={(size) => setPrefs({ size })} />
-        </div>
-
-        <aside className="mushaf-side" aria-label="أخطاء الطالب">
-          {date && lessons.length === 0 && (
-            <p className="log-empty">
-              مفيش حصة متسجلة لـ{student.name} يوم {longDate(date)}. اختار يوم من اللي فوق.
-            </p>
-          )}
-          {!date && (
-            <button type="button" className="btn btn-primary" aria-expanded={sending === 'period'} onClick={() => setSending(sending === 'period' ? '' : 'period')}>
-              {sending === 'period' ? 'اقفل التقرير' : 'ابعت تقرير فترة لولي الأمر'}
+      <ul className="card log-list" aria-label="الطلاب">
+        {rows.map(({ st, mine, present, count }) => (
+          <li key={st.id}>
+            <button type="button" onClick={() => onPick(st.id)}>
+              <span className="log-row-text">
+                <b>{st.name}</b>
+                <small>{present.length ? lessonsWord(present.length) : STATUS_TEXT[mine[0].attendance[st.id].status]}</small>
+              </span>
+              {present.length > 0 && <span className={count ? 'log-tag is-warm' : 'log-tag is-clean'}>{count ? mistakesWord(count) : 'من غير غلط'}</span>}
+              <span className="log-chev" aria-hidden="true">‹</span>
             </button>
-          )}
-          {!date && sending === 'period' && <PeriodReport student={student} sessions={sessions} kinds={kinds} today={today} wordOf={wordOf} />}
-          {!date && log.length === 0 && <p className="log-empty">مفيش أخطاء متسجلة لـ{student.name} لسه.</p>}
-
-          {(date ? lessons.map((x) => ({ id: x.id, date: x.date })) : log.map((e) => ({ id: e.sessionId, date: e.date }))).map(({ id, date: day }) => {
-            const e = log.find((x) => x.sessionId === id)
-            const lesson = sessions.find((x) => x.id === id)!
-            const status = lesson.attendance[student.id]?.status
-            return (
-              <section key={id} className="card log-day" aria-label={`أخطاء ${longDate(day)}`}>
-                <div className="log-day-head">
-                  <h2>{date ? longDate(day) : <button onClick={() => onDate(day)}>{longDate(day)}</button>}</h2>
-                  <span>{status && status !== 'p' ? STATUS_TEXT[status] : summary(e ?? { mistakes: [], reviewSurahs: [], reviewPassages: [] })}</span>
-                </div>
-                {e &&
-                  reviewParts(e).map((x) => (
-                    <p key={x} className="log-review">
-                      محتاج مراجعة: {x}
-                    </p>
-                  ))}
-                {e && e.mistakes.length > 0 && (
-                  <MistakeRows mistakes={e.mistakes} onGo={(m) => goTo(m.s, m.a)} text={(m) => phraseOf(m, wordOf)} color={(m) => markOf(m, kinds)?.color} />
-                )}
-                {date && (
-                  <div className="log-day-actions">
-                    <button type="button" className="btn btn-primary" aria-expanded={sending === id} onClick={() => setSending(sending === id ? '' : id)}>
-                      {sending === id ? 'اقفل الرسالة' : 'ابعت لولي الأمر'}
-                    </button>
-                    <Link className="btn btn-quiet" to={`/mushaf?student=${student.id}&session=${id}&s=${at.s}&a=${at.a}`}>
-                      عدّل في المصحف
-                    </Link>
-                  </div>
-                )}
-              </section>
-            )
-          })}
-        </aside>
-      </div>
-
-      {lessons
-        .filter((x) => x.id === sending)
-        .map((x) => (
-          <ParentMessage key={x.id} session={x} student={student} />
+          </li>
         ))}
+      </ul>
+      <p className="lesson-hint">دوس على طالب تشوف غلطاته في الفترة دي، بالحصص أو بالسور.</p>
     </>
   )
 }
 
-/** A lesson's mistakes, by surah; a tap turns the mushaf to the place. */
-function MistakeRows({
-  mistakes,
-  onGo,
-  text,
-  color,
+function StudentLog({
+  student,
+  lessons,
+  sessions,
+  by,
+  range,
+  periodText,
+  today,
+  chips,
+  onBy,
+  onBack,
 }: {
-  mistakes: Mistake[]
-  onGo: (m: Mistake) => void
-  text: (m: Mistake) => string | undefined
-  color: (m: Mistake) => string | undefined
+  student: Student
+  lessons: Session[]
+  sessions: Session[]
+  by: 'lesson' | 'surah'
+  range: { from: string; to: string }
+  periodText: string
+  today: string
+  chips: ReactNode
+  onBy: (v: 'lesson' | 'surah') => void
+  onBack: () => void
 }) {
-  const surahs = [...new Set(mistakes.map((m) => m.s))]
+  const { quran } = useQuran()
+  const { profile } = useProfile()
+  const kinds = useMemo(() => noteKinds(profile.noteKinds), [profile.noteKinds])
+  const [open, setOpen] = useState('')
+  const [sending, setSending] = useState(false)
+  const wordOf = (s: number, a: number, w: number) => (quran ? ayahWords(quran, s, a)[w]?.text : undefined)
+
+  const present = lessons.filter((x) => x.attendance[student.id].status === 'p')
+  const all: Made[] = present.flatMap((x) => (x.notes?.[student.id]?.mistakes ?? []).map((m) => ({ ...m, lesson: x })))
+  const toggle = (key: string) => setOpen(open === key ? '' : key)
+
+  // Words wrong in two lessons or more of the period.
+  const byWord = new Map<string, Made[]>()
+  for (const m of all) {
+    const k = `${m.s}:${m.a}:${m.w ?? 'a'}`
+    byWord.set(k, [...(byWord.get(k) ?? []), m])
+  }
+  const repeats = [...byWord.values()].filter((x) => new Set(x.map((m) => m.lesson.id)).size > 1).sort((a, b) => b.length - a.length)
+
+  const row = (m: Made, sub: string) => (
+    <li key={`${m.lesson.id}-${m.s}-${m.a}-${m.w}`} style={{ '--rule': markOf(m, kinds)?.color ?? 'var(--mistake)' } as CSSProperties}>
+      <Link to={`/mushaf?student=${student.id}&session=${m.lesson.id}&s=${m.s}&a=${m.a}`}>
+        <b className="quran-text">{phraseOf(m, wordOf) ?? `آية ${toArabicDigits(m.a)}`}</b>
+        <small>{[sub, noteText(m)].filter(Boolean).join('، ')}</small>
+      </Link>
+    </li>
+  )
+
+  const group = (key: string, title: string, tag: ReactNode, sum: string, inner: ReactNode) => (
+    <section key={key} className="card log-group" aria-label={title}>
+      <button type="button" aria-expanded={open === key} onClick={() => toggle(key)}>
+        <span className="log-row-text">
+          <b>{title}</b>
+          {sum && open !== key && <small>{sum}</small>}
+        </span>
+        {tag}
+        <span className="log-chev" aria-hidden="true">
+          {open === key ? '⌃' : '⌄'}
+        </span>
+      </button>
+      {open === key && inner}
+    </section>
+  )
+  const countTag = (n: number) => <span className={n ? 'log-tag is-warm' : 'log-tag is-clean'}>{n ? mistakesWord(n) : 'من غير غلط'}</span>
+
+  const surahs = [...new Set(all.map((m) => m.s))].sort((a, b) => all.filter((m) => m.s === b).length - all.filter((m) => m.s === a).length || a - b)
+  const single = lessons.length === 1 ? lessons[0] : undefined
+
   return (
     <>
-      {surahs.map((s) => (
-        <div key={s} className="log-surah">
-          <h3>سورة {surahName(s)}</h3>
-          <ul>
-            {mistakes
-              .filter((m) => m.s === s)
-              .map((m, i) => (
-                <li key={i} style={{ '--rule': color(m) ?? 'var(--mistake)' } as CSSProperties}>
-                  <button type="button" onClick={() => onGo(m)}>
-                    <span className="row-ayah">آية {toArabicDigits(m.a)}</span>
-                    {text(m) && <b className="quran-text">{text(m)}</b>}
-                    {(noteText(m) || m.repeated) && <span className="row-note">{[noteText(m), m.repeated ? 'غلطة متكررة' : ''].filter(Boolean).join('، ')}</span>}
-                  </button>
-                </li>
-              ))}
-          </ul>
+      <div className="log-student-head">
+        <button type="button" className="icon-btn" aria-label="رجوع للطلاب" onClick={onBack}>
+          ›
+        </button>
+        <div>
+          <h2>{student.name}</h2>
+          <p>
+            {periodText}: {present.length ? lessonsWord(present.length) : 'ما حضرش'}، {mistakesWord(all.length)}
+          </p>
         </div>
-      ))}
+      </div>
+      {chips}
+      <div className="log-by" role="group" aria-label="ترتيب الغلطات">
+        <button type="button" className="segment-btn" aria-pressed={by === 'lesson'} onClick={() => onBy('lesson')}>
+          بالحصص
+        </button>
+        <button type="button" className="segment-btn" aria-pressed={by === 'surah'} onClick={() => onBy('surah')}>
+          بالسور
+        </button>
+      </div>
+
+      {!lessons.length && <p className="log-empty">مفيش حصص لـ{student.name} في الفترة دي.</p>}
+
+      {repeats.length > 0 &&
+        group(
+          'R',
+          'بتتكرر',
+          <span className="log-tag is-warm">{repeats.length === 1 ? 'كلمة واحدة' : repeats.length === 2 ? 'كلمتين' : `${toArabicDigits(repeats.length)} كلمات`}</span>,
+          repeats
+            .slice(0, 3)
+            .map((x) => `«${phraseOf(x[0], wordOf) ?? surahName(x[0].s)}»`)
+            .join('، '),
+          <ul className="log-rows">
+            {repeats.map((x) => row(x[0], `${surahName(x[0].s)} ${toArabicDigits(x[0].a)}، ${timesWord(x.length)}: ${x.map((m) => shortDate(m.lesson.date)).join(' و')}`))}
+          </ul>,
+        )}
+
+      {by === 'lesson'
+        ? lessons.map((x) => {
+            const status = x.attendance[student.id].status
+            const ms = all.filter((m) => m.lesson.id === x.id)
+            const review = reviewParts(x.notes?.[student.id])
+            const title = `${longDate(x.date)}، ${time12(x.time)}`
+            if (status !== 'p')
+              return (
+                <section key={x.id} className="card log-group" aria-label={title}>
+                  <p className="log-absent">
+                    <b>{title}</b>
+                    <span className="log-tag">{STATUS_TEXT[status]}</span>
+                  </p>
+                </section>
+              )
+            return group(
+              x.id,
+              title,
+              countTag(ms.length),
+              [...new Set(ms.map((m) => surahName(m.s)))].join('، '),
+              <>
+                {review.map((t) => (
+                  <p key={t} className="log-review">
+                    محتاج مراجعة: {t}
+                  </p>
+                ))}
+                {ms.length > 0 && <ul className="log-rows">{ms.map((m) => row(m, `${surahName(m.s)} ${toArabicDigits(m.a)}`))}</ul>}
+                {!ms.length && !review.length && <p className="log-review">سمّع من غير غلط.</p>}
+              </>,
+            )
+          })
+        : surahs.length > 0
+          ? surahs.map((s) => {
+              const ms = all.filter((m) => m.s === s).sort((a, b) => a.a - b.a || (a.w ?? 0) - (b.w ?? 0))
+              const notes = new Map<string, number>()
+              for (const m of ms) if (m.note) notes.set(m.note, (notes.get(m.note) ?? 0) + 1)
+              const top = [...notes].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n, c]) => `${n} ${toArabicDigits(c)}`)
+              const last = ms.map((m) => m.lesson.date).sort().at(-1)!
+              return group(
+                `S${s}`,
+                `سورة ${surahName(s)}`,
+                countTag(ms.length),
+                [...top, `آخرها ${shortDate(last)}`].join('، '),
+                <ul className="log-rows">{ms.map((m) => row(m, `آية ${toArabicDigits(m.a)}، حصة ${shortDate(m.lesson.date)}`))}</ul>,
+              )
+            })
+          : lessons.length > 0 && <p className="log-empty">مفيش غلطات في الفترة دي.</p>}
+
+      {lessons.length > 0 && (
+        <button type="button" className="btn btn-primary btn-block log-send" aria-expanded={sending} onClick={() => setSending(!sending)}>
+          {sending ? 'اقفل' : single ? 'ابعت رسالة الحصة لولي الأمر' : 'ابعت تقرير الفترة لولي الأمر'}
+        </button>
+      )}
+      {sending && (single ? <ParentMessage session={single} student={student} /> : <PeriodReport student={student} sessions={sessions} kinds={kinds} today={today} wordOf={wordOf} initial={range} />)}
     </>
   )
 }
