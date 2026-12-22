@@ -41,3 +41,11 @@ export const DEFAULT_TIME_ZONE = 'Africa/Cairo'
 export function countryOf(timeZone: string | undefined): Country | undefined {
   return COUNTRIES.find((c) => c.timeZone === timeZone)
 }
+
+/** The country an international number belongs to («+966…», «00971…»); a local number tells nothing. */
+export function countryFromPhone(raw: string): Country | undefined {
+  const s = raw.trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+  if (!s.startsWith('+') && !s.startsWith('00')) return undefined
+  const digits = s.replace(/\D/g, '').replace(/^00/, '')
+  return [...COUNTRIES].sort((a, b) => b.dialCode.length - a.dialCode.length).find((c) => digits.startsWith(c.dialCode))
+}

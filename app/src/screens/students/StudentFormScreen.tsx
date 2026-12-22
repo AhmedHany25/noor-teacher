@@ -1,4 +1,5 @@
 import { PageHeader } from '../../components/PageHeader'
+import { NewStudent } from './NewStudent'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useGoBack } from '../../lib/navigation'
@@ -71,7 +72,7 @@ export function StudentFormScreen() {
   const { id } = useParams()
   const { items: students, loading } = useStudents()
 
-  if (!id) return <StudentForm key="new" />
+  if (!id) return <NewStudent />
   if (loading) return null
   const student = students.find((s) => s.id === id)
   if (!student) {
