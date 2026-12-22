@@ -74,7 +74,7 @@ export function AccountScreen() {
         </Link>
       )}
 
-      <div className="segmented ac-tabs" role="tablist" aria-label="الحساب">
+      <div className="seg-tabs" role="tablist" aria-label="الحساب">
         {(
           [
             ['month', 'الشهر ده'],
@@ -82,7 +82,7 @@ export function AccountScreen() {
             ['academies', 'الأكاديميات'],
           ] as const
         ).map(([k, t]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={`segment-btn${tab === k ? ' is-on' : ''}`} onClick={() => setTab(k)}>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
             {t}
           </button>
         ))}
@@ -308,7 +308,7 @@ function MonthTab({ acc, ledgers, keep }: { acc: Acc; ledgers: PayerLedger[]; ke
         {(
           [
             ['all', `الكل ${toArabicDigits(nOld + nNew)}`],
-            ['new', `${monthWord(month)} ${toArabicDigits(nNew)}`],
+            ['new', `خلص في ${monthWord(month)} ${toArabicDigits(nNew)}`],
             ['old', `قديم ${toArabicDigits(nOld)}`],
           ] as const
         ).map(([k, t]) => (

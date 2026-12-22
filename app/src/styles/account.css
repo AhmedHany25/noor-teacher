@@ -157,8 +157,8 @@
 .ac-bars { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 100%; }
 .ac-bars i { width: 38%; min-height: 2px; border-radius: 4px 4px 0 0; }
 .ac-chart small { font-size: 0.75rem; }
-.b-earn { background: var(--gold); }
-.b-recv { background: var(--emerald); }
+.b-earn { background: var(--emerald); }
+.b-recv { background: color-mix(in srgb, var(--emerald) 38%, var(--surface)); }
 .ac-keys { display: flex; gap: 1rem; color: var(--ink-muted); font-size: 0.85rem; }
 .ac-keys i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: middle; }
 .ac-plain { padding: 0.2rem 0.9rem; }
