@@ -41,40 +41,61 @@ const NOW = new Date(2026, 10, 27, 12, 0)
 const seed = { students: [yusuf, omar], groups: [group], sessions }
 
 describe('Student file', () => {
-  it('opens from the list and shows progress at a glance', async () => {
+  it('opens from the list: the next lesson with its work, money in a line, and the month of lessons', async () => {
     renderApp('/students', seed, { now: NOW })
     await userEvent.click(screen.getByRole('link', { name: /^يوسف/ }))
     expect(screen.getByRole('heading', { level: 1, name: 'يوسف' })).toBeInTheDocument()
 
-    const card = screen.getByRole('region', { name: 'تقييم يوسف' })
-    // Four Fridays on the schedule: two attended, one absent, today's still to come.
-    expect(card).toHaveTextContent('٤ حصص في الشهر، حضر منهم ٢')
-    expect(within(card).getByRole('img', { name: 'حضر ٢، غاب ١، لسه ١' })).toBeInTheDocument()
-    expect(card).toHaveTextContent('غاب ١ (٢٥٪)')
-    expect(within(card).getByRole('meter', { name: 'جيد جدًا · ٢ غلطة في ٢ حصة' })).toHaveAttribute('aria-valuenow', '85')
-    expect(card).toHaveTextContent('المعدل التراكمي من أول حصة: ٨٥٪ (جيد جدًا) من ٢ حصة')
-    expect(card).toHaveTextContent('شهره الماشي: ٣ من ٤ حصص')
-    expect(card).not.toHaveTextContent('آية')
+    const next = screen.getByRole('region', { name: 'الحصة الجاية' })
+    // Friday 27 November at 9:00, three hours ago and not recorded: the next one is next Friday.
+    expect(next).toHaveTextContent('الحصة الجاية: الجمعة ٩:٠٠ ص')
+    expect(within(next).getByRole('region', { name: /^المطلوب من/ })).toHaveTextContent('حفظ النبأ ٢١–٣٠')
+    expect(within(next).getByRole('link', { name: 'ادخل الحصة' })).toHaveAttribute('href', '/lessons/g1/2026-12-04')
+    expect(screen.getByRole('link', { name: /^الحساب: شهره الماشي: ٣ من ٤ حصص/ })).toHaveAttribute('href', '/academies')
+
+    const month = screen.getByRole('region', { name: 'حصص يوسف' })
+    expect(month).toHaveTextContent('٤ حصص في الشهر، حضر منهم ٢')
+    expect(within(month).getByRole('img', { name: 'حضر ٢، غاب ١، لسه ١' })).toBeInTheDocument()
+    const rows = within(within(month).getByRole('list', { name: 'الحصص' })).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('الجمعة، ٢٠ نوفمبر')
+    expect(rows[0]).toHaveTextContent('غلطة واحدة')
+    expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', '/lessons/g1/2026-11-20')
+    expect(rows[1]).toHaveTextContent('غاب')
 
     // An earlier month: nothing recorded.
-    await userEvent.click(within(card).getByRole('button', { name: 'الشهر السابق' }))
-    expect(card).toHaveTextContent('أكتوبر')
-    expect(card).toHaveTextContent('مفيش حصص في الشهر ده.')
-    expect(within(card).queryByRole('meter')).not.toBeInTheDocument()
+    await userEvent.click(within(month).getByRole('button', { name: 'الشهر السابق' }))
+    expect(month).toHaveTextContent('أكتوبر')
+    expect(month).toHaveTextContent('مفيش حصص في الشهر ده.')
   })
 
-  it('shows the current homework, repeated mistakes and recent lessons', () => {
-    renderApp('/students/s1', seed, { now: NOW })
-    expect(screen.getByRole('region', { name: /^المطلوب من/ })).toHaveTextContent('حفظ النبأ ٢١–٣٠')
-    expect(screen.getByRole('region', { name: 'مواضع تحتاج مراجعة' })).toHaveTextContent('النبأ ٧')
-    const recent = within(screen.getByRole('region', { name: 'آخر الحصص' })).getAllByRole('listitem')
-    expect(recent[0]).toHaveTextContent('النبأ ١١–٢٠')
-    expect(within(recent[0]).getByRole('link')).toHaveAttribute('href', '/lessons/g1/2026-11-20')
-    expect(recent[1]).toHaveTextContent('غاب')
+  it('progress: the level, the map surah by surah, and a suggestion added to the next lesson', async () => {
+    const mistakes = [1, 2, 3].map((a) => ({ s: 78, a, type: 'hifz' as const }))
+    const known = ses('2026-11-23', 'p', { s1: { reviewed: { from: { s: 78, a: 1 }, to: { s: 78, a: 40 } }, mistakes } })
+    const { repos } = renderApp('/students/s1?tab=progress', { ...seed, sessions: [...sessions, known] }, { now: NOW })
+    expect(screen.getByRole('meter', { name: /جيد/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'النبأ: محتاج مراجعة' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'عبس: لسه' })).toBeInTheDocument()
+
+    const sug = screen.getByRole('list', { name: 'اقتراحات للحصة الجاية' })
+    expect(sug).toHaveTextContent('النبأ')
+    expect(sug).toHaveTextContent('تتحط في الماضي القريب')
+    await userEvent.click(within(sug).getByRole('button', { name: 'ضيف النبأ للحصة الجاية' }))
+    expect(repos.students.all().find((x) => x.id === 's1')?.task).toMatchObject({ date: '2026-12-04', text: 'حفظ النبأ ٢١–٣٠\nالماضي القريب: النبأ' })
+    expect(within(sug).getByRole('button', { name: 'النبأ اتضافت' })).toBeDisabled()
+
+    // A surah known from before the lessons is marked by hand.
+    await userEvent.click(screen.getByRole('button', { name: 'عبس: لسه' }))
+    await userEvent.click(screen.getByRole('button', { name: 'علّمها محفوظة من قبل' }))
+    expect(repos.students.all().find((x) => x.id === 's1')?.memorizedSurahs).toEqual([80])
+    expect(screen.getByRole('button', { name: 'عبس: محفوظة' })).toBeInTheDocument()
+
+    // Another juz can be shown.
+    await userEvent.click(screen.getByRole('button', { name: 'جزء ٢٩' }))
+    expect(screen.getByRole('button', { name: 'الملك: لسه' })).toBeInTheDocument()
   })
 
   it('edits the student from the file', async () => {
-    const { repos } = renderApp('/students/s1', seed, { now: NOW })
+    const { repos } = renderApp('/students/s1?tab=info', seed, { now: NOW })
     await userEvent.click(screen.getByRole('link', { name: 'تعديل البيانات' }))
     const name = screen.getByLabelText('الاسم')
     await userEvent.clear(name)

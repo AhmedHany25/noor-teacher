@@ -210,9 +210,9 @@ function StudentForm({ student }: { student?: Student }) {
       <fieldset className="field">
         <legend>الحالة</legend>
         <div className="segmented">
-          {(Object.keys(STATUS_LABELS) as StudentStatus[]).map((s) => (
+          {(['active', 'paused'] as StudentStatus[]).map((s) => (
             <label key={s} className="segment">
-              <input type="radio" name="status" checked={draft.status === s} onChange={() => set('status', s)} />
+              <input type="radio" name="status" checked={s === 'active' ? draft.status === 'active' : draft.status !== 'active'} onChange={() => set('status', s === 'active' || draft.status === 'active' ? s : draft.status)} />
               <span>{STATUS_LABELS[s]}</span>
             </label>
           ))}

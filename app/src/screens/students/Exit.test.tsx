@@ -31,9 +31,11 @@ const lesson: Session = {
 afterEach(() => vi.restoreAllMocks())
 
 describe('a student who stops', () => {
-  it('counts every student in the header, not only the active ones', () => {
+  it('counts the active students and the stopped ones', () => {
     renderApp('/students', { students: [s('x', 'يوسف'), s('y', 'عمر', { status: 'left' })] }, { now: NOW })
-    expect(screen.getByRole('banner')).toHaveTextContent('الإجمالي ٢')
+    const status = screen.getByRole('group', { name: 'حالة الطالب' })
+    expect(status).toHaveTextContent('نشط ١')
+    expect(status).toHaveTextContent('واقف ١')
   })
 
   it('is deleted: gone from the lists, the time is free, and the money is unchanged', async () => {
@@ -62,7 +64,7 @@ describe('a student who stops', () => {
 
   it('frees the time when marked as left', async () => {
     const { repos } = renderApp('/students/x/edit', { students: [s('x', 'يوسف')], groups: [g('g1', ['x'])] }, { now: NOW })
-    await userEvent.click(screen.getByRole('radio', { name: 'انقطع' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'واقف' }))
     await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
     expect(repos.groups.all()[0].endDate).toBe('2026-11-26')
   })
@@ -90,10 +92,10 @@ describe('going back', () => {
   it('returns to the page the teacher came from, with its tab as they left it', async () => {
     renderApp('/', { students: [s('x', 'يوسف', { status: 'left' }), s('y', 'عمر')], groups: [g('g1', ['y'])] }, { now: NOW })
     await userEvent.click(screen.getByRole('link', { name: 'الطلاب' }))
-    await userEvent.click(screen.getByRole('tab', { name: /انقطع/ }))
+    await userEvent.click(screen.getByRole('button', { name: /واقف/ }))
     await userEvent.click(screen.getByRole('link', { name: /يوسف/ }))
     await userEvent.click(screen.getByRole('button', { name: 'رجوع' }))
     expect(screen.getByRole('heading', { level: 1, name: 'الطلاب' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: /انقطع/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: /واقف/ })).toHaveAttribute('aria-pressed', 'true')
   })
 })

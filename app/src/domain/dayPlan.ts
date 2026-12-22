@@ -1,7 +1,7 @@
 import { commitmentsOn, withJobDaysOff, type Commitment, type CommitmentKind, type CommitmentOccurrence, type Span } from './commitment'
 import { sessionId, type Session } from './attendance'
 import type { Interval, WorkDays } from './freeTime'
-import { addDays, occurrencesOn, weekdayOf, type Group, type Occurrence, type Weekday } from './schedule'
+import { addDays, occurrencesOn, time12, weekdayOf, WEEKDAY_NAMES, type Group, type Occurrence, type Weekday } from './schedule'
 
 /** A stretch of days off from lessons, from one date to another (both included). */
 export type DaysOff = { from: string; to: string; note?: string }
@@ -111,4 +111,31 @@ export function owedLessons(groups: Group[], sessions: Session[], today: string,
     }
   }
   return out
+}
+
+/** The student's next lesson from now: not cancelled, not recorded yet, looking up to two weeks ahead. */
+export function nextLessonOf(groups: Group[], sessions: Session[], studentId: string, today: string, nowTime: string): Occurrence | undefined {
+  const mine = groups.filter((g) => g.studentIds.includes(studentId))
+  if (!mine.length) return undefined
+  const done = new Set(sessions.filter((x) => x.attendance[studentId]).map((x) => x.id))
+  for (let i = 0; i <= 14; i++) {
+    const date = addDays(today, i)
+    const found = occurrencesOn(mine, date)
+      .filter((o) => !o.cancelledBy && !done.has(sessionId(o.groupId, o.date)) && (i > 0 || o.time >= nowTime.slice(0, 5) || minutesLeft(o, nowTime) > 0))
+      .sort((a, b) => a.time.localeCompare(b.time))[0]
+    if (found) return found
+  }
+  return undefined
+}
+
+const minutesLeft = (o: Occurrence, nowTime: string) => {
+  const [h, m] = o.time.split(':').map(Number)
+  const [nh, nm] = nowTime.split(':').map(Number)
+  return h * 60 + m + o.durationMin - (nh * 60 + nm)
+}
+
+/** «النهارده ٥:٠٠ م», «بكرة …», or the day's name. */
+export function whenText(o: Occurrence, today: string): string {
+  const day = o.date === today ? 'النهارده' : o.date === addDays(today, 1) ? 'بكرة' : WEEKDAY_NAMES[weekdayOf(o.date)]
+  return `${day} ${time12(o.time)}`
 }

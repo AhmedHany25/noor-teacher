@@ -32,16 +32,33 @@ describe('Students list', () => {
     expect(items.map((li) => li.querySelector('.stu-name')?.textContent)).toEqual(['آمنة', 'يوسف'])
     expect(items[1]).toHaveTextContent('أكاديمية الفرقان')
     expect(items[0]).toHaveTextContent('خصوصي')
-    expect(screen.getByRole('tab', { name: /نشط/ })).toHaveTextContent('٢')
-    expect(screen.getByRole('tab', { name: /موقوف/ })).toHaveTextContent('١')
+    const status = screen.getByRole('group', { name: 'حالة الطالب' })
+    expect(within(status).getByRole('button', { name: /نشط/ })).toHaveTextContent('٢')
+    expect(within(status).getByRole('button', { name: /واقف/ })).toHaveTextContent('١')
+  })
+
+  it('filters by payer: private, or one academy', async () => {
+    renderApp('/students', {
+      academies: [academy],
+      students: [stu({ name: 'يوسف', academyId: 'a1' }), stu({ name: 'آمنة' })],
+    })
+    const names = () => within(screen.getByRole('list', { name: 'قائمة الطلاب' })).getAllByRole('listitem').map((li) => li.querySelector('.stu-name')?.textContent)
+    await userEvent.click(screen.getByRole('button', { name: 'خصوصي' }))
+    expect(names()).toEqual(['آمنة'])
+    await userEvent.selectOptions(screen.getByLabelText('الأكاديمية'), 'a1')
+    expect(names()).toEqual(['يوسف'])
+    await userEvent.click(screen.getByRole('button', { name: 'كل الجهات' }))
+    expect(names()).toEqual(['آمنة', 'يوسف'])
   })
 
   it('switches status tabs and searches ignoring hamza', async () => {
     renderApp('/students', {
-      students: [stu({ name: 'إبراهيم', status: 'paused' }), stu({ name: 'عمر', status: 'paused' })],
+      students: [stu({ name: 'إبراهيم', status: 'paused' }), stu({ name: 'عمر', status: 'left' })],
     })
-    await userEvent.click(screen.getByRole('tab', { name: /موقوف/ }))
-    await userEvent.type(screen.getByRole('searchbox', { name: 'ابحث بالاسم' }), 'ابراهيم')
+    // «موقوف» and «انقطع» are one state now: «واقف».
+    await userEvent.click(screen.getByRole('button', { name: /واقف ٢/ }))
+    expect(within(screen.getByRole('list', { name: 'قائمة الطلاب' })).getAllByRole('listitem')).toHaveLength(2)
+    await userEvent.type(screen.getByRole('searchbox', { name: 'دوّر بالاسم' }), 'ابراهيم')
     const items = within(screen.getByRole('list', { name: 'قائمة الطلاب' })).getAllByRole('listitem')
     expect(items).toHaveLength(1)
     expect(items[0]).toHaveTextContent('إبراهيم')
@@ -56,7 +73,7 @@ describe('Students list', () => {
 describe('Student form', () => {
   it('adds a student and returns to the list', async () => {
     const { repos } = renderApp('/students', { academies: [academy] })
-    await userEvent.click(screen.getByRole('link', { name: 'إضافة طالب' }))
+    await userEvent.click(screen.getAllByRole('link', { name: 'إضافة طالب' })[0])
     await userEvent.type(screen.getByLabelText('الاسم'), 'يوسف محمود')
     await userEvent.type(screen.getByLabelText('واتساب ولي الأمر'), '01012345678')
     await userEvent.type(screen.getByLabelText('رابط الحلقة'), 'meet.google.com/abc')
@@ -80,9 +97,10 @@ describe('Student form', () => {
   it('edits an existing student, including changing status and clearing a field', async () => {
     const { repos } = renderApp('/students', { students: [stu({ name: 'عمر', level: 'جزء عم' })] })
     await userEvent.click(screen.getByRole('link', { name: /عمر/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'خيارات عمر' }))
     await userEvent.click(screen.getByRole('link', { name: 'تعديل البيانات' }))
     expect(screen.getByLabelText('الاسم')).toHaveValue('عمر')
-    await userEvent.click(screen.getByRole('radio', { name: 'موقوف' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'واقف' }))
     await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
     expect(repos.students.all()[0]).toMatchObject({ name: 'عمر', status: 'paused' })
     expect(screen.queryByLabelText('المستوى')).not.toBeInTheDocument()

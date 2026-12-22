@@ -16,8 +16,18 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'progress', label: 'التطور' },
 ]
 
-/** Route: /ratings — students ranked by attendance and by level each month, and each one's progress. */
+/** Route: /ratings — the same ranking on its own page (old links). */
 export function RatingsScreen() {
+  return (
+    <>
+      <PageHeader title="الترتيب" subtitle="ترتيب الطلاب كل شهر، وتطور مستوى كل طالب شهر بشهر" />
+      <Ranking />
+    </>
+  )
+}
+
+/** Students ranked by attendance and by level each month, and each one's progress (also the «الترتيب» tab of «الطلاب»). */
+export function Ranking() {
   const { today } = useClock()
   const thisMonth = today.slice(0, 7)
   const [month, setMonth] = useState(thisMonth)
@@ -67,9 +77,7 @@ export function RatingsScreen() {
 
   return (
     <>
-      <PageHeader title="التقييمات" subtitle="ترتيب الطلاب كل شهر، وتطور مستوى كل طالب شهر بشهر" />
-
-      <section className="card ratings">
+      <section className="card ratings" aria-label="الترتيب">
         <MonthNav month={month} max={thisMonth} onChange={setMonth} />
         <div className="segmented" role="radiogroup" aria-label="نوع التقييم">
           {TABS.map((t) => (

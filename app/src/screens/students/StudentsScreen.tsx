@@ -1,96 +1,161 @@
 import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Avatar } from '../../components/Avatar'
+import { PlusIcon, WhatsAppIcon } from '../../components/icons'
 import { PageHeader } from '../../components/PageHeader'
-import { useAcademies, useStudents } from '../../data/data'
-import { DEFAULT_TIME_ZONE, countryOf } from '../../domain/countries'
-import { STATUS_LABELS, filterStudents, whatsappNumber, type StudentStatus } from '../../domain/student'
+import { useAcademies, useGroups, useSessions, useStudents } from '../../data/data'
+import { useMissedLessons } from '../../data/useMissed'
+import { DEFAULT_TIME_ZONE } from '../../domain/countries'
+import { nextLessonOf, owedLessons, whenText } from '../../domain/dayPlan'
+import { monthSize } from '../../domain/dues'
+import { monthLessons } from '../../domain/ratings'
+import { normalizeArabic, whatsappNumber, type Student } from '../../domain/student'
+import { useClock } from '../../lib/clock'
 import { toArabicDigits } from '../../lib/format'
 import { useEntryState } from '../../lib/navigation'
+import { Ranking } from '../ratings/RatingsScreen'
 
-const STATUSES: StudentStatus[] = ['active', 'paused', 'left']
+type Status = 'active' | 'stopped'
+const isOn = (s: Student, st: Status) => (st === 'active' ? s.status === 'active' : s.status !== 'active')
 
+/** Route: /students — every student once, with what needs the teacher; «الترتيب» is the second tab (?tab=rank). */
 export function StudentsScreen() {
-  // Opened from the search icon in the top bar: the cursor goes straight to the search box.
-  const find = useSearchParams()[0].has('find')
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'rank' ? 'rank' : 'list'
+  const find = params.has('find')
+  const { today, nowTime } = useClock()
   const { items: students, loading } = useStudents()
   const { items: academies } = useAcademies()
-  const [status, setStatus] = useEntryState<StudentStatus>('status', 'active')
+  const { items: groups } = useGroups()
+  const { items: sessions } = useSessions()
+  const { missed } = useMissedLessons()
+  const [status, setStatus] = useEntryState<Status>('status', 'active')
+  const [payer, setPayer] = useEntryState<string>('payer', 'all') // all | private | academies | <academy id>
   const [query, setQuery] = useEntryState('query', '')
 
-  const counts = useMemo(() => {
-    const c: Record<StudentStatus, number> = { active: 0, paused: 0, left: 0 }
-    students.forEach((s) => c[s.status]++)
-    return c
-  }, [students])
+  const counts = useMemo(() => ({ active: students.filter((s) => isOn(s, 'active')).length, stopped: students.filter((s) => isOn(s, 'stopped')).length }), [students])
+  const owed = useMemo(() => owedLessons(groups, sessions, today), [groups, sessions, today])
+  const month = today.slice(0, 7)
 
-  const shown = useMemo(() => filterStudents(students, { status, query }), [students, status, query])
+  const shown = useMemo(() => {
+    const q = normalizeArabic(query)
+    return students
+      .filter((s) => isOn(s, status))
+      .filter((s) => (payer === 'all' ? true : payer === 'private' ? !s.academyId : payer === 'academies' ? !!s.academyId : s.academyId === payer))
+      .filter((s) => !q || normalizeArabic(s.name).includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+  }, [students, status, payer, query])
+
   const academyName = (id: string | null) => (id ? (academies.find((a) => a.id === id)?.name ?? 'أكاديمية محذوفة') : 'خصوصي')
+  const usedAcademies = academies.filter((a) => students.some((s) => s.academyId === a.id))
 
-  return (
-    <>
-      <PageHeader
-        title="الطلاب"
-        subtitle={
-          loading ? undefined : (
-            <>
-              <span>الإجمالي {toArabicDigits(students.length)}</span>
-              {STATUSES.filter((x) => counts[x] > 0).map((x) => (
-                <span key={x}>
-                  {STATUS_LABELS[x]} {toArabicDigits(counts[x])}
-                </span>
-              ))}
-            </>
-          )
-        }
-        action={
-          <div className="band-actions">
-            <Link to="/ratings" className="btn btn-ghost-light">
-              التقييمات
-            </Link>
-            <Link to="/students/new" className="btn btn-gold">
-              إضافة طالب
-            </Link>
-          </div>
-        }
-      />
+  const header = (
+    <PageHeader
+      title="الطلاب"
+      action={
+        <Link to="/students/new" className="icon-btn" aria-label="إضافة طالب">
+          <PlusIcon />
+        </Link>
+      }
+    />
+  )
+  const tabs = (
+    <div className="seg-tabs" role="tablist" aria-label="الطلاب">
+      <button type="button" role="tab" aria-selected={tab === 'list'} onClick={() => setParams({}, { replace: true })}>
+        الطلاب
+      </button>
+      <button type="button" role="tab" aria-selected={tab === 'rank'} onClick={() => setParams({ tab: 'rank' }, { replace: true })}>
+        الترتيب
+      </button>
+    </div>
+  )
 
-      {loading ? null : students.length === 0 ? (
+  if (loading) return header
+  if (students.length === 0) {
+    return (
+      <>
+        {header}
         <section className="empty">
           <h2>أضف أول طالب</h2>
           <p>سجّل اسم الطالب ورقم ولي أمره وجهة الدفع، وبعدها تقدر تضيفه لحلقة وتسجّل حضوره.</p>
+          <Link to="/students/new" className="btn btn-primary">
+            إضافة طالب
+          </Link>
         </section>
+      </>
+    )
+  }
+
+  return (
+    <>
+      {header}
+      {tabs}
+      {tab === 'rank' ? (
+        <Ranking />
       ) : (
         <>
-          <div className="tabs" role="tablist" aria-label="حالة الطالب">
-            {STATUSES.map((s) => (
-              <button key={s} role="tab" aria-selected={status === s} className="tab" onClick={() => setStatus(s)}>
-                {STATUS_LABELS[s]}
-                <span className="tab-count">{toArabicDigits(counts[s])}</span>
+          <div className="chip-row" role="group" aria-label="حالة الطالب">
+            {(['active', 'stopped'] as Status[]).map((s) => (
+              <button key={s} type="button" className="chip" aria-pressed={status === s} onClick={() => setStatus(s)}>
+                {s === 'active' ? 'نشط' : 'واقف'} {toArabicDigits(counts[s])}
               </button>
             ))}
           </div>
+          <div className="chip-row" role="group" aria-label="جهة الدفع">
+            <button type="button" className="chip" aria-pressed={payer === 'all'} onClick={() => setPayer('all')}>
+              كل الجهات
+            </button>
+            <button type="button" className="chip" aria-pressed={payer === 'private'} onClick={() => setPayer('private')}>
+              خصوصي
+            </button>
+            {usedAcademies.length > 0 && (
+              <select
+                className={`chip chip-select${payer !== 'all' && payer !== 'private' ? ' is-on' : ''}`}
+                aria-label="الأكاديمية"
+                value={payer !== 'all' && payer !== 'private' ? payer : ''}
+                onChange={(e) => setPayer(e.target.value || 'all')}
+              >
+                <option value="">الأكاديميات</option>
+                {usedAcademies.length > 1 && <option value="academies">كل الأكاديميات</option>}
+                {usedAcademies.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
 
-          <input type="search" className="search" placeholder="ابحث بالاسم" aria-label="ابحث بالاسم" autoFocus={find} value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" className="search" placeholder="دوّر بالاسم" aria-label="دوّر بالاسم" autoFocus={find} value={query} onChange={(e) => setQuery(e.target.value)} />
 
           {shown.length === 0 ? (
-            <p className="list-empty">{query ? 'لا يوجد طالب بهذا الاسم.' : `لا يوجد طلاب في «${STATUS_LABELS[status]}».`}</p>
+            <p className="list-empty">{query ? 'مفيش طالب بالاسم ده.' : status === 'active' ? 'مفيش طلاب نشطين هنا.' : 'مفيش طلاب واقفين.'}</p>
           ) : (
-            <ul className="stu-list" aria-label="قائمة الطلاب">
+            <ul className="card stu-list" aria-label="قائمة الطلاب">
               {shown.map((s) => {
                 const wa = s.guardianPhone ? whatsappNumber(s.guardianPhone, s.timeZone, DEFAULT_TIME_ZONE) : null
-                const country = s.timeZone ? countryOf(s.timeZone)?.name : undefined
+                const next = s.status === 'active' ? nextLessonOf(groups, sessions, s.id, today, nowTime) : undefined
+                const mine = groups.filter((g) => g.studentIds.includes(s.id)).map((g) => g.id)
+                const unrecorded = s.status === 'active' && missed.some((o) => mine.includes(o.groupId))
+                const makeup = s.status === 'active' && owed.some((o) => mine.includes(o.groupId) && o.why === 'teacher' && !o.noMakeup)
+                const m = s.status === 'active' ? monthLessons(groups, sessions, s.id, month, monthSize(s, groups, today)) : undefined
                 return (
                   <li key={s.id} className="stu-row">
-                    <Avatar name={s.name} />
                     <Link to={`/students/${s.id}`} className="stu-main">
-                      <span className="stu-name">{s.name}</span>
+                      <span className="stu-name">
+                        {s.name}
+                        {unrecorded && <span className="tag tag-warn">ناقص تسجيل</span>}
+                        {makeup && <span className="tag tag-warn">تعويض عليك</span>}
+                      </span>
                       <span className="stu-meta">
-                        <span>{academyName(s.academyId)}</span>
-                        {s.level && <span>{s.level}</span>}
-                        {country && <span>{country}</span>}
+                        {academyName(s.academyId)}
+                        {next ? `، الجاية ${whenText(next, today)}` : s.status !== 'active' ? '، واقف' : ''}
                       </span>
                     </Link>
+                    {m && m.planned > 0 && (
+                      <span className="stu-count">
+                        حضر {toArabicDigits(m.present)} من {toArabicDigits(m.planned)}
+                      </span>
+                    )}
                     {wa && (
                       <a className="stu-wa" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" aria-label={`واتساب ولي أمر ${s.name}`}>
                         <WhatsAppIcon />
@@ -104,16 +169,5 @@ export function StudentsScreen() {
         </>
       )}
     </>
-  )
-}
-
-function WhatsAppIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="currentColor"
-        d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.5-.3z"
-      />
-    </svg>
   )
 }

@@ -49,6 +49,8 @@ export type Student = {
   task?: Task & { date: string }
   /** Old word mistakes the teacher marked as fixed: "s:a:w" → day cleared. A new mistake there after that day shows again. */
   clearedWords?: Record<string, string>
+  /** Surahs the student knew before (or outside) the lessons, marked by hand on the memorisation map. */
+  memorizedSurahs?: number[]
   /** The design of the mistakes picture sent to the student, and its colours (default by age). */
   /** A built-in design (notebook, stars, mushaf) or the id of one of the teacher's own designs. */
   cardStyle?: string
@@ -60,8 +62,9 @@ export type StudentInput = Omit<Student, 'id' | 'createdAt' | 'trackFrom' | 'cyc
 
 export const STATUS_LABELS: Record<StudentStatus, string> = {
   active: 'نشط',
-  paused: 'موقوف',
-  left: 'انقطع',
+  // One state for the teacher: «واقف». The two values stay apart in the data (old records), and read the same.
+  paused: 'واقف',
+  left: 'واقف',
 }
 
 export const PAY_MODE_LABELS: Record<PayMode, string> = {

@@ -1,235 +1,449 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { TaskBox } from '../../components/TaskBox'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { MoreIcon, WhatsAppIcon } from '../../components/icons'
+import { LessonsBar } from '../../components/LessonsBar'
 import { PageHeader } from '../../components/PageHeader'
 import { MonthNav, RatingBar } from '../../components/RatingBar'
-import { useAcademies, useGroups, useSessions, useStudents } from '../../data/data'
+import { TaskBox } from '../../components/TaskBox'
+import { useAcademies, useData, useGroups, useSessions, useStudents } from '../../data/data'
 import { STATUS_TEXT } from '../../domain/attendance'
 import { DEFAULT_TIME_ZONE } from '../../domain/countries'
-import { DEFAULT_BASE_CURRENCY, monthSize, type DuesInput } from '../../domain/dues'
-import { payerKey } from '../../domain/dues'
-import { egp, lessonsWord, shortDate, useAccount } from '../account/useAccount'
+import { nextLessonOf, owedLessons, whenText } from '../../domain/dayPlan'
+import { monthSize, payerKey } from '../../domain/dues'
 import { encodePlan, planFor } from '../../domain/games'
-import { RATING_TEXT } from '../../domain/notes'
+import { memoMap, STATE_TEXT, suggestions, type SurahInfo, type SurahState } from '../../domain/memoMap'
+import { RATING_TEXT, taskFor, type Task } from '../../domain/notes'
 import { studentProgress } from '../../domain/progress'
-import { rangeText, surahName } from '../../domain/quran'
-import { cumulativeLevel, gradeOf, levelRating, monthLessons } from '../../domain/ratings'
-import { LessonsBar } from '../../components/LessonsBar'
-import { addDays, addMonths, monthLabel, scheduleText } from '../../domain/schedule'
-import { STATUS_LABELS, whatsappNumber, type Student } from '../../domain/student'
+import { surahName } from '../../domain/quran'
+import { cumulativeLevel, gradeOf, levelRating, mistakesWord, monthLessons } from '../../domain/ratings'
+import { addDays, monthLabel, scheduleText } from '../../domain/schedule'
+import { meetingUrl, PAY_MODE_LABELS, STATUS_LABELS, whatsappNumber, type Student } from '../../domain/student'
 import { groupEnded } from '../../domain/studentExit'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
+import { egp, lessonsWord, shortDate, useAccount } from '../account/useAccount'
 
-const RECENT = 10
+type Tab = 'lessons' | 'progress' | 'info'
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'lessons', label: 'الحصص' },
+  { id: 'progress', label: 'التقدم' },
+  { id: 'info', label: 'البيانات' },
+]
+const KEY: SurahState[] = ['steady', 'known', 'weak', 'learning', 'none']
+const JUZ_NAMES: Record<number, string> = { 30: 'عم', 29: 'تبارك', 28: 'قد سمع', 27: 'الذاريات', 26: 'الأحقاف' }
 
-/** Route: /students/:id — the student's file: progress, homework, mistakes, lessons. */
+/** Route: /students/:id[?tab=progress|info] — the student: next lesson, money in a line, lessons, progress and details. */
 export function StudentProfileScreen() {
   const { id = '' } = useParams()
-  const { today } = useClock()
+  const [params, setParams] = useSearchParams()
+  const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'lessons') as Tab
+  const { today, nowTime } = useClock()
+  const { repos, notify } = useData()
   const { items: students, loading } = useStudents()
   const { items: academies } = useAcademies()
   const { items: groups } = useGroups()
   const { items: sessions, loading: l2 } = useSessions()
   const [month, setMonth] = useState(today.slice(0, 7))
+  const [menu, setMenu] = useState(false)
+  const [picked, setPicked] = useState<SurahInfo | null>(null)
+  const [juz, setJuz] = useState<number[] | null>(null)
   if (loading || l2) return null
 
   const s = students.find((x) => x.id === id)
   if (!s) {
     return (
       <section className="empty card">
-        <h2>الطالب غير موجود</h2>
+        <h2>الطالب مش موجود</h2>
         <p>
-          <Link to="/students">ارجع لقائمة الطلاب</Link>
+          <Link to="/students">ارجع لقايمة الطلاب</Link>
         </p>
       </section>
     )
   }
 
   const p = studentProgress(sessions, s.id, today.slice(0, 7))
-  // After today's lesson, what matters is the next one.
-  const taskDate = sessions.some((x) => x.date === today && x.attendance[s.id]) ? addDays(today, 1) : today
   const payer = s.academyId ? (academies.find((a) => a.id === s.academyId)?.name ?? 'أكاديمية') : 'خصوصي'
   const myGroups = groups.filter((g) => !groupEnded(g, today) && !g.trial && g.studentIds.includes(s.id))
   const wa = s.guardianPhone ? whatsappNumber(s.guardianPhone, s.timeZone, DEFAULT_TIME_ZONE) : null
+  const next = s.status === 'active' ? nextLessonOf(myGroups, sessions, s.id, today, nowTime) : undefined
+  // After today's lesson, what matters is the next one.
+  const taskDate = next?.date ?? (sessions.some((x) => x.date === today && x.attendance[s.id]) ? addDays(today, 1) : today)
+  const task = taskFor(sessions, s, taskDate)
+  const map = memoMap(sessions, s.id, today, s.memorizedSurahs ?? [], task?.memorize)
+  const sugs = suggestions(map, today)
+  const lineOf = (x: (typeof sugs)[number]) => `${x.to === 'near' ? 'الماضي القريب' : 'الماضي البعيد'}: ${surahName(x.s)}`
+  const isAdded = (x: (typeof sugs)[number]) => !!task?.text?.split('\n').includes(lineOf(x))
+  const fresh = sugs.filter((x) => !isAdded(x)).length
+  const plan = planFor(s.name, sessions, s.id)
+  const meet = meetingUrl(s.meetingLink)
+  const schedule = myGroups.map((g) => scheduleText(g.slots)).join('، ')
+
+  const addSuggestion = (x: (typeof sugs)[number]) => {
+    const line = lineOf(x)
+    const cur: Task = task ?? {}
+    repos.students.patch(s.id, { task: { ...cur, date: taskDate, text: [cur.text, line].filter(Boolean).join('\n') } })
+    notify(`اتضافت ${surahName(x.s)} للحصة الجاية`)
+  }
+  const toggleMarked = (n: number) => {
+    const marked = s.memorizedSurahs ?? []
+    repos.students.patch(s.id, { memorizedSurahs: marked.includes(n) ? marked.filter((x) => x !== n) : [...marked, n].sort((a, b) => a - b) })
+    setPicked(null)
+  }
 
   return (
     <>
       <PageHeader
         title={s.name}
-        subtitle={
-          <>
-            <span>{payer}</span>
-            <span>{STATUS_LABELS[s.status]}</span>
-          </>
-        }
+        subtitle={[payer, STATUS_LABELS[s.status], schedule].filter(Boolean).join('، ')}
         action={
-          <Link to={`/students/${s.id}/edit`} className="btn btn-gold">
-            تعديل البيانات
-          </Link>
+          <div className="band-actions">
+            {wa && (
+              <a className="icon-btn" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" aria-label={`واتساب ولي أمر ${s.name}`}>
+                <WhatsAppIcon />
+              </a>
+            )}
+            <button type="button" className="icon-btn" aria-label={`خيارات ${s.name}`} onClick={() => setMenu(true)}>
+              <MoreIcon />
+            </button>
+          </div>
         }
       />
 
-      <StudentRatings student={s} month={month} today={today} onMonth={setMonth} input={{ students, academies, groups, sessions, baseCurrency: DEFAULT_BASE_CURRENCY }} />
-
-      <div className="profile-actions">
-        {wa && (
-          <a className="btn btn-quiet btn-wa" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">
-            واتساب ولي الأمر
-          </a>
-        )}
-        <Link className="btn btn-quiet" to={`/mushaf?student=${s.id}&s=${p.lastPosition?.s ?? 1}${p.lastPosition ? `&a=${p.lastPosition.a}` : ''}`}>
-          المصحف بأخطائه
-        </Link>
-        <Link className="btn btn-quiet" to={`/mistakes?student=${s.id}`}>
-          سجل الأخطاء
-        </Link>
-        <Link className="btn btn-quiet" to={`/board/${s.id}`}>
-          السبورة
-        </Link>
-        <Link className="btn btn-quiet" to={`/groups/new?student=${s.id}`}>
-          حلقة جديدة
-        </Link>
-      </div>
-
-      <div className="card task-card">
-        <TaskBox student={s} sessions={sessions} date={taskDate} title="المطلوب للحصة الجاية" />
-      </div>
-
-      <GamesCard name={s.name} plan={planFor(s.name, sessions, s.id)} phone={wa} />
-
-      {p.repeated.length > 0 && (
-        <section className="lesson-section card" aria-label="مواضع تحتاج مراجعة">
-          <h2 className="lesson-section-title">مواضع تحتاج مراجعة</h2>
-          <ul className="mistake-list">
-            {p.repeated.map((m) => (
-              <li key={`${m.s}:${m.a}`} className="mistake">
-                <Link to={`/mushaf?student=${s.id}&s=${m.s}&a=${m.a}`}>
-                  {surahName(m.s)} {toArabicDigits(m.a)}
-                </Link>
-                <span className="tag tag-warn">{toArabicDigits(m.count)} مرات</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {myGroups.length > 0 && (
-        <section className="lesson-section card" aria-label="الحلقات">
-          <h2 className="lesson-section-title">الحلقات</h2>
-          <ul className="plain-list">
-            {myGroups.map((g) => (
-              <li key={g.id}>
-                <Link to={`/groups/${g.id}`}>{scheduleText(g.slots)}</Link>
-                <span className="field-hint"> ({toArabicDigits(g.durationMin)} دقيقة)</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="lesson-section card" aria-label="آخر الحصص">
-        <h2 className="lesson-section-title">آخر الحصص</h2>
-        {p.recent.length === 0 ? (
-          <p className="field-hint">مفيش حصص متسجلة لسه.</p>
-        ) : (
-          <ul className="history">
-            {p.recent.slice(0, RECENT).map((x) => {
-              const st = x.attendance[s.id]?.status
-              const n = x.notes?.[s.id]
-              return (
-                <li key={x.id}>
-                  <Link to={`/lessons/${x.groupId}/${x.date}`} className="history-link">
-                    <span className="history-date">{longDate(x.date)}</span>
-                    <span className="history-body">
-                      {st && <span className={`tag att-tag-${st}`}>{STATUS_TEXT[st]}</span>}
-                      {n?.memorized && <span>حفظ: {rangeText(n.memorized)}</span>}
-                      {n?.reviewed && <span>مراجعة: {rangeText(n.reviewed)}</span>}
-                      {n?.rating && <span>{RATING_TEXT[n.rating]}</span>}
-                    </span>
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
+      <section className={`td-hero stu-hero${next ? '' : ' is-quiet'}`} aria-label="الحصة الجاية">
+        <b>{next ? `الحصة الجاية: ${whenText(next, today)}` : s.status === 'active' ? 'مفيش حصة جاية في الجدول' : 'واقف دلوقتي'}</b>
+        <div className="td-hero-task">
+          <TaskBox student={s} sessions={sessions} date={taskDate} />
+        </div>
+        {next && (
+          <div className="td-hero-btns">
+            <Link to={`/lessons/${next.groupId}/${next.date}`} className="td-btn">
+              ادخل الحصة
+            </Link>
+            {meet && (
+              <a className="td-btn" href={meet} target="_blank" rel="noreferrer">
+                رابط الزوم
+              </a>
+            )}
+          </div>
         )}
       </section>
+
+      <StudentMoney student={s} />
+
+      <div className="seg-tabs" role="tablist" aria-label={`عن ${s.name}`}>
+        {TABS.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setParams(t.id === 'lessons' ? {} : { tab: t.id }, { replace: true })}>
+            {t.label}
+            {t.id === 'progress' && fresh > 0 && <span className="tab-badge">{toArabicDigits(fresh)}</span>}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'lessons' && <LessonsTab student={s} month={month} onMonth={setMonth} today={today} />}
+
+      {tab === 'progress' && (
+        <>
+          <Level student={s} today={today} />
+
+          {sugs.length > 0 && (
+            <>
+              <h2 className="stu-section-title">اقتراحات للحصة الجاية</h2>
+              <ul className="stu-sugs" aria-label="اقتراحات للحصة الجاية">
+                {sugs.map((x) => {
+                  const added = isAdded(x)
+                  return (
+                    <li key={x.s} className={`card stu-sug${x.to === 'far' ? ' is-far' : ''}`}>
+                      <div>
+                        <b>{surahName(x.s)}</b>
+                        <small>{x.why}</small>
+                        <em>تتحط في {x.to === 'near' ? 'الماضي القريب' : 'الماضي البعيد'}</em>
+                      </div>
+                      <button type="button" className="btn btn-quiet" disabled={added} aria-label={added ? `${surahName(x.s)} اتضافت` : `ضيف ${surahName(x.s)} للحصة الجاية`} onClick={() => addSuggestion(x)}>
+                        {added ? 'اتضافت' : 'ضيفها'}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          )}
+
+          <MemoMap map={map} task={task?.memorize ? new Set(map.filter((x) => x.state === 'learning').map((x) => x.s)) : new Set()} juz={juz} onJuz={setJuz} onPick={setPicked} />
+
+          <Link className="card stu-money" to={`/mistakes?student=${s.id}`}>
+            <span>
+              <b>سجل الأخطاء</b>
+              <br />
+              <small>كل غلطاته، بالحصص أو بالسور</small>
+            </span>
+            <span aria-hidden="true">‹</span>
+          </Link>
+        </>
+      )}
+
+      {tab === 'info' && (
+        <section className="card" aria-label={`بيانات ${s.name}`}>
+          <dl className="stu-facts">
+            <div>
+              <dt>جهة الدفع</dt>
+              <dd>{payer}</dd>
+            </div>
+            {myGroups.map((g) => (
+              <div key={g.id}>
+                <dt>المواعيد</dt>
+                <dd>
+                  <Link to={`/groups/${g.id}`}>{scheduleText(g.slots)}</Link> ({toArabicDigits(g.durationMin)} دقيقة)
+                </dd>
+              </div>
+            ))}
+            {s.guardianPhone && (
+              <div>
+                <dt>ولي الأمر</dt>
+                <dd dir="ltr">{s.guardianPhone}</dd>
+              </div>
+            )}
+            {s.meetingLink && (
+              <div>
+                <dt>رابط الحلقة</dt>
+                <dd dir="ltr">{s.meetingLink}</dd>
+              </div>
+            )}
+            {s.payMode && (
+              <div>
+                <dt>الحساب</dt>
+                <dd>
+                  {PAY_MODE_LABELS[s.payMode]}
+                  {s.rate ? `، ${toArabicDigits(s.rate)}` : ''}
+                </dd>
+              </div>
+            )}
+            {s.level && (
+              <div>
+                <dt>المستوى</dt>
+                <dd>{s.level}</dd>
+              </div>
+            )}
+            {s.age && (
+              <div>
+                <dt>السن</dt>
+                <dd>{toArabicDigits(s.age)}</dd>
+              </div>
+            )}
+            {s.notes && (
+              <div>
+                <dt>ملاحظات</dt>
+                <dd>{s.notes}</dd>
+              </div>
+            )}
+          </dl>
+          <p style={{ padding: '0 0.85rem 0.85rem' }}>
+            <Link to={`/students/${s.id}/edit`} className="btn btn-primary">
+              تعديل البيانات
+            </Link>
+          </p>
+        </section>
+      )}
+
+      {menu && (
+        <div className="sheet-overlay" onClick={(e) => e.target === e.currentTarget && setMenu(false)}>
+          <div className="sheet-body lesson-sheet" role="dialog" aria-label={`خيارات ${s.name}`}>
+            <h2 className="lesson-sub">{s.name}</h2>
+            <div className="lesson-menu">
+              <Link to={`/students/${s.id}/edit`}>تعديل البيانات</Link>
+              <Link to={`/mushaf?student=${s.id}&s=${p.lastPosition?.s ?? 1}${p.lastPosition ? `&a=${p.lastPosition.a}` : ''}`}>المصحف بأخطائه</Link>
+              <Link to={`/mistakes?student=${s.id}`}>سجل الأخطاء</Link>
+              <Link to={`/board/${s.id}`}>السبورة</Link>
+              <Link to={`/groups/new?student=${s.id}`}>حلقة جديدة</Link>
+              {plan && (
+                <a
+                  href={`https://wa.me/${wa ?? ''}?text=${encodeURIComponent(`السلام عليكم، دي ألعاب على حفظ ${plan.n}. يلعبها من اللينك ده:\n${window.location.origin}/play#${encodePlan(plan)}`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  ابعت لينك ألعاب يلعبها في البيت
+                </a>
+              )}
+            </div>
+            <button type="button" className="btn btn-quiet" onClick={() => setMenu(false)}>
+              قفل
+            </button>
+          </div>
+        </div>
+      )}
+
+      {picked && (
+        <div className="sheet-overlay" onClick={(e) => e.target === e.currentTarget && setPicked(null)}>
+          <div className="sheet-body lesson-sheet" role="dialog" aria-label={`سورة ${surahName(picked.s)}`}>
+            <h2 className="lesson-sub">
+              {surahName(picked.s)}: {STATE_TEXT[picked.state]}
+            </h2>
+            <p className="field-hint">
+              {picked.mistakes ? `${mistakesWord(picked.mistakes)} في آخر ٣٠ يوم. ` : ''}
+              {picked.last ? `آخر مرة في حصة: ${longDate(picked.last)}.` : 'مااتسمّعتش في الحصص لسه.'}
+            </p>
+            <div className="lesson-menu">
+              <Link to={`/mushaf?student=${s.id}&s=${picked.s}`}>افتحها في المصحف</Link>
+              {(picked.state === 'none' || picked.state === 'learning' || (s.memorizedSurahs ?? []).includes(picked.s)) && (
+                <button type="button" onClick={() => toggleMarked(picked.s)}>
+                  {(s.memorizedSurahs ?? []).includes(picked.s) ? 'شيل علامة «محفوظة من قبل»' : 'علّمها محفوظة من قبل'}
+                </button>
+              )}
+            </div>
+            <button type="button" className="btn btn-quiet" onClick={() => setPicked(null)}>
+              قفل
+            </button>
+          </div>
+        </div>
+      )}
     </>
   )
 }
 
-/** The month's attendance, level and dues for one student, with the level's change since the first month. */
-function StudentRatings({ student, month, today, onMonth, input }: { student: Student; month: string; today: string; onMonth: (m: string) => void; input: DuesInput }) {
-  const lessons = monthLessons(input.groups, input.sessions, student.id, month, monthSize(student, input.groups, today))
-  const max = today.slice(0, 7)
-  const level = levelRating(input.sessions, student.id, month)
-  const before = levelRating(input.sessions, student.id, addMonths(month, -1))
-  const total = cumulativeLevel(input.sessions, student.id, month)
+/** The month's lessons: attendance against the student's month, then each lesson, cancelled ones included. */
+function LessonsTab({ student, month, onMonth, today }: { student: Student; month: string; onMonth: (m: string) => void; today: string }) {
+  const { items: groups } = useGroups()
+  const { items: sessions } = useSessions()
+  const lessons = monthLessons(groups, sessions, student.id, month, monthSize(student, groups, today))
+  const mine = groups.filter((g) => g.studentIds.includes(student.id)).map((g) => g.id)
+  const recorded = sessions.filter((x) => x.date.startsWith(month) && (x.attendance[student.id] || x.notes?.[student.id]))
+  const owed = owedLessons(groups, sessions, today, 120, 0).filter((o) => o.date.startsWith(month) && mine.includes(o.groupId) && !recorded.some((x) => x.groupId === o.groupId && x.date === o.date))
+  const rows = [
+    ...recorded.map((x) => ({ key: x.id, date: x.date, session: x, owed: undefined })),
+    ...owed.map((o) => ({ key: `${o.groupId}_${o.date}`, date: o.date, session: undefined, owed: o })),
+  ].sort((a, b) => b.date.localeCompare(a.date))
   return (
-    <section className="card student-ratings" aria-label={`تقييم ${student.name}`}>
-      <MonthNav month={month} max={max} onChange={onMonth} />
-      <div className="student-rating">
-        <h3>الحصص والحضور</h3>
-        {lessons ? <LessonsBar l={lessons} past={month < max} /> : <p className="field-hint">مفيش حصص في الشهر ده.</p>}
-      </div>
-      <div className="student-rating">
-        <h3>مستوى الشهر</h3>
-        {level ? (
-          <>
-            <RatingBar pct={level.pct} label={`${gradeOf(level.pct)} · ${toArabicDigits(level.mistakes)} غلطة في ${toArabicDigits(level.lessons)} حصة`} />
-            {total && (
-              <p className="progress-total">
-                المعدل التراكمي من أول حصة:{' '}
-                <b>
-                  {toArabicDigits(total.pct)}٪ ({gradeOf(total.pct)})
-                </b>{' '}
-                من {toArabicDigits(total.lessons)} حصة
-              </p>
-            )}
-            {before && (
-              <p className="field-hint">
-                الشهر اللي فات ({monthLabel(addMonths(month, -1))}) كان {toArabicDigits(before.pct)}٪، والشهر ده {toArabicDigits(level.pct)}٪ (
-                {level.pct > before.pct ? `اتحسن ${toArabicDigits(level.pct - before.pct)}` : level.pct < before.pct ? `نزل ${toArabicDigits(before.pct - level.pct)}` : 'زي ما هو'}
-                )
-              </p>
-            )}
-            <p className="field-hint">مستوى الشهر = متوسط درجات حصصه (التقييم والأخطاء). المعدل التراكمي = متوسط كل حصصه من أول حصة.</p>
-          </>
-        ) : (
-          <p className="field-hint">محضرش حصص في الشهر ده.</p>
+    <section aria-label={`حصص ${student.name}`}>
+      <MonthNav month={month} max={today.slice(0, 7)} onChange={onMonth} />
+      {lessons ? <LessonsBar l={lessons} past={month < today.slice(0, 7)} /> : null}
+      {rows.length === 0 ? (
+        <p className="field-hint">مفيش حصص في الشهر ده.</p>
+      ) : (
+        <ul className="card stu-lessons" aria-label="الحصص">
+          {rows.map((r) => {
+            if (r.owed) {
+              const o = r.owed
+              return (
+                <li key={r.key}>
+                  <Link to={`/reschedule?mode=move&group=${o.groupId}&date=${o.date}`}>
+                    <span className="stu-lesson-main">
+                      <b>{longDate(o.date)}</b>
+                      <small>{o.noMakeup ? 'من غير تعويض' : o.why === 'teacher' ? 'عليك تعويض' : 'الطالب لغاها'}</small>
+                    </span>
+                    <span className="tag tag-warn">{o.why === 'excused' ? 'اعتذر' : 'اتلغت'}</span>
+                  </Link>
+                </li>
+              )
+            }
+            const x = r.session!
+            const st = x.attendance[student.id]?.status
+            const n = x.notes?.[student.id]
+            const detail = [n?.rating && RATING_TEXT[n.rating], n?.mistakes?.length ? mistakesWord(n.mistakes.length) : st === 'p' ? 'من غير غلطات' : '', st === 'a' && x.attendance[student.id]?.billable ? 'اتحسبت' : '']
+              .filter(Boolean)
+              .join('، ')
+            return (
+              <li key={r.key}>
+                <Link to={`/lessons/${x.groupId}/${x.date}`}>
+                  <span className="stu-lesson-main">
+                    <b>{longDate(x.date)}</b>
+                    {detail && <small>{detail}</small>}
+                  </span>
+                  {st && <span className={`tag att-tag-${st}`}>{STATUS_TEXT[st]}</span>}
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** This month's level and the level since the first lesson. */
+function Level({ student, today }: { student: Student; today: string }) {
+  const { items: sessions } = useSessions()
+  const month = today.slice(0, 7)
+  const level = levelRating(sessions, student.id, month)
+  const total = cumulativeLevel(sessions, student.id, month)
+  return (
+    <section className="card" style={{ padding: '0.75rem 0.85rem' }} aria-label={`مستوى ${student.name}`}>
+      <div className="stu-month-head">
+        <b>مستوى {monthLabel(month)}</b>
+        {level && (
+          <small>
+            {gradeOf(level.pct)}، {toArabicDigits(level.pct)}٪
+          </small>
         )}
       </div>
-      <StudentMoney student={student} />
+      {level ? (
+        <RatingBar pct={level.pct} label={`${gradeOf(level.pct)} · ${mistakesWord(level.mistakes)} في ${lessonsWord(level.lessons)}`} />
+      ) : (
+        <p className="field-hint">محضرش حصص الشهر ده لسه.</p>
+      )}
+      {total && (
+        <p className="field-hint">
+          من أول حصة: {toArabicDigits(total.pct)}٪ ({gradeOf(total.pct)})
+        </p>
+      )}
     </section>
   )
 }
 
-/** Send the student a link to two games built from their latest passages and mistakes. */
-function GamesCard({ name, plan, phone }: { name: string; plan: ReturnType<typeof planFor>; phone: string | null }) {
-  if (!plan) return null
-  const link = `${window.location.origin}/play#${encodePlan(plan)}`
-  const message = `السلام عليكم، دي ألعاب على حفظ ${plan.n} (كمّل الآية ورتّب الكلمات). يلعبها من اللينك ده ويبعتلي النتيجة:
-${link}`
+/** Surah by surah, one card per juz, from the juz the student is in; the teacher picks which juz show. */
+function MemoMap({ map, task, juz, onJuz, onPick }: { map: SurahInfo[]; task: Set<number>; juz: number[] | null; onJuz: (j: number[]) => void; onPick: (x: SurahInfo) => void }) {
+  const active = [...new Set(map.filter((x) => x.state !== 'none').map((x) => x.juz))].sort((a, b) => b - a)
+  const shown = juz ?? (active.length ? active : [30])
+  const options = [...new Set([30, 29, 28, 27, 26, ...active])].sort((a, b) => b - a)
   return (
-    <section className="lesson-section card" aria-label="ألعاب للطالب">
-      <h2 className="lesson-section-title">ألعاب لـ{name}</h2>
-      <p className="field-hint">
-        من {plan.p.map(([su, f, t]) => `${surahName(su)} ${toArabicDigits(f)}–${toArabicDigits(t)}`).join('، ')}
-        {plan.m.length > 0 && `، والآيات اللي بيغلط فيها بتتكرر أكتر`}.
-      </p>
-      <div className="profile-actions">
-        <a className="btn btn-primary btn-wa" href={`https://wa.me/${phone ?? ''}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">
-          ابعت اللعبة واتساب
-        </a>
-        <a className="btn btn-quiet" href={link} target="_blank" rel="noreferrer">
-          جرّبها هنا
-        </a>
+    <section aria-label="خريطة الحفظ">
+      <h2 className="stu-section-title">خريطة الحفظ</h2>
+      <div className="chip-row" role="group" aria-label="الأجزاء">
+        {options.map((j) => (
+          <button key={j} type="button" className="chip" aria-pressed={shown.includes(j)} onClick={() => onJuz(shown.includes(j) ? shown.filter((x) => x !== j) : [...shown, j].sort((a, b) => b - a))}>
+            جزء {toArabicDigits(j)}
+          </button>
+        ))}
+      </div>
+      {shown.map((j) => {
+        const list = map.filter((x) => x.juz === j)
+        const known = list.filter((x) => x.state === 'steady' || x.state === 'known' || x.state === 'weak').length
+        return (
+          <div key={j} className="card memo-juz">
+            <h3>
+              جزء {toArabicDigits(j)}
+              {JUZ_NAMES[j] ? ` (${JUZ_NAMES[j]})` : ''}
+              <small>
+                {toArabicDigits(known)} من {toArabicDigits(list.length)}
+              </small>
+            </h3>
+            <ul className="memo-grid" aria-label={`سور جزء ${toArabicDigits(j)}`}>
+              {list.map((x) => (
+                <li key={x.s}>
+                  <button type="button" className={`memo-s st-${x.state}${task.has(x.s) ? ' is-task' : ''}`} aria-label={`${surahName(x.s)}: ${STATE_TEXT[x.state]}`} onClick={() => onPick(x)}>
+                    {surahName(x.s)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      })}
+      <div className="memo-key" aria-hidden="true">
+        {KEY.map((k) => (
+          <span key={k}>
+            <i className={`memo-s st-${k}`} />
+            {STATE_TEXT[k]}
+          </span>
+        ))}
+        <span>
+          <i className="memo-s is-task" />
+          في المطلوب دلوقتي
+        </span>
       </div>
     </section>
   )
 }
 
-/** One line of money: the student's running month, and what is owed for finished ones (all in «الحساب»). */
+/** One line of money: what is owed for finished months, or how far the running one is (all details in «الحساب»). */
 function StudentMoney({ student }: { student: Student }) {
   const { ledgers, loading } = useAccount()
   if (loading) return null
@@ -238,14 +452,16 @@ function StudentMoney({ student }: { student: Student }) {
   const run = l.running.find((p) => p.studentId === student.id)
   const due = l.due.filter((p) => p.studentId === student.id)
   const owed = due.reduce((n, p) => n + p.price - p.paid, 0)
+  const text =
+    owed > 0.5
+      ? `عليه ${egp(owed)} عن ${lessonsWord(due.reduce((n, p) => n + p.n, 0))} خلصت`
+      : run
+        ? `شهره الماشي: ${toArabicDigits(run.n)} من ${toArabicDigits(run.size)} حصص من ${shortDate(run.start)}، والشهور اللي فاتت اتدفعت`
+        : 'الشهور اللي خلصت اتدفعت'
   return (
-    <div className="student-rating">
-      <h3>الحساب</h3>
-      <p className="field-hint">
-        {run ? `شهره الماشي: ${toArabicDigits(run.n)} من ${toArabicDigits(run.size)} حصص، من ${shortDate(run.start)}.` : 'مفيش شهر ماشي.'}{' '}
-        {owed > 0.5 ? `عليه ${egp(owed)} عن ${lessonsWord(due.reduce((n, p) => n + p.n, 0))} خلصت.` : 'الشهور اللي خلصت اتدفعت.'}{' '}
-        <Link to="/academies">افتح الحساب</Link>
-      </p>
-    </div>
+    <Link className="stu-money" to="/academies" aria-label={`الحساب: ${text}`}>
+      <span>{text}</span>
+      <span aria-hidden="true">‹</span>
+    </Link>
   )
 }

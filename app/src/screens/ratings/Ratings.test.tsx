@@ -87,7 +87,8 @@ describe('Ratings', () => {
 
   it('is reachable from the students screen', async () => {
     renderApp('/students', seed, { now: NOW })
-    await userEvent.click(screen.getAllByRole('link', { name: 'التقييمات' }).find((a) => a.classList.contains('btn'))!)
-    expect(screen.getByRole('heading', { level: 1, name: 'التقييمات' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'الترتيب' }))
+    expect(screen.getByRole('region', { name: 'الترتيب' })).toBeInTheDocument()
+    expect(screen.getByRole('radiogroup', { name: 'نوع التقييم' })).toBeInTheDocument()
   })
 })
