@@ -213,15 +213,15 @@ describe('Mushaf', () => {
   it('recitation mode shows the mushaf alone, and comes back', async () => {
     renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112', { students: [yusuf], groups: [group], sessions: [lesson('2026-11-27')] }, { now: NOW })
     await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
-    await userEvent.click(screen.getByRole('button', { name: 'التسميع' }))
+    await userEvent.click(screen.getByRole('button', { name: 'سمّع لـيوسف' }))
     expect(document.body).toHaveClass('mushaf-focus')
     expect(screen.queryByRole('region', { name: 'سجل الأخطاء' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('combobox', { name: 'السورة' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'روح لمكان في المصحف' })).not.toBeInTheDocument()
     await userEvent.click(within(screen.getByRole('article')).getAllByRole('button')[0])
     expect(screen.getByText(/غلطات: ١/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'خروج من التسميع' }))
     expect(document.body).not.toHaveClass('mushaf-focus')
-    expect(screen.getByRole('combobox', { name: 'السورة' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'روح لمكان في المصحف' })).toBeInTheDocument()
   })
 
   it("keeps the colours of earlier lessons in the student's mushaf", async () => {
@@ -286,7 +286,7 @@ describe('Mushaf', () => {
     renderApp('/mushaf?s=112', { students: [yusuf], groups: [group] }, { now: NOW })
     const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص' })
     expect(within(text).queryAllByRole('button')).toHaveLength(0)
-    expect(screen.getByText(/اختار الطالب عشان تسجّل أخطاءه/)).toBeInTheDocument()
+    expect(screen.getByText(/اختار طالب من فوق عشان تشوف غلطاته وتسمّعله/)).toBeInTheDocument()
   })
 
   it('shows what the last lesson left to review, ticks it off or carries it on', async () => {
@@ -312,6 +312,7 @@ describe('Mushaf', () => {
     localStorage.removeItem('noor-mushaf')
     const { repos } = renderApp('/mushaf?session=g_2026-11-27&student=s1&s=113', { students: [yusuf], groups: [group], sessions: [lesson('2026-11-27')] }, { now: NOW })
     await screen.findByRole('article', { name: 'نص سورة الفلق' })
+    await userEvent.click(screen.getByRole('button', { name: 'خيارات المصحف' }))
     await userEvent.click(screen.getByRole('button', { name: 'صفحات مصحف المدينة' }))
     const text = await screen.findByRole('article', { name: 'نص سورة الإخلاص، الفلق، الناس' })
     expect(screen.getByLabelText('رقم صفحة المصحف')).toHaveValue(604)

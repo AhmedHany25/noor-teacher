@@ -1,6 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
+import { MushafTabs } from './MushafTabs'
 import { ParentMessage } from '../../components/ParentMessage'
 import { useProfile, useSessions, useStudents } from '../../data/data'
 import { STATUS_TEXT, type Session } from '../../domain/attendance'
@@ -54,6 +55,7 @@ export function MistakesScreen() {
   return (
     <div className="mistakes-screen">
       <PageHeader title="سجل الأخطاء" />
+      <MushafTabs current="log" studentId={student?.id} />
       <div className="mushaf-bar log-bar">
         <label>
           <span>الطالب</span>

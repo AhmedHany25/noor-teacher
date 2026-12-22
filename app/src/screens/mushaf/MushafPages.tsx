@@ -87,7 +87,6 @@ export function Pages({
   tint = true,
   passage,
   layout = 'fit',
-  onLayout,
   tall,
   atEnd,
   fontPx,
@@ -114,7 +113,6 @@ export function Pages({
   /** The lesson's passage: the rest of its page is dimmed. */
   passage?: Passage
   layout?: PageLayout
-  onLayout: (l: PageLayout) => void
   /** Recitation mode: the page takes more of the screen. */
   tall?: boolean
   atEnd: boolean
@@ -352,29 +350,6 @@ export function Pages({
           ? 'بتبدأ وتخلص عند نفس آيات مصحف المدينة'
           : `الآيات ${toArabicDigits(firstA)}–${toArabicDigits(lastA)}، والسورة في صفحة ${toArabicDigits(SURAH_PAGE[s - 1])} من مصحف المدينة`}
       </p>
-      <div className="page-layout" role="group" aria-label="تقسيم الصفحات">
-        {(
-          [
-            ['fit', 'على قد الشاشة'],
-            ['madinah', 'صفحات مصحف المدينة'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={layout === id}
-            onClick={() => {
-              if (layout === id) return
-              onLayout(id)
-              toTop()
-              // Stays on what is being read.
-              if (id === 'madinah') onPlace(firstS, firstA)
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
     </>
   )
 }

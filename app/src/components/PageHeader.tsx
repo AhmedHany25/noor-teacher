@@ -3,7 +3,7 @@ import { useLocation } from 'react-router'
 import { useGoBack } from '../lib/navigation'
 import { LookDecor } from './LookDecor'
 
-const ROOTS = ['/', '/mushaf', '/students', '/schedule', '/academies', '/more', '/play']
+const ROOTS = ['/', '/mushaf', '/mistakes', '/students', '/schedule', '/academies', '/more', '/play']
 
 export function PageHeader({
   title,

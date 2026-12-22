@@ -1287,3 +1287,64 @@ html:root[data-look="paper"] .td-lab, html:root[data-look="paper"] .td-label { f
 .lesson-card .mushaf-open { margin: 0.2rem 0 0; }
 .lesson-card .mushaf-open .btn { width: 100%; justify-content: center; background: var(--emerald-soft); color: var(--emerald-strong); border-color: transparent; }
 .prev-hw b { color: var(--warm-text); }
+
+/* ===== المصحف (docs/mushaf-2026-12-21.html) ===== */
+.mushaf-tabs {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 7%, var(--paper));
+  margin-bottom: 0.75rem;
+}
+.mushaf-tabs a {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 2.6rem;
+  border-radius: 9px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+.mushaf-tabs a[aria-current="page"] { background: var(--emerald); color: var(--on-emerald); }
+.mushaf-top { display: grid; gap: 0.5rem; margin-bottom: 0.75rem; }
+.mushaf-top select { border: 1px solid var(--line); border-radius: var(--radius-control); background-color: var(--surface); color: var(--ink); font: 700 1rem/1.3 var(--font-ui); padding: 0 0.7rem; }
+.mushaf-bar-row { display: flex; gap: 0.4rem; align-items: center; }
+.mushaf-bar-row .bar-student { flex: 1; min-height: 2.75rem; }
+.mushaf-bar-row .icon-btn { width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: grid; place-items: center; flex: none; }
+.mushaf-goto {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding-inline: 0.6rem 0.25rem;
+}
+.mushaf-goto svg { width: 1.1rem; height: 1.1rem; color: var(--ink-muted); flex: none; }
+.mushaf-goto input { flex: 1; min-width: 0; border: 0; background: none; min-height: 2.75rem; padding: 0; box-shadow: none; }
+.mushaf-goto input:focus { outline: none; }
+.mushaf-goto:focus-within { border-color: var(--emerald); }
+.mushaf-goto .btn { min-height: 2.25rem; padding-inline: 0.9rem; }
+.mushaf-strip { margin: 0; border-radius: 11px; padding: 0.45rem 0.7rem; font-size: 0.85rem; background: var(--warm); color: var(--warm-text); }
+.mushaf-strip.is-marking { background: var(--emerald-soft); color: var(--emerald-strong); }
+.mushaf-dock {
+  position: sticky;
+  bottom: calc(var(--tabbar-height) + 0.5rem + env(safe-area-inset-bottom));
+  z-index: 4;
+  padding-top: 0.5rem;
+}
+@media (min-width: 900px) { .mushaf-dock { bottom: 1rem; } }
+.segment-btn {
+  flex: 1;
+  min-height: 2.6rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 0.85rem var(--font-ui);
+  cursor: pointer;
+}
+.segment-btn[aria-pressed="true"] { background: var(--emerald); border-color: var(--emerald); color: var(--on-emerald); }
+.lesson-sheet .segmented { display: flex; gap: 0.4rem; }

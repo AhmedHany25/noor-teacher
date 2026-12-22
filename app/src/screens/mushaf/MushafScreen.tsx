@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
-import { FocusIcon } from '../../components/icons'
+import { MoreIcon, SearchIcon } from '../../components/icons'
+import { parseGoTo } from '../../domain/goTo'
+import { MushafTabs } from './MushafTabs'
 import { useData, useGroups, useProfile, useSessions, useStudents } from '../../data/data'
 import type { Session } from '../../domain/attendance'
 import { findLessonTarget, noteWrite } from '../../domain/lessonTarget'
@@ -33,7 +35,6 @@ import { TaskBox, TaskEditor } from '../../components/TaskBox'
 import { DueReview, PassageField, ReviewField, WordNotes } from './MushafTools'
 import { noteKinds, wordMarks, type WordMark } from '../../domain/tajweed'
 import { addDays } from '../../domain/schedule'
-import { SURAHS } from '../../domain/surahs'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
 import { useQuran } from '../../lib/quranText'
@@ -81,6 +82,10 @@ export function MushafScreen() {
   const [tapped, setTapped] = useState<{ s: number; a: number; w: number }>()
   /** Writing what is asked for the next lesson. */
   const [nextOpen, setNextOpen] = useState(false)
+  /** ⋯: page style and font size. */
+  const [menu, setMenu] = useState(false)
+  const [goText, setGoText] = useState('')
+  const [goError, setGoError] = useState('')
   /** Full-screen recitation: the mushaf alone. */
   const [focus, setFocus] = useState(false)
 
@@ -247,7 +252,6 @@ export function MushafScreen() {
       tint={!turned}
       passage={passage}
       layout={prefs.layout}
-      onLayout={(layout) => setPrefs({ layout })}
       onPlace={(ns, na) => setParam({ s: String(ns), a: String(na), to: undefined, t: '1' })}
       tall={focus}
       atEnd={atEnd}
@@ -339,48 +343,65 @@ export function MushafScreen() {
       <PageHeader
         title="المصحف"
         action={
-          <div className="band-actions">
-            <Link to={student ? `/mistakes?student=${student.id}` : '/mistakes'} className="btn btn-ghost-light">
-              سجل الأخطاء
-            </Link>
-            {back && (
+          back && (
+            <div className="band-actions">
               <Link to={back} className="btn btn-ghost-light">
                 الحصة
               </Link>
-            )}
-          </div>
+            </div>
+          )
         }
       />
+      <MushafTabs current="mushaf" studentId={student?.id} />
 
-      <div className="mushaf-bar">
-        <select className="bar-student" aria-label="الطالب" value={studentId} onChange={(e) => setParam({ student: e.target.value || undefined, session: undefined })}>
-          <option value="">من غير طالب</option>
-          {choices.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="bar-btn" onClick={() => toggleFocus(true)}>
-          <FocusIcon />
-          التسميع
-        </button>
-        <select className="bar-surah" aria-label="السورة" value={s} onChange={(e) => setParam({ s: e.target.value, a: undefined, to: undefined })}>
-          {SURAHS.map(([name], i) => (
-            <option key={i} value={i + 1}>
-              {toArabicDigits(i + 1)}. {name}
-            </option>
-          ))}
-        </select>
-        <select className="bar-ayah" aria-label="الانتقال إلى آية" value="" onChange={(e) => e.target.value && setParam({ s: String(s), a: e.target.value, to: undefined })}>
-          <option value="">آية…</option>
-          {Array.from({ length: SURAHS[s - 1][1] }, (_, i) => (
-            <option key={i} value={i + 1}>
-              الآية {toArabicDigits(i + 1)}
-            </option>
-          ))}
-        </select>
-        <FontSize size={prefs.size} onSize={(size) => setPrefs({ size })} />
+      <div className="mushaf-top">
+        <div className="mushaf-bar-row">
+          <select className="bar-student" aria-label="الطالب" value={studentId} onChange={(e) => setParam({ student: e.target.value || undefined, session: undefined })}>
+            <option value="">من غير طالب (قراءة بس)</option>
+            {choices.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="icon-btn" aria-label="خيارات المصحف" onClick={() => setMenu(true)}>
+            <MoreIcon />
+          </button>
+        </div>
+        <form
+          className="mushaf-goto"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const r = parseGoTo(goText)
+            if (!r) return
+            if ('error' in r) {
+              setGoError(r.error)
+              return
+            }
+            setGoError('')
+            setGoText('')
+            setParam({ s: String(r.s), a: String(r.a), to: undefined, t: undefined })
+          }}
+        >
+          <SearchIcon />
+          <input type="text" aria-label="روح لمكان في المصحف" placeholder="روح لـ: النبأ ١٦، صفحة ٥٨٢، جزء ٣٠" value={goText} onChange={(e) => setGoText(e.target.value)} />
+          <button type="submit" className="btn btn-quiet">
+            روح
+          </button>
+        </form>
+        {goError && (
+          <p className="field-error" role="alert">
+            {goError}
+          </p>
+        )}
+        {student && (
+          <p className={marking ? 'mushaf-strip is-marking' : 'mushaf-strip'}>
+            {marking
+              ? `دوسة على كلمة بتسجّلها غلطة في ${target?.today ? 'حصة النهارده' : `حصة ${session ? longDate(session.date) : ''}`}، ودوسة طويلة ملاحظة.`
+              : `مفيش حصص لـ${student.name} لسه، فبتقرأ بس. غلطاته القديمة هي اللي بتظهر.`}
+          </p>
+        )}
       </div>
 
       <div className={student ? 'mushaf-desk has-side' : 'mushaf-desk'}>
@@ -414,7 +435,7 @@ export function MushafScreen() {
           )}
         </div>
 
-        {!student && <p className="field-hint mushaf-note">اختار الطالب عشان تسجّل أخطاءه بدوسة على الكلمة.</p>}
+        {!student && <p className="field-hint mushaf-note">اختار طالب من فوق عشان تشوف غلطاته وتسمّعله.</p>}
 
         {student && (
           <aside className="mushaf-side">
@@ -458,9 +479,7 @@ export function MushafScreen() {
                   <PassageField key={`${passage?.s}-${passage?.from}-${passage?.to}-${s}`} s={s} passage={passage} onSave={savePassage} />
                 </details>
               </section>
-            ) : (
-              <p className="field-hint mushaf-note">مفيش حصص لـ{student.name} لسه، فالأخطاء مش هتتسجل. أخطاءه القديمة بس هي اللي بتظهر.</p>
-            )}
+            ) : null}
 
             <MistakeLog
               key={`${student.id}-${session?.id ?? ''}`}
@@ -483,6 +502,57 @@ export function MushafScreen() {
         )}
       </div>
       {popover}
+
+      {student && (
+        <div className="mushaf-dock">
+          <button type="button" className="btn btn-primary btn-block" onClick={() => toggleFocus(true)}>
+            سمّع لـ{student.name.split(' ')[0]}
+          </button>
+        </div>
+      )}
+
+      {menu && (
+        <div className="sheet-overlay" onClick={(e) => e.target === e.currentTarget && setMenu(false)}>
+          <div className="sheet-body lesson-sheet" role="dialog" aria-label="خيارات المصحف">
+            <h2 className="lesson-sub">المصحف</h2>
+            <fieldset className="field">
+              <legend>شكل الصفحات</legend>
+              <div className="segmented" role="group" aria-label="تقسيم الصفحات">
+                {(
+                  [
+                    ['madinah', 'صفحات مصحف المدينة'],
+                    ['fit', 'على قد الشاشة'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className="segment-btn"
+                    aria-pressed={(prefs.layout ?? 'fit') === id}
+                    onClick={() => {
+                      if ((prefs.layout ?? 'fit') === id) return
+                      setPrefs({ layout: id })
+                      // Stays on what is being read.
+                      if (id === 'madinah') setParam({ s: String(prefs.s), a: String(prefs.a), to: undefined, t: '1' })
+                      setMenu(false)
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="field-hint">صفحات المدينة: نفس صفحات المصحف المطبوع. على قد الشاشة: السورة ورا بعضها، أحسن مع خط كبير.</p>
+            </fieldset>
+            <fieldset className="field">
+              <legend>حجم الخط</legend>
+              <FontSize size={prefs.size} onSize={(size) => setPrefs({ size })} />
+            </fieldset>
+            <button type="button" className="btn btn-quiet btn-block" onClick={() => setMenu(false)}>
+              قفل
+            </button>
+          </div>
+        </div>
+      )}
 
       <p className="mushaf-source">
         نص المصحف من{' '}
