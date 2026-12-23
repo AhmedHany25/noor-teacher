@@ -24,6 +24,8 @@ import { longDate, toArabicDigits } from '../lib/format'
 import { useQuran } from '../lib/quranText'
 import { SURAH_OPTIONS, draftOf, emptyDraft, rangeOf, type RangeDraft } from '../lib/rangeDraft'
 import { RangeField } from './RangeField'
+import { memoMap, suggestions } from '../domain/memoMap'
+import { wholeSurah } from '../domain/gamePlaces'
 
 /**
  * Notes for one student who attended. The lesson shows them in two steps from the same state:
@@ -38,7 +40,7 @@ export function LessonNotes({
   onDone,
 }: {
   session: Session
-  student: Pick<Student, 'id' | 'name' | 'task'>
+  student: Pick<Student, 'id' | 'name' | 'task' | 'memorizedSurahs'>
   sessions: Session[]
   part?: 'today' | 'next'
   onDone?: () => void
@@ -54,6 +56,7 @@ export function LessonNotes({
   const [hwStatus, setHwStatus] = useState<HomeworkStatus | undefined>(saved?.homeworkStatus)
   const [nextMem, setNextMem] = useState<RangeDraft>(() => draftOf(saved?.next?.memorize))
   const [nextRec, setNextRec] = useState<RangeDraft>(() => draftOf(saved?.next?.recite))
+  const [nextFar, setNextFar] = useState<RangeDraft>(() => draftOf(saved?.next?.far))
   const [homework, setHomework] = useState(saved?.homework ?? '')
   const [note, setNote] = useState(saved?.note ?? '')
   const [error, setError] = useState('')
@@ -68,12 +71,13 @@ export function LessonNotes({
     const r = rev ? rangeOf(rev) : undefined
     const nm = rangeOf(nextMem)
     const nr = rangeOf(nextRec)
-    const bad = [m, r, nm, nr].find((x) => typeof x === 'string')
+    const nf = rangeOf(nextFar)
+    const bad = [m, r, nm, nr, nf].find((x) => typeof x === 'string')
     if (bad) {
       setError(bad as string)
       return false
     }
-    if ((!nm && nextMem.fs) || (!nr && nextRec.fs)) {
+    if ((!nm && nextMem.fs) || (!nr && nextRec.fs) || (!nf && nextFar.fs)) {
       setError('كمّل المطلوب للحصة الجاية: من آية كام لآية كام، أو دوس «السورة كلها».')
       return false
     }
@@ -83,7 +87,7 @@ export function LessonNotes({
     if (rating) next.rating = rating
     if (note.trim()) next.note = note.trim()
     if (homework.trim()) next.homework = homework.trim()
-    if (nm || nr) next.next = { ...(nm ? { memorize: nm as Range } : {}), ...(nr ? { recite: nr as Range } : {}) }
+    if (nm || nr || nf) next.next = { ...(nm ? { memorize: nm as Range } : {}), ...(nr ? { recite: nr as Range } : {}), ...(nf ? { far: nf as Range } : {}) }
     if (prevHw && hwStatus) next.homeworkStatus = hwStatus
     if (mistakes.length) next.mistakes = mistakes
     // Games played in the lesson are saved from the games screen; keep them.
@@ -167,8 +171,10 @@ export function LessonNotes({
       ) : (
         <div className="card lesson-card lesson-row">
           <p className="lesson-hint">المطلوب للحصة الجاية. بيظهر في «اليوم» وفي الرسالة.</p>
-          <RangeField legend="حفظ مطلوب" value={nextMem} onChange={setNextMem} onRemove={() => setNextMem(emptyDraft)} />
-          <RangeField legend="تسميع مطلوب" value={nextRec} onChange={setNextRec} onRemove={() => setNextRec(emptyDraft)} />
+          <RangeField legend="الجديد" value={nextMem} onChange={setNextMem} onRemove={() => setNextMem(emptyDraft)} />
+          <RangeField legend="الماضي القريب" value={nextRec} onChange={setNextRec} onRemove={() => setNextRec(emptyDraft)} />
+          <RangeField legend="الماضي البعيد" value={nextFar} onChange={setNextFar} onRemove={() => setNextFar(emptyDraft)} />
+          {!nextFar.fs && <FarSuggestion student={student} sessions={sessions} date={session.date} onPick={(n) => setNextFar(draftOf(wholeSurah(n)))} />}
           <div className="field">
             <label htmlFor={`hw-${student.id}-next`}>حاجة تانية مطلوبة</label>
             <input id={`hw-${student.id}-next`} value={homework} onChange={(e) => setHomework(e.target.value)} placeholder="مثل: نور البيان صفحة ٥" />
@@ -269,5 +275,21 @@ function MistakesField({
         {error && <p className="field-error">{error}</p>}
       </fieldset>
     </div>
+  )
+}
+
+/** The surah whose turn it is in the far past (not reviewed for 21+ days, the longest first), one tap to put it. */
+function FarSuggestion({ student, sessions, date, onPick }: { student: Pick<Student, 'id' | 'memorizedSurahs'>; sessions: Session[]; date: string; onPick: (s: number) => void }) {
+  const far = suggestions(memoMap(sessions, student.id, date, student.memorizedSurahs ?? []), date, 20).find((x) => x.to === 'far')
+  if (!far) return null
+  return (
+    <p className="far-sug">
+      <span>
+        عليها الدور: <b>{surahName(far.s)}</b> <small>({far.why})</small>
+      </span>
+      <button type="button" className="btn btn-quiet" onClick={() => onPick(far.s)}>
+        حطها في الماضي البعيد
+      </button>
+    </p>
   )
 }

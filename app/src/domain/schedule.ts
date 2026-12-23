@@ -16,6 +16,8 @@ export type Group = {
   slots: Slot[]
   durationMin: number
   pausedMonths: string[] // "YYYY-MM"
+  /** The student stopped for a while: no weekly lessons from–to (dates included); the time stays theirs. */
+  pause?: { from: string; to: string }
   exceptions: Record<string, GroupException> // keyed by "YYYY-MM-DD"
   archived: boolean
   /** A one-off trial lesson (no weekly days); `paid` = it counts in the dues. */
@@ -68,7 +70,7 @@ export function occurrencesOn(groups: Group[], date: string): Occurrence[] {
     if (g.archived) continue
     const base = { groupId: g.id, date, durationMin: g.durationMin }
     const ex = g.exceptions[date]
-    const scheduled = g.startDate <= date && (!g.endDate || date <= g.endDate) && !g.pausedMonths.includes(month)
+    const scheduled = g.startDate <= date && (!g.endDate || date <= g.endDate) && !g.pausedMonths.includes(month) && !(g.pause && g.pause.from <= date && date <= g.pause.to)
 
     if (scheduled && ex?.type !== 'move') {
       for (const s of g.slots) {

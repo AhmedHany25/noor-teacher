@@ -1,30 +1,76 @@
 import { useEffect, useState } from 'react'
-import { muyassarUrl, plainTafsir } from '../domain/recitation'
+import { TAFSIRS, tafsirOf, wordMeanings, type TafsirId, type WordMeaning } from '../domain/meanings'
 import { surahName } from '../domain/quran'
 import { toArabicDigits } from '../lib/format'
 
-/** The ayah's meaning from التفسير الميسّر (quran.com), to help write a short meaning; one tap copies it. */
-export function Muyassar({ s, a, onUse }: { s: number; a: number; onUse?: (text: string) => void }) {
-  const [state, setState] = useState<{ key: string; text?: string; failed?: boolean }>({ key: '' })
-  const key = `${s}:${a}`
+type View = TafsirId | 'words'
+const VIEWS: [View, string][] = [
+  ['mukhtasar', 'للأطفال: المختصر'],
+  ['muyassar', 'الميسّر'],
+  ['words', 'الكلمات الصعبة'],
+]
+const KEY = (young: boolean) => `noor-tafsir-${young ? 'kid' : 'big'}`
+function savedView(young: boolean): View {
+  const v = localStorage.getItem(KEY(young)) as View | null
+  return v && VIEWS.some(([k]) => k === v) ? v : young ? 'mukhtasar' : 'muyassar'
+}
+
+/**
+ * The ayah's meaning: المختصر (short and plain, for children), التفسير الميسّر, or its hard words.
+ * A child starts on المختصر, an older student on الميسّر; the teacher's last pick is kept for each.
+ */
+export function Muyassar({ s, a, onUse, young = true }: { s: number; a: number; onUse?: (text: string) => void; young?: boolean }) {
+  const [view, setView] = useState<View>(() => savedView(young))
+  const [state, setState] = useState<{ key: string; text?: string; words?: WordMeaning[]; failed?: boolean }>({ key: '' })
+  const key = `${view}:${s}:${a}`
   useEffect(() => {
     let off = false
-    fetch(muyassarUrl(s, a))
-      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((j: { tafsir?: { text?: string } }) => !off && setState({ key, text: plainTafsir(j.tafsir?.text ?? '') }))
-      .catch(() => !off && setState({ key, failed: true }))
+    const p = view === 'words' ? wordMeanings(s, a, a).then((words) => ({ words })) : tafsirOf(view, s, a).then((text) => ({ text }))
+    p.then((x) => !off && setState({ key, ...x })).catch(() => !off && setState({ key, failed: true }))
     return () => {
       off = true
     }
-  }, [s, a, key])
+  }, [view, s, a, key])
   const now = state.key === key ? state : { key }
+  const pick = (v: View) => {
+    setView(v)
+    localStorage.setItem(KEY(young), v)
+  }
   return (
     <div className="muyassar" aria-live="polite">
+      <div className="tf-views" role="group" aria-label={`تفسير ${surahName(s)} ${toArabicDigits(a)}`}>
+        {VIEWS.map(([k, label]) => (
+          <button key={k} type="button" className="ap-chip" aria-pressed={view === k} onClick={() => pick(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
       <span className="field-hint">
-        التفسير الميسّر: {surahName(s)} {toArabicDigits(a)}
+        {surahName(s)} {toArabicDigits(a)}
+        {view !== 'words' && `، ${TAFSIRS[view].hint}`}
       </span>
-      <p>{now.failed ? 'مقدرتش أجيب التفسير. اتأكد من النت.' : (now.text ?? 'بيحمّل…')}</p>
-      {onUse && now.text && (
+      {now.failed ? (
+        <p>مقدرتش أجيب التفسير. اتأكد من النت.</p>
+      ) : view === 'words' ? (
+        now.words ? (
+          now.words.length ? (
+            <ul className="tf-words">
+              {now.words.map((w) => (
+                <li key={w.word}>
+                  <b className="is-quran">{w.word}</b>: {w.meaning}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>مفيش كلمات صعبة في الآية دي.</p>
+          )
+        ) : (
+          <p>بيحمّل…</p>
+        )
+      ) : (
+        <p>{now.text || (now.text === '' ? 'مفيش تفسير للآية دي.' : 'بيحمّل…')}</p>
+      )}
+      {onUse && view !== 'words' && now.text && (
         <button type="button" className="btn btn-quiet" onClick={() => onUse(now.text!)}>
           حطه في المعنى وعدّله
         </button>

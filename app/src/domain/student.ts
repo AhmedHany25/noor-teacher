@@ -24,6 +24,9 @@ export type Student = {
   playStyle?: PlayStyle
   notes?: string
   status: StudentStatus
+  /** Stopped: since when, and until when (the day back); no `pausedUntil` = for a time not set. */
+  pausedAt?: string
+  pausedUntil?: string
   createdAt: number
   /** Private students only: start of the current unpaid batch (see Academy.trackFrom). */
   trackFrom?: string

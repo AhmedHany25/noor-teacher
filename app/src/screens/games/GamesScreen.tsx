@@ -117,8 +117,9 @@ function StudentGames({ student }: { student: Student }) {
   const passages = useMemo<Passage[]>(() => {
     const out: Passage[] = []
     const task = taskFor(sessions, student, today)
-    if (task?.memorize) out.push({ key: 'memorize', label: 'الحاضر', range: task.memorize })
+    if (task?.memorize) out.push({ key: 'memorize', label: 'الجديد', range: task.memorize })
     if (task?.recite) out.push({ key: 'recite', label: 'الماضي القريب', range: task.recite })
+    if (task?.far) out.push({ key: 'far', label: 'الماضي البعيد', range: task.far })
     for (const line of (task?.text ?? '').split('\n')) {
       const m = line.match(/^\s*(الماضي القريب|الماضي البعيد|مراجعة)\s*[:：]\s*(.+)$/)
       const go = m ? parseGoTo(m[2]) : undefined

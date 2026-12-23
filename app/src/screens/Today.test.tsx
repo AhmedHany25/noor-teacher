@@ -51,7 +51,7 @@ describe('Today', () => {
     await userEvent.click(screen.getByRole('button', { name: 'يوسف: غاب' }))
     expect(repos.sessions.all()).toMatchObject([{ id: 'fri_2026-11-27', attendance: { s1: { status: 'a' } } }])
     expect(within(screen.getByRole('list', { name: 'حصص اليوم' })).queryAllByRole('listitem')).toHaveLength(0)
-    expect(screen.getByRole('list', { name: 'حصص اتسجلت', hidden: true })).toHaveTextContent('يوسف')
+    expect(screen.getByRole('list', { name: 'اللي خلص النهارده', hidden: true })).toHaveTextContent('يوسف')
   })
 
   it('opening the lesson link from the next-lesson card marks the student present', () => {
@@ -94,8 +94,8 @@ describe('Today next lesson and what needs the teacher', () => {
     const brief = screen.getByRole('region', { name: 'النهارده باختصار' })
     expect(brief).toHaveTextContent('حصتين، ساعة، من ٩:٠٠ ص لـ ٥:٠٠ م')
     expect(brief).toHaveTextContent('لسه مابدأتش')
-    // The free stretch between the two lessons shows between them.
-    expect(screen.getByText(/^فاضي/)).toBeInTheDocument()
+    // Where the day is now, and the free time until the next lesson, between the two lessons.
+    expect(screen.getByText(/^دلوقتي .*، اللي جاي بعد/)).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'محتاج منك' })).getByRole('link', { name: /حصص فاتت من غير تسجيل/ })).toHaveAttribute(
       'href',
       '/attendance?status=none&preset=month',

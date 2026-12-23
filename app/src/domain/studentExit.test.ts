@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Session } from './attendance'
 import { occurrencesOn, type Group } from './schedule'
 import type { Student } from './student'
-import { releaseTimes, stoppedHolders } from './studentExit'
+import { OPEN_PAUSE, pauseText, pauseTimes, releaseTimes, resumeTimes, stoppedHolders } from './studentExit'
 
 const FRI = '2026-11-27'
 const g = (over: Partial<Group> = {}): Group => ({
@@ -66,5 +66,30 @@ describe('freeing the times of a student who stopped', () => {
       g({ id: '4', studentIds: ['x'], endDate: '2026-11-01' }),
     ]
     expect(stoppedHolders(groups, students, FRI)).toEqual(['left', 'gone', 'missing'])
+  })
+})
+
+describe('stopping for a while', () => {
+  const paused = (until: string) => ({ ...g(), ...pauseTimes([g()], 'a', FRI, until)[0]?.patch }) as Group
+  const fridays = (x: Group) => ['2026-11-27', '2026-12-04', '2026-12-11'].map((d) => occurrencesOn([x], d).length)
+
+  it('has no lessons until the day back, and keeps the time', () => {
+    expect(fridays(paused('2026-12-11'))).toEqual([0, 0, 1])
+    expect(paused(OPEN_PAUSE).pause).toEqual({ from: FRI, to: OPEN_PAUSE })
+    // A shared group goes on.
+    expect(pauseTimes([g({ studentIds: ['a', 'b'] })], 'a', FRI, '2026-12-11')).toEqual([])
+  })
+
+  it('coming back early ends the pause yesterday, or drops it', () => {
+    const x = g({ pause: { from: '2026-11-20', to: '2026-12-31' } })
+    expect(resumeTimes([x], 'a', FRI)[0].patch).toEqual({ pause: { from: '2026-11-20', to: '2026-11-26' } })
+    expect(resumeTimes([g({ pause: { from: FRI, to: OPEN_PAUSE } })], 'a', FRI)[0].patch).toEqual({ pause: undefined })
+  })
+
+  it('says how long', () => {
+    const d = (x: string) => x
+    expect(pauseText({ status: 'paused', pausedUntil: '2027-01-15' }, d)).toBe('واقف، راجع يوم 2027-01-15')
+    expect(pauseText({ status: 'paused', pausedAt: '2026-12-23' }, d)).toBe('واقف من 2026-12-23، لفترة غير محددة')
+    expect(pauseText({ status: 'active' }, d)).toBe('')
   })
 })

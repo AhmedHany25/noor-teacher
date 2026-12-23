@@ -41,7 +41,7 @@ describe('Games', () => {
     const withTask: Student = { ...yusuf, task: { date: '2026-11-27', memorize: { from: { s: 78, a: 16 }, to: { s: 78, a: 30 } }, recite: { from: { s: 78, a: 1 }, to: { s: 78, a: 15 } } } }
     renderApp('/games?student=y1', { students: [withTask], ...seeded }, { now: NOW })
     const ayahs = screen.getByRole('region', { name: 'الآيات' })
-    expect(within(ayahs).getByRole('checkbox', { name: /الحاضر/ })).toBeChecked()
+    expect(within(ayahs).getByRole('checkbox', { name: /الجديد/ })).toBeChecked()
     expect(within(ayahs).getByRole('checkbox', { name: /الماضي القريب/ })).toBeChecked()
     expect(ayahs).toHaveTextContent('الأسئلة من دول بس: ٣٠ آية في سورة واحدة.')
 
@@ -189,6 +189,7 @@ describe('Games', () => {
     const { repos } = renderApp('/games/content', { students: [yusuf], ...seeded }, { now: NOW })
     await userEvent.click(screen.getByRole('tab', { name: /معاني الكلمات/ }))
     await userEvent.click(screen.getByRole('button', { name: '+ إضافة' }))
+    await userEvent.click(screen.getByRole('button', { name: 'اكتب كلمة بإيدك' }))
     const form = screen.getByRole('form', { name: 'إضافة' })
     await userEvent.selectOptions(within(form).getByLabelText('السورة'), '٧٨. النبأ')
     await userEvent.type(within(form).getByLabelText('الكلمة'), 'سُبَاتًا')
@@ -196,5 +197,26 @@ describe('Games', () => {
     await userEvent.type(within(form).getByLabelText('المعنى'), 'راحة')
     await userEvent.click(within(form).getByRole('button', { name: 'حفظ' }))
     expect(repos.gameContent.all()).toEqual([expect.objectContaining({ kind: 'word', s: 78, a: 9, word: 'سُبَاتًا', meaning: 'راحة' })])
+  })
+
+  it('fills the words and meanings of a range by itself, to tick and add', async () => {
+    const book: Record<string, string> = { '14': '﴿ثَجَّاجࣰا﴾: منصَبًّا بِكَثْرِةٍ.', '20': '﴿سَرَابًا﴾: يَظُنُّ مَن يَراهُ مِن بُعْدٍ ماءً.' }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ayahs: book }))))
+    try {
+      const { repos } = renderApp('/games/content', { students: [yusuf], ...seeded }, { now: NOW })
+      await userEvent.click(screen.getByRole('tab', { name: /معاني الكلمات/ }))
+      await userEvent.click(screen.getByRole('button', { name: '+ إضافة' }))
+      const box = screen.getByRole('region', { name: 'ضيف كلمات من الآيات' })
+      await userEvent.selectOptions(within(box).getByLabelText('السورة'), '٧٨. النبأ')
+      await userEvent.type(within(box).getByLabelText('الآية أو من–لـ'), '14-20')
+      await userEvent.click(await within(box).findByRole('checkbox', { name: 'ضيف سَرَابًا' }))
+      const meaning = within(box).getByLabelText('معنى ثَجَّاجࣰا')
+      await userEvent.clear(meaning)
+      await userEvent.type(meaning, 'مطر كتير')
+      await userEvent.click(within(box).getByRole('button', { name: 'ضيف الكلمة' }))
+      expect(repos.gameContent.all()).toEqual([expect.objectContaining({ kind: 'word', s: 78, a: 14, word: 'ثَجَّاجࣰا', meaning: 'مطر كتير' })])
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

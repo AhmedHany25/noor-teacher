@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 import { useData } from '../data/data'
 import type { Session } from '../domain/attendance'
-import { hasTask, suggestedStart, taskFor, type Task } from '../domain/notes'
+import { TASK_PARTS, hasTask, suggestedStart, taskFor, type Task } from '../domain/notes'
 import { rangeText, type Range } from '../domain/quran'
 import type { Student } from '../domain/student'
 import { draftOf, emptyDraft, rangeOf, type RangeDraft } from '../lib/rangeDraft'
@@ -56,8 +56,7 @@ export function TaskBox({ student, sessions, date, title, onGo }: { student: Who
         <>
           {title && <h2>{title}</h2>}
           <div className="task-lines">
-            {task?.memorize && line('حفظ', task.memorize)}
-            {task?.recite && line('تسميع', task.recite)}
+            {TASK_PARTS.map(([k, label]) => task?.[k] && <Fragment key={k}>{line(label, task[k])}</Fragment>)}
             {task?.text && <p className="task-line">{task.text}</p>}
             {lastMemorized && line('آخر حفظ', lastMemorized)}
             <button type="button" className="link-btn task-edit" aria-label={`${task ? 'تعديل' : 'اكتب'} المطلوب من ${student.name}`} onClick={() => setEditing(true)}>
@@ -75,26 +74,29 @@ export function TaskEditor({ task, start = emptyDraft, onSave, onCancel }: { tas
   const [first] = useState(() => (task.memorize || hasTask(task) ? draftOf(task.memorize) : start))
   const [mem, setMem] = useState(first)
   const [rec, setRec] = useState(() => draftOf(task.recite))
+  const [far, setFar] = useState(() => draftOf(task.far))
   const [text, setText] = useState(task.text ?? '')
   const [error, setError] = useState('')
 
   function save() {
     const m = rangeOf(mem)
     const r = rangeOf(rec)
-    const bad = [m, r].find((x) => typeof x === 'string') as string | undefined
+    const f = rangeOf(far)
+    const bad = [m, r, f].find((x) => typeof x === 'string') as string | undefined
     // A surah picked without its ayahs would be lost silently (the place suggested at first is not the teacher's).
-    const half = (!m && mem.fs && mem !== first) || (!r && rec.fs)
+    const half = (!m && mem.fs && mem !== first) || (!r && rec.fs) || (!f && far.fs)
     if (bad || half) {
       setError(bad ?? 'اكتب من آية كام لآية كام، أو دوس «السورة كلها».')
       return
     }
-    onSave({ ...(m ? { memorize: m as Range } : {}), ...(r ? { recite: r as Range } : {}), ...(text.trim() ? { text: text.trim() } : {}) })
+    onSave({ ...(m ? { memorize: m as Range } : {}), ...(r ? { recite: r as Range } : {}), ...(f ? { far: f as Range } : {}), ...(text.trim() ? { text: text.trim() } : {}) })
   }
 
   return (
     <div className="task-editor">
-      <RangeField legend="حفظ مطلوب" value={mem} onChange={setMem} onRemove={() => setMem(emptyDraft)} />
-      <RangeField legend="تسميع مطلوب" value={rec} onChange={setRec} onRemove={() => setRec(emptyDraft)} />
+      <RangeField legend="الجديد" value={mem} onChange={setMem} onRemove={() => setMem(emptyDraft)} />
+      <RangeField legend="الماضي القريب" value={rec} onChange={setRec} onRemove={() => setRec(emptyDraft)} />
+      <RangeField legend="الماضي البعيد" value={far} onChange={setFar} onRemove={() => setFar(emptyDraft)} />
       <label className="field">
         <span>حاجة تانية مطلوبة</span>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="مثل: نور البيان صفحة ٥" />

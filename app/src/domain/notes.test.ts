@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Session } from './attendance'
-import { taskFor, taskText, suggestedStart, toggleWordMistake, wordMistakeCounts, type LessonNote } from './notes'
+import { missingTasks, taskFor, taskText, suggestedStart, toggleWordMistake, wordMistakeCounts, type LessonNote, type Task } from './notes'
 
 const ses = (date: string, note: LessonNote, sid = 's1'): Session => ({
   id: `g_${date}`,
@@ -54,7 +54,7 @@ describe('taskFor', () => {
     const byHand = (date: string, text?: string) => ({ id: 's1', task: { date, ...(text ? { text } : {}) } })
     expect(taskFor(history, byHand('2026-11-10', 'بإيدي'), '2026-11-13')?.text).toBe('بإيدي')
     expect(taskFor(history, byHand('2026-11-10', 'بإيدي'), '2026-11-09')?.text).toBe('قديم')
-    expect(taskText(taskFor(history, byHand('2026-11-13', 'بإيدي'), '2026-11-20')!)).toBe('حفظ النبأ ١–١٠، تسميع النازعات كاملة، التجويد')
+    expect(taskText(taskFor(history, byHand('2026-11-13', 'بإيدي'), '2026-11-20')!)).toBe('الجديد النبأ ١–١٠، الماضي القريب النازعات كاملة، التجويد')
     expect(taskFor(history, byHand('2026-11-20'), '2026-11-20')).toBeUndefined()
   })
 })
@@ -132,5 +132,30 @@ describe('joined words', () => {
       ['54:15:1', 1],
     ])
     expect(surahFocus(wordMarks(sessions, 's1', noteKinds(undefined)), 54)).toMatchObject([{ kind: { text: 'إدغام' }, places: [{ a: 15, w: 0, w2: 1 }] }])
+  })
+})
+
+describe('«المطلوب» not written', () => {
+  const at = (date: string, sid: string, status: 'p' | 'a', note?: LessonNote): Session => ({
+    id: `g_${date}`,
+    groupId: 'g',
+    date,
+    time: '17:00',
+    kind: 'regular',
+    attendance: { [sid]: { status, billable: true } },
+    ...(note ? { notes: { [sid]: note } } : {}),
+    updatedAt: 1,
+  })
+  const st = (id: string, task?: Task & { date: string }) => ({ id, status: 'active', ...(task ? { task } : {}) })
+  const r = { from: { s: 78, a: 1 }, to: { s: 78, a: 10 } }
+
+  it('lists students who came and got nothing for next time', () => {
+    const sessions = [at('2026-12-20', 's1', 'p'), at('2026-12-20', 's2', 'p', { next: { memorize: r } }), at('2026-12-21', 's3', 'a')]
+    expect(missingTasks(sessions, [st('s1'), st('s2'), st('s3')], '2026-12-15', '2026-12-21').map((x) => x.student.id)).toEqual(['s1'])
+  })
+
+  it('counts «المطلوب» written by hand after the lesson, and only the latest lesson', () => {
+    const sessions = [at('2026-12-18', 's1', 'p'), at('2026-12-20', 's1', 'p', { homework: 'التجويد' }), at('2026-12-20', 's2', 'p')]
+    expect(missingTasks(sessions, [st('s1'), st('s2', { date: '2026-12-22', far: r })], '2026-12-15', '2026-12-21')).toEqual([])
   })
 })

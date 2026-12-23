@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { CelebrationsTab } from './CelebrationsTab'
 import { Muyassar } from '../../components/Muyassar'
+import { wordMeanings, type WordMeaning } from '../../domain/meanings'
 import { PageHeader } from '../../components/PageHeader'
 import { useData, useGameContent } from '../../data/data'
 import { CONTENT_KIND_TEXT, contentFor, surahsWith, type ContentKind, type GameContent, type GameContentInput } from '../../domain/gameContent'
@@ -105,6 +106,8 @@ function ContentTab({ first }: { first: ContentKind }) {
   const [filter, setFilter] = useState(0)
   const [editing, setEditing] = useState<{ id?: string; draft: Draft } | null>(null)
   const [error, setError] = useState('')
+  // Adding words: from an ayah or a range (filled in by itself), or one word by hand.
+  const [byHand, setByHand] = useState(false)
 
   const list = contentFor(items, kind, filter ? [filter] : undefined).sort((a, b) => a.s - b.s)
   const surahs = surahsWith(items, kind)
@@ -160,12 +163,27 @@ function ContentTab({ first }: { first: ContentKind }) {
             </option>
           ))}
         </select>
-        <button type="button" className="btn btn-primary" onClick={() => setEditing({ draft: { ...EMPTY[kind], s: filter ? String(filter) : '' } })}>
+        <button type="button" className="btn btn-primary" onClick={() => (setByHand(false), setEditing({ draft: { ...EMPTY[kind], s: filter ? String(filter) : '' } }))}>
           + إضافة
         </button>
       </div>
 
-      {editing && d && (
+      {editing && d && kind === 'word' && !editing.id && !byHand && (
+        <WordsFromAyahs
+          first={Number(d.s) || 0}
+          have={items.filter((x) => x.kind === 'word').map((x) => (x.kind === 'word' ? `${x.s}:${x.word}` : ''))}
+          onAdd={(s, words) => {
+            for (const w of words) repos.gameContent.create({ kind: 'word', s, a: w.a, word: w.word, meaning: w.meaning })
+            notify(`اتضاف ${wordsText(words.length)}`)
+            setEditing(null)
+            setFilter(s)
+          }}
+          onByHand={() => setByHand(true)}
+          onCancel={() => setEditing(null)}
+        />
+      )}
+
+      {editing && d && !(kind === 'word' && !editing.id && !byHand) && (
         <form className="card content-form" onSubmit={save} aria-label={editing.id ? 'تعديل' : 'إضافة'} noValidate>
           <label className="field">
             <span>السورة</span>
@@ -209,7 +227,7 @@ function ContentTab({ first }: { first: ContentKind }) {
               {(() => {
                 const s = Number(d.s)
                 const a = Number(numbers(d.a)[0])
-                return s && a && a <= ayahCount(s) ? <Muyassar s={s} a={a} onUse={(t) => set('meaning', t)} /> : <p className="field-hint">اكتب رقم الآية، ويظهرلك تفسيرها الميسّر يساعدك تكتب المعنى.</p>
+                return s && a && a <= ayahCount(s) ? <Muyassar s={s} a={a} onUse={(t) => set('meaning', t)} /> : <p className="field-hint">اكتب رقم الآية، ويظهرلك تفسيرها ومعاني كلماتها الصعبة يساعدوك تكتب المعنى.</p>
               })()}
             </>
           )}
@@ -308,5 +326,99 @@ function ContentTab({ first }: { first: ContentKind }) {
         </ul>
       )}
     </>
+  )
+}
+
+/** «كلمة»، «كلمتين»، «٥ كلمات»، «١١ كلمة». */
+const wordsText = (n: number) => (n === 1 ? 'كلمة' : n === 2 ? 'كلمتين' : `${toArabicDigits(n)} ${n <= 10 ? 'كلمات' : 'كلمة'}`)
+
+const ayahSpan = (t: string, max: number): [number, number] | null => {
+  const [f, to = f] = numbers(t)
+  return f && to >= f && to <= max ? [f, to] : null
+}
+
+/** Pick a surah and an ayah or a range: the hard words and their meanings come by themselves; tick the ones to add and edit a meaning if you like. */
+function WordsFromAyahs({ first, have, onAdd, onByHand, onCancel }: { first: number; have: string[]; onAdd: (s: number, words: WordMeaning[]) => void; onByHand: () => void; onCancel: () => void }) {
+  const [s, setS] = useState(first)
+  const [span, setSpan] = useState('')
+  const [found, setFound] = useState<{ key: string; words?: (WordMeaning & { on: boolean })[]; failed?: boolean }>({ key: '' })
+  const range = s ? ayahSpan(span, ayahCount(s)) : null
+  const key = range ? `${s}:${range[0]}-${range[1]}` : ''
+  useEffect(() => {
+    if (!range) return
+    let off = false
+    wordMeanings(s, range[0], range[1])
+      .then((ws) => !off && setFound({ key, words: ws.map((w) => ({ ...w, on: !have.includes(`${s}:${w.word}`) })) }))
+      .catch(() => !off && setFound({ key, failed: true }))
+    return () => {
+      off = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  const now = found.key === key ? found : { key }
+  const words = now.words ?? []
+  const picked = words.filter((w) => w.on)
+  const change = (i: number, p: Partial<WordMeaning & { on: boolean }>) => setFound((f) => ({ ...f, words: f.words?.map((w, j) => (j === i ? { ...w, ...p } : w)) }))
+
+  return (
+    <section className="card content-form" aria-label="ضيف كلمات من الآيات">
+      <div className="form-row">
+        <label className="field">
+          <span>السورة</span>
+          <select value={s || ''} onChange={(e) => setS(Number(e.target.value))}>
+            <option value="">اختار…</option>
+            {SURAHS.map(([name], i) => (
+              <option key={i} value={i + 1}>
+                {toArabicDigits(i + 1)}. {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>الآية أو من–لـ</span>
+          <input inputMode="numeric" value={span} onChange={(e) => setSpan(e.target.value)} placeholder="١٤ أو ١٤–٢٠" />
+        </label>
+      </div>
+      {!s ? (
+        <p className="field-hint">اختار السورة واكتب رقم آية أو من آية لآية، والكلمات الصعبة ومعانيها هتظهر لوحدها.</p>
+      ) : span && !range ? (
+        <p className="field-error">{surahName(s)} فيها {toArabicDigits(ayahCount(s))} آية. اكتب رقم آية أو من آية لآية.</p>
+      ) : !range ? null : now.failed ? (
+        <p className="field-error">مقدرتش أجيب المعاني. اتأكد من النت.</p>
+      ) : !now.words ? (
+        <p className="field-hint">بيدوّر على الكلمات…</p>
+      ) : !words.length ? (
+        <p className="field-hint">مفيش كلمات صعبة في الآيات دي. تقدر تكتب كلمة بإيدك.</p>
+      ) : (
+        <>
+          <p className="field-hint">
+            لقيت {wordsText(words.length)}. علّم على اللي عاوزها، وتقدر تعدّل المعنى بكلام أبسط.
+          </p>
+          <ul className="wm-list">
+            {words.map((w, i) => (
+              <li key={`${w.a}-${w.word}`} className={w.on ? '' : 'is-off'}>
+                <label className="wm-pick">
+                  <input type="checkbox" checked={w.on} onChange={(e) => change(i, { on: e.target.checked })} aria-label={`ضيف ${w.word}`} />
+                  <b className="is-quran">{w.word}</b>
+                  <small>آية {toArabicDigits(w.a)}{have.includes(`${s}:${w.word}`) ? '، موجودة قبل كده' : ''}</small>
+                </label>
+                <input className="wm-meaning" aria-label={`معنى ${w.word}`} value={w.meaning} onChange={(e) => change(i, { meaning: e.target.value })} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div className="form-actions">
+        <button type="button" className="btn btn-primary" disabled={!picked.length || picked.some((w) => !w.meaning.trim())} onClick={() => onAdd(s, picked.map(({ a, word, meaning }) => ({ a, word, meaning: meaning.trim() })))}>
+          {picked.length === 1 ? 'ضيف الكلمة' : picked.length === 2 ? 'ضيف الكلمتين' : picked.length ? `ضيف الـ${wordsText(picked.length)}` : 'ضيف'}
+        </button>
+        <button type="button" className="btn btn-quiet" onClick={onByHand}>
+          اكتب كلمة بإيدك
+        </button>
+        <button type="button" className="btn btn-quiet" onClick={onCancel}>
+          إلغاء
+        </button>
+      </div>
+    </section>
   )
 }

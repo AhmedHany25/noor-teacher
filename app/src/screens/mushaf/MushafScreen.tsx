@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { AyahPlayer } from '../../components/AyahPlayer'
 import { ayahCount } from '../../domain/quran'
+import type { AyahRange } from '../../domain/recitation'
+import { playStyleOf } from '../../domain/student'
 import { PageHeader } from '../../components/PageHeader'
 import { MoreIcon, SearchIcon } from '../../components/icons'
 import { parseGoTo } from '../../domain/goTo'
@@ -87,7 +89,7 @@ export function MushafScreen() {
   /** ⋯: page style and font size. */
   const [menu, setMenu] = useState(false)
   // The reciter's voice: the lesson's passage, or the surah from where the page is.
-  const [listen, setListen] = useState(false)
+  const [listen, setListen] = useState<AyahRange | null>(null)
   const [playing, setPlaying] = useState<{ s: number; a: number } | null>(null)
   const [goText, setGoText] = useState('')
   const [goError, setGoError] = useState('')
@@ -370,7 +372,16 @@ export function MushafScreen() {
               </option>
             ))}
           </select>
-          <button type="button" className="icon-btn" aria-label={listen ? 'اقفل صوت القارئ' : 'استمع للقارئ'} aria-pressed={listen} onClick={() => setListen(!listen)}>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={listen ? 'اقفل صوت القارئ' : 'استمع للقارئ'}
+            aria-pressed={!!listen}
+            onClick={() => {
+              const ps = usePassage ? passage!.s : s
+              setListen(listen ? null : { s: ps, from: from || 1, to: to || ayahCount(ps) })
+            }}
+          >
             <span aria-hidden="true">🎧</span>
           </button>
           <button type="button" className="icon-btn" aria-label="خيارات المصحف" onClick={() => setMenu(true)}>
@@ -481,7 +492,7 @@ export function MushafScreen() {
                       start={draftOf(undefined, suggestedStart(sessions, student.id, addDays(lessonDate, 1)))}
                       onCancel={() => setNextOpen(false)}
                       onSave={({ text, ...next }) => {
-                        saveNote({ homework: text, next: next.memorize || next.recite ? next : undefined })
+                        saveNote({ homework: text, next: next.memorize || next.recite || next.far ? next : undefined })
                         setNextOpen(false)
                         notify('اتحفظ المطلوب للحصة الجاية')
                       }}
@@ -529,11 +540,21 @@ export function MushafScreen() {
           {listen && (
             <div className="mushaf-player">
               <AyahPlayer
-                key={`${usePassage ? passage!.s : s}-${from}-${to}`}
-                range={{ s: usePassage ? passage!.s : s, from: from || 1, to: to || ayahCount(usePassage ? passage!.s : s) }}
+                key={`${listen.s}-${listen.from}-${listen.to}`}
+                range={listen}
+                // Most students are children: only one known to be older starts on الميسّر.
+                young={!student || (student.playStyle ? playStyleOf(student) === 'kid' : (student.age ?? 0) < 10)}
+                onRange={(r) => {
+                  setListen(r)
+                  setParam({ s: String(r.s), a: String(r.from), to: String(r.to), t: undefined })
+                }}
                 onAyah={(ps, a) => {
                   setPlaying(a ? { s: ps, a } : null)
-                  if (a) document.getElementById(`ayah-${ps}-${a}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+                  if (!a) return
+                  const el = document.getElementById(`ayah-${ps}-${a}`)
+                  // Not on the page shown: the mushaf turns to it.
+                  if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+                  else setParam({ s: String(ps), a: String(a), to: undefined, t: '1' })
                 }}
               />
             </div>

@@ -80,7 +80,7 @@ describe('Student file', () => {
     expect(sug).toHaveTextContent('النبأ')
     expect(sug).toHaveTextContent('تتحط في الماضي القريب')
     await userEvent.click(within(sug).getByRole('button', { name: 'ضيف النبأ للحصة الجاية' }))
-    expect(repos.students.all().find((x) => x.id === 's1')?.task).toMatchObject({ date: '2026-12-04', text: 'حفظ النبأ ٢١–٣٠\nالماضي القريب: النبأ' })
+    expect(repos.students.all().find((x) => x.id === 's1')?.task).toMatchObject({ date: '2026-12-04', text: 'حفظ النبأ ٢١–٣٠', recite: { from: { s: 78, a: 1 }, to: { s: 78, a: 40 } } })
     expect(within(sug).getByRole('button', { name: 'النبأ اتضافت' })).toBeDisabled()
 
     // A surah known from before the lessons is marked by hand.

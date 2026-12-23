@@ -3,6 +3,8 @@ import { TopIcons } from '../components/AppShell'
 import { TaskBox } from '../components/TaskBox'
 import { LookDecor } from '../components/LookDecor'
 import { StudentRemindersCard } from '../components/StudentRemindersCard'
+import { MissingTasksCard } from '../components/MissingTasksCard'
+import { ReturningStudents } from '../components/ReturningStudents'
 import { useCommitments, useData, useProfile, useGroups, useSessions, useAllStudents } from '../data/data'
 import { COMMITMENT_KINDS, commitmentsOn, withJobDaysOff, type CommitmentOccurrence } from '../domain/commitment'
 import { useMissedLessons } from '../data/useMissed'
@@ -78,7 +80,29 @@ export function TodayScreen() {
   )
 
   // A recorded lesson leaves the list (it moves to «خلصوا النهارده»), so it is not tapped again by mistake.
-  const entries = allEntries.filter((e) => e.type === 'commitment' || !isDone(e.o))
+  // A commitment that is over joins them, so the list starts at where the day is now.
+  const entries = allEntries.filter((e) => (e.type === 'commitment' ? e.c.to > nowTime : !isDone(e.o)))
+  const pastCommits = todayCommitments.filter((c) => c.to <= nowTime)
+  // Where the day is: before the first thing still to come (nothing on now).
+  const nowAt = entries.some((e) => (e.type === 'commitment' ? e.c.from <= nowTime : minutesOf(e.o.time) <= minutesOf(nowTime) && minutesOf(nowTime) < minutesOf(e.o.time) + e.o.durationMin))
+    ? -1
+    : (() => {
+        const i = entries.findIndex((e) => e.time > nowTime)
+        return i === -1 ? entries.length : i
+      })()
+  const nowLine = (() => {
+    if (nowAt === -1) return null
+    const nextUp = entries[nowAt]
+    const what = nextUp ? `، اللي جاي بعد ${untilText(minutesOf(nextUp.time) - minutesOf(nowTime))}` : entries.length || done.length || pastCommits.length ? '، خلّصت اللي عليك النهارده' : ''
+    return (
+      <li key="now" className="td-nowline" aria-hidden="true">
+        <span>
+          دلوقتي {time12(nowTime)}
+          {what}
+        </span>
+      </li>
+    )
+  })()
 
   /** Excused, no decision yet: the lesson stays on the list with «make it up» or «no makeup». */
   function noMakeup(o: Occurrence, on: boolean) {
@@ -207,6 +231,8 @@ export function TodayScreen() {
         </section>
       )}
 
+      <ReturningStudents />
+
       <StudentRemindersCard />
 
       {lessons.length > 0 || todayCommitments.length > 0 ? (
@@ -224,9 +250,49 @@ export function TodayScreen() {
           )}
 
           <div className="td-list">
+            {done.length + pastCommits.length > 0 && (
+              <details className="td-done">
+                <summary>
+                  خلصوا النهارده {toArabicDigits(done.length + pastCommits.length)}
+                  <span aria-hidden="true">‹</span>
+                </summary>
+                <ul aria-label="اللي خلص النهارده">
+                  {done.map((o) => {
+                    const status = lessonStatus(sessions.find((s) => s.id === sessionId(o.groupId, o.date)))
+                    const title = groupTitle(groupOf(o), students)
+                    return (
+                      <li key={`${o.groupId}-${o.time}`}>
+                        <Link to={`/lessons/${o.groupId}/${o.date}`} aria-label={`تعديل حصة ${title}`}>
+                          <b>{title}</b>
+                          <small>{time12(o.time)}</small>
+                        </Link>
+                        <span className={`td-tag is-${status ?? 'mixed'}`}>{status && status !== 'mixed' ? STATUS_TEXT[status] : 'اتسجل'}</span>
+                        {status === 'e' && (
+                          <button type="button" className="td-link" onClick={() => noMakeup(o, false)}>
+                            رجوع عن «من غير تعويض»
+                          </button>
+                        )}
+                      </li>
+                    )
+                  })}
+                  {pastCommits.map((c) => (
+                    <li key={`c-${c.id}-${c.from}`}>
+                      <Link to={`/commitments/${c.id}`}>
+                        <b>
+                          <span aria-hidden="true">{COMMITMENT_KINDS[c.kind].icon}</span> {c.name}
+                        </b>
+                        <small>{time12(c.from)}</small>
+                      </Link>
+                      <span className="td-tag">{COMMITMENT_KINDS[c.kind].label}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
             <ol aria-label="حصص اليوم">
               {entries.map((e, i) => {
-                const gap = gapBefore(entries, i, nowTime)
+                // The «now» line already says how long until the next thing.
+                const gap = i === nowAt ? null : gapBefore(entries, i, nowTime)
                 const row =
                 e.type === 'commitment' ? (
                   <CommitmentRow key={`c-${e.c.id}-${e.c.from}`} c={e.c} now={e.c.from <= nowTime && nowTime < e.c.to} past={e.c.to <= nowTime} />
@@ -247,40 +313,16 @@ export function TodayScreen() {
                     onUndo={() => undo(e.o)}
                   />
                 )
-                return gap ? [<li key={`gap-${i}`} className="td-gap" aria-hidden="true">{gap}</li>, row] : row
+                const out = gap ? [<li key={`gap-${i}`} className="td-gap" aria-hidden="true">{gap}</li>, row] : [row]
+                return i === nowAt ? [nowLine, ...out] : out
               })}
+              {nowAt === entries.length && nowLine}
             </ol>
-            {done.length > 0 && (
-              <details className="td-done">
-                <summary>
-                  خلصوا النهارده {toArabicDigits(done.length)}
-                  <span aria-hidden="true">‹</span>
-                </summary>
-                <ul aria-label="حصص اتسجلت">
-                  {done.map((o) => {
-                    const status = lessonStatus(sessions.find((s) => s.id === sessionId(o.groupId, o.date)))
-                    const title = groupTitle(groupOf(o), students)
-                    return (
-                      <li key={`${o.groupId}-${o.time}`}>
-                        <Link to={`/lessons/${o.groupId}/${o.date}`} aria-label={`تعديل حصة ${title}`}>
-                          <b>{title}</b>
-                          <small>{time12(o.time)}</small>
-                        </Link>
-                        <span className={`td-tag is-${status ?? 'mixed'}`}>{status && status !== 'mixed' ? STATUS_TEXT[status] : 'اتسجل'}</span>
-                        {status === 'e' && (
-                          <button type="button" className="td-link" onClick={() => noMakeup(o, false)}>
-                            رجوع عن «من غير تعويض»
-                          </button>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ul>
-              </details>
-            )}
           </div>
         </>
       ) : null}
+
+      <MissingTasksCard />
     </>
   )
 }

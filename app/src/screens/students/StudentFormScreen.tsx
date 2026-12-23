@@ -9,6 +9,9 @@ import { useAcademies, useData, useGroups, useStudents } from '../../data/data'
 import { useReleaseTimes } from '../../data/useReleaseTimes'
 import { useClock } from '../../lib/clock'
 import { COUNTRIES } from '../../domain/countries'
+import { OPEN_PAUSE, pauseTimes, resumeTimes } from '../../domain/studentExit'
+import { addDays } from '../../domain/schedule'
+import { longDate } from '../../lib/format'
 import { PAY_MODE_LABELS, STATUS_LABELS, validateStudent, type PayMode, type Student, type StudentErrors, type StudentInput, type StudentStatus } from '../../domain/student'
 
 type Draft = {
@@ -25,6 +28,11 @@ type Draft = {
   age: string
   notes: string
   status: StudentStatus
+  /** Stopped: for a time not set, or until a day. */
+  pauseKind: 'open' | 'until'
+  pausedUntil: string
+  /** Stopped for a time not set: free the weekly time for another student. */
+  freeTime: boolean
 }
 
 function toDraft(s?: Student): Draft {
@@ -42,6 +50,9 @@ function toDraft(s?: Student): Draft {
     age: s?.age === undefined ? '' : String(s.age),
     notes: s?.notes ?? '',
     status: s?.status ?? 'active',
+    pauseKind: s?.pausedUntil ? 'until' : 'open',
+    pausedUntil: s?.pausedUntil ?? '',
+    freeTime: true,
   }
 }
 
@@ -98,6 +109,7 @@ function StudentForm({ student }: { student?: Student }) {
   const navigate = useNavigate()
   const [draft, setDraft] = useState<Draft>(() => toDraft(student))
   const [errors, setErrors] = useState<StudentErrors>({})
+  const [pauseError, setPauseError] = useState('')
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const payers = academies.filter((a) => !a.archived || a.id === student?.academyId)
@@ -105,9 +117,39 @@ function StudentForm({ student }: { student?: Student }) {
   const [moreOpen, setMoreOpen] = useState(() => !!(draft.payMode || draft.rate || draft.opening || draft.notes))
   const showMore = moreOpen || !!errors.rate
 
+  /** Stopping or coming back: the stop's details on the student and what it does to the schedule. */
+  function applyStatus(st: Student): string {
+    const wasActive = st.status === 'active'
+    if (draft.status === 'active') {
+      if (!wasActive) {
+        repos.students.patch(st.id, { pausedAt: undefined, pausedUntil: undefined })
+        for (const c of resumeTimes(groups, st.id, today)) repos.groups.patch(c.id, c.patch)
+      }
+      return 'تم حفظ الطالب'
+    }
+    const pausedAt = wasActive ? today : (st.pausedAt ?? today)
+    // Changing a stop starts from the schedule as it was.
+    for (const c of resumeTimes(groups, st.id, today)) repos.groups.patch(c.id, c.patch)
+    if (draft.pauseKind === 'until') {
+      repos.students.patch(st.id, { pausedAt, pausedUntil: draft.pausedUntil })
+      for (const c of pauseTimes(groups, st.id, today, draft.pausedUntil)) repos.groups.patch(c.id, c.patch)
+      return `تم حفظ الطالب. حصصه هترجع في الجدول يوم ${longDate(draft.pausedUntil)}`
+    }
+    repos.students.patch(st.id, { pausedAt, pausedUntil: undefined })
+    if (draft.freeTime) return release([st.id]) ? 'تم حفظ الطالب، ومعاده بقى فاضي' : 'تم حفظ الطالب'
+    for (const c of pauseTimes(groups, st.id, today, OPEN_PAUSE)) repos.groups.patch(c.id, c.patch)
+    return 'تم حفظ الطالب، ومعاده محجوز له'
+  }
+
   function save(e: FormEvent) {
     e.preventDefault()
     const input = toInput(draft)
+    if (draft.status !== 'active' && draft.pauseKind === 'until' && !(draft.pausedUntil > today)) {
+      setErrors({})
+      setPauseError('اختار يوم رجوعه، بعد النهارده.')
+      return
+    }
+    setPauseError('')
     const found = validateStudent(input)
     setErrors(found)
     if (Object.keys(found).length) return
@@ -120,8 +162,7 @@ function StudentForm({ student }: { student?: Student }) {
           openingLessons: n ? { count: n, date: student.openingLessons?.date ?? today, minutes: n * duration } : undefined,
         })
       }
-      const freed = input.status === 'active' ? 0 : release([student.id])
-      notify(freed ? 'تم حفظ الطالب، ومعاده بقى فاضي' : 'تم حفظ الطالب')
+      notify(applyStatus(student))
     } else {
       repos.students.create(input)
       notify('تم حفظ الطالب')
@@ -218,7 +259,42 @@ function StudentForm({ student }: { student?: Student }) {
             </label>
           ))}
         </div>
-        {student && draft.status !== 'active' && <p className="field-hint">لما تحفظ، معاد الطالب هيتشال من جدولك وتقدر تحط مكانه طالب تاني. حصصه اللي فاتت بتفضل محسوبة.</p>}
+        {student && draft.status !== 'active' && (
+          <div className="pause-box">
+            <div className="segmented" role="group" aria-label="مدة الوقف">
+              {(
+                [
+                  ['open', 'لفترة غير محددة'],
+                  ['until', 'لفترة محددة'],
+                ] as const
+              ).map(([k, label]) => (
+                <label key={k} className="segment">
+                  <input type="radio" name="pause-kind" checked={draft.pauseKind === k} onChange={() => set('pauseKind', k)} />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+            {draft.pauseKind === 'until' ? (
+              <>
+                <Field id="paused-until" label="راجع يوم" error={pauseError || undefined}>
+                  <input id="paused-until" type="date" min={addDays(today, 1)} value={draft.pausedUntil} onChange={(e) => set('pausedUntil', e.target.value)} />
+                </Field>
+                <p className="field-hint">حصصه لحد اليوم ده مش هتظهر في الجدول ومش هتتحسب، ومعاده بيفضل محجوز له. يوم رجوعه «اليوم» هيفكّرك ترجّعه نشط.</p>
+              </>
+            ) : (
+              <>
+                <label className="check-row">
+                  <input type="checkbox" checked={draft.freeTime} onChange={(e) => set('freeTime', e.target.checked)} />
+                  <span>فضّي معاده من الجدول</span>
+                </label>
+                <p className="field-hint">
+                  {draft.freeTime ? 'معاده هيتشال من جدولك وتقدر تحط مكانه طالب تاني.' : 'معاده هيفضل محجوز له، وحصصه مش هتظهر لحد ما ترجّعه نشط.'} حصصه اللي فاتت بتفضل محسوبة.
+                </p>
+              </>
+            )}
+            {student.pausedAt && student.status !== 'active' && <p className="field-hint">واقف من {longDate(student.pausedAt)}.</p>}
+          </div>
+        )}
       </fieldset>
 
       <details className="more" open={showMore} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>

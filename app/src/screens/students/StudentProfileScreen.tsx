@@ -17,6 +17,8 @@ import { memoMap, STATE_TEXT, suggestions, type SurahInfo, type SurahState } fro
 import { RATING_TEXT, taskFor, type Task } from '../../domain/notes'
 import { studentProgress } from '../../domain/progress'
 import { surahName } from '../../domain/quran'
+import { pauseText } from '../../domain/studentExit'
+import { wholeSurah } from '../../domain/gamePlaces'
 import { cumulativeLevel, gradeOf, levelRating, mistakesWord, monthLessons } from '../../domain/ratings'
 import { addDays, monthLabel, scheduleText } from '../../domain/schedule'
 import { meetingUrl, PAY_MODE_LABELS, STATUS_LABELS, whatsappNumber, type Student } from '../../domain/student'
@@ -74,16 +76,19 @@ export function StudentProfileScreen() {
   const map = memoMap(sessions, s.id, today, s.memorizedSurahs ?? [], task?.memorize)
   const sugs = suggestions(map, today)
   const lineOf = (x: (typeof sugs)[number]) => `${x.to === 'near' ? 'الماضي القريب' : 'الماضي البعيد'}: ${surahName(x.s)}`
-  const isAdded = (x: (typeof sugs)[number]) => !!task?.text?.split('\n').includes(lineOf(x))
+  const partOf = (x: (typeof sugs)[number]) => (x.to === 'near' ? 'recite' : 'far') as 'recite' | 'far'
+  const isAdded = (x: (typeof sugs)[number]) => task?.[partOf(x)]?.from.s === x.s || !!task?.text?.split('\n').includes(lineOf(x))
   const fresh = sugs.filter((x) => !isAdded(x)).length
   const plan = planFor(s.name, sessions, s.id)
   const meet = meetingUrl(s.meetingLink)
   const schedule = myGroups.map((g) => scheduleText(g.slots)).join('، ')
 
   const addSuggestion = (x: (typeof sugs)[number]) => {
-    const line = lineOf(x)
     const cur: Task = task ?? {}
-    repos.students.patch(s.id, { task: { ...cur, date: taskDate, text: [cur.text, line].filter(Boolean).join('\n') } })
+    const part = partOf(x)
+    // Into its own part of «المطلوب»; if that part is taken already, as a line under it.
+    const next: Task = cur[part] ? { ...cur, text: [cur.text, lineOf(x)].filter(Boolean).join('\n') } : { ...cur, [part]: wholeSurah(x.s) }
+    repos.students.patch(s.id, { task: { ...next, date: taskDate } })
     notify(`اتضافت ${surahName(x.s)} للحصة الجاية`)
   }
   const toggleMarked = (n: number) => {
@@ -112,7 +117,7 @@ export function StudentProfileScreen() {
       />
 
       <section className={`td-hero stu-hero${next ? '' : ' is-quiet'}`} aria-label="الحصة الجاية">
-        <b>{next ? `الحصة الجاية: ${whenText(next, today)}` : s.status === 'active' ? 'مفيش حصة جاية في الجدول' : 'واقف دلوقتي'}</b>
+        <b>{next ? `الحصة الجاية: ${whenText(next, today)}` : s.status === 'active' ? 'مفيش حصة جاية في الجدول' : pauseText(s, longDate)}</b>
         <div className="td-hero-task">
           <TaskBox student={s} sessions={sessions} date={taskDate} />
         </div>

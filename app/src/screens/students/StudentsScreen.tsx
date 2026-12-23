@@ -7,10 +7,13 @@ import { useMissedLessons } from '../../data/useMissed'
 import { DEFAULT_TIME_ZONE } from '../../domain/countries'
 import { nextLessonOf, owedLessons, whenText } from '../../domain/dayPlan'
 import { monthSize } from '../../domain/dues'
+import { missingTasks } from '../../domain/notes'
+import { addDays } from '../../domain/schedule'
 import { monthLessons } from '../../domain/ratings'
 import { normalizeArabic, whatsappNumber, type Student } from '../../domain/student'
 import { useClock } from '../../lib/clock'
-import { toArabicDigits } from '../../lib/format'
+import { longDate, toArabicDigits } from '../../lib/format'
+import { pauseText } from '../../domain/studentExit'
 import { useEntryState } from '../../lib/navigation'
 import { Ranking } from '../ratings/RatingsScreen'
 
@@ -34,6 +37,8 @@ export function StudentsScreen() {
 
   const counts = useMemo(() => ({ active: students.filter((s) => isOn(s, 'active')).length, stopped: students.filter((s) => isOn(s, 'stopped')).length }), [students])
   const owed = useMemo(() => owedLessons(groups, sessions, today), [groups, sessions, today])
+  // Came lately and were given nothing for the next lesson.
+  const noTask = useMemo(() => new Set(missingTasks(sessions, students, addDays(today, -7), today).map((x) => x.student.id)), [sessions, students, today])
   const month = today.slice(0, 7)
 
   const shown = useMemo(() => {
@@ -145,10 +150,11 @@ export function StudentsScreen() {
                         {s.name}
                         {unrecorded && <span className="tag tag-warn">ناقص تسجيل</span>}
                         {makeup && <span className="tag tag-warn">تعويض عليك</span>}
+                        {noTask.has(s.id) && <span className="tag tag-warn">مالوش مطلوب</span>}
                       </span>
                       <span className="stu-meta">
                         {academyName(s.academyId)}
-                        {next ? `، الجاية ${whenText(next, today)}` : s.status !== 'active' ? '، واقف' : ''}
+                        {next ? `، الجاية ${whenText(next, today)}` : s.status !== 'active' ? `، ${pauseText(s, longDate)}` : ''}
                       </span>
                     </Link>
                     {m && m.planned > 0 && (

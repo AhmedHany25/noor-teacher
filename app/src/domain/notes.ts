@@ -36,8 +36,15 @@ export type GameResult = {
 /** Part of a surah, from one ayah to another. */
 export type Passage = { s: number; from: number; to: number }
 
-/** What a student has to prepare for a lesson: new memorisation, what to recite, anything else in words. */
-export type Task = { memorize?: Range; recite?: Range; text?: string }
+/** What a student has to prepare for a lesson: الجديد (new), الماضي القريب (recent review), الماضي البعيد (older review), anything else in words. */
+export type Task = { memorize?: Range; recite?: Range; far?: Range; text?: string }
+
+/** The three parts of «المطلوب», in order. */
+export const TASK_PARTS = [
+  ['memorize', 'الجديد'],
+  ['recite', 'الماضي القريب'],
+  ['far', 'الماضي البعيد'],
+] as const
 
 /** What the teacher writes about one student in one lesson. Every field is optional. */
 export type LessonNote = {
@@ -48,7 +55,7 @@ export type LessonNote = {
   /** Homework given for the next lesson, in words. */
   homework?: string
   /** Homework given for the next lesson: what to memorise and what to recite. */
-  next?: { memorize?: Range; recite?: Range }
+  next?: { memorize?: Range; recite?: Range; far?: Range }
   /** How the previous homework went, checked in this lesson. */
   homeworkStatus?: HomeworkStatus
   mistakes?: Mistake[]
@@ -185,10 +192,10 @@ export function noteTask(note: Pick<LessonNote, 'homework' | 'next'> | undefined
   return { ...note?.next, ...(text ? { text } : {}) }
 }
 
-export const hasTask = (t: Task | undefined): boolean => !!(t?.memorize || t?.recite || t?.text)
+export const hasTask = (t: Task | undefined): boolean => !!(t?.memorize || t?.recite || t?.far || t?.text)
 
-/** «حفظ النبأ ٢١–٣٠، تسميع النبأ ١–٢٠، التجويد» */
-export const taskText = (t: Task): string => [t.memorize && `حفظ ${rangeText(t.memorize)}`, t.recite && `تسميع ${rangeText(t.recite)}`, t.text].filter(Boolean).join('، ')
+/** «الجديد النبأ ٢١–٣٠، الماضي القريب النبأ ١–٢٠، الماضي البعيد عبس، التجويد» */
+export const taskText = (t: Task): string => [...TASK_PARTS.map(([k, label]) => t[k] && `${label} ${rangeText(t[k])}`), t.text].filter(Boolean).join('، ')
 
 /**
  * What the student has to prepare for the lesson on `date`: the latest homework given in a lesson before it,
@@ -315,4 +322,28 @@ export function mistakeLog(sessions: Session[], studentId: string, opts: { surah
 export function previousMistakeCount(sessions: Session[], studentId: string, date: string): number | undefined {
   const last = sessions.filter((x) => x.date < date && x.attendance[studentId]?.status === 'p').sort((a, b) => b.date.localeCompare(a.date))[0]
   return last ? (last.notes?.[studentId]?.mistakes?.length ?? 0) : undefined
+}
+
+/**
+ * Students who came to their latest lesson (from `since` to `until`) and were given no «المطلوب» for the next one:
+ * nothing in that lesson's note and nothing written by hand since. Latest first.
+ */
+export function missingTasks<S extends { id: string; status: string; task?: Task & { date: string } }>(
+  sessions: Session[],
+  students: S[],
+  since: string,
+  until: string,
+): { student: S; session: Session }[] {
+  const out: { student: S; session: Session }[] = []
+  for (const st of students) {
+    if (st.status !== 'active') continue
+    const last = sessions
+      .filter((x) => x.date >= since && x.date <= until && x.attendance[st.id]?.status === 'p')
+      .sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time))[0]
+    if (!last) continue
+    if (hasTask(noteTask(last.notes?.[st.id]))) continue
+    if (st.task && st.task.date > last.date && hasTask(st.task)) continue
+    out.push({ student: st, session: last })
+  }
+  return out.sort((a, b) => b.session.date.localeCompare(a.session.date) || a.student.id.localeCompare(b.student.id))
 }
