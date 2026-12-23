@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Commitment } from './commitment'
 import type { Session } from './attendance'
-import { datedDay, owedLessons } from './dayPlan'
+import { datedDay, owedLessons, planDaysOff, undoDaysOff, type DaysOff } from './dayPlan'
 import type { Group } from './schedule'
 
 const group = (id: string, over: Partial<Group> = {}): Group => ({
@@ -68,5 +68,46 @@ describe('owedLessons', () => {
     const sessions = [excused('b', '2026-12-07', { noMakeup: true }), excused('b', '2026-12-14')]
     const owed = owedLessons(groups, sessions, MON)
     expect(owed.map((x) => `${x.groupId} ${x.date} ${x.why}${x.noMakeup ? ' no' : ''}`)).toEqual(['b 2026-12-07 excused no', 'a 2026-12-14 teacher', 'b 2026-12-14 excused', 'a 2026-12-28 student'])
+  })
+})
+
+describe('أجازة', () => {
+  const TUE = '2026-12-22'
+  const apply = (groups: Group[], changes: { group: Group; exceptions: Group['exceptions'] }[]) =>
+    groups.map((g) => ({ ...g, exceptions: changes.find((c) => c.group.id === g.id)?.exceptions ?? g.exceptions }))
+
+  it('cancels regular and moved-in lessons, takes off a makeup, and leaves recorded ones', () => {
+    const groups = [
+      group('a'),
+      group('b', { slots: [{ weekday: 6, time: '17:00' }], exceptions: { '2026-12-19': { type: 'move', toDate: TUE, toTime: '18:00' } } }),
+      group('c', { slots: [{ weekday: 3, time: '17:00' }], exceptions: { [TUE]: { type: 'extra', time: '16:00', kind: 'makeup', makeupFor: '2026-12-16' } } }),
+      group('d'),
+    ]
+    const recorded: Session[] = [{ id: `d_${MON}`, groupId: 'd', date: MON, time: '17:00', kind: 'regular', attendance: { d: { status: 'p', billable: true } }, updatedAt: 0 }]
+    const plan = planDaysOff(groups, recorded, MON, TUE)
+    expect(plan.hit.map((o) => o.groupId)).toEqual(['a', 'b', 'c'])
+    const after = apply(groups, plan.changes)
+    expect(after[0].exceptions[MON]).toEqual({ type: 'cancel', by: 'teacher' })
+    expect(after[1].exceptions['2026-12-19']).toEqual({ type: 'cancel', by: 'teacher' })
+    expect(after[2].exceptions[TUE]).toBeUndefined()
+    expect(after[3].exceptions).toEqual({})
+  })
+
+  it('taking it off puts back only what it changed', () => {
+    const groups = [group('a', { exceptions: { '2026-12-14': { type: 'cancel', by: 'teacher' } } }), group('c', { slots: [], exceptions: { [TUE]: { type: 'extra', time: '16:00', kind: 'makeup', makeupFor: '2026-12-16' } } })]
+    const plan = planDaysOff(groups, [], MON, TUE)
+    const x: DaysOff = { from: MON, to: TUE, undo: plan.undo }
+    const after = apply(groups, plan.changes)
+    const back = apply(after, undoDaysOff(after, [], x))
+    expect(back[0].exceptions).toEqual({ '2026-12-14': { type: 'cancel', by: 'teacher' } })
+    expect(back[1].exceptions[TUE]).toEqual(groups[1].exceptions[TUE])
+  })
+
+  it('keeps a lesson cancelled when it was made up since', () => {
+    const groups = [group('a')]
+    const plan = planDaysOff(groups, [], MON, MON)
+    const after = apply(groups, plan.changes)
+    after[0] = { ...after[0], exceptions: { ...after[0].exceptions, '2026-12-24': { type: 'extra', time: '17:00', kind: 'makeup', makeupFor: MON } } }
+    expect(undoDaysOff(after, [], { from: MON, to: MON, undo: plan.undo })).toEqual([])
   })
 })

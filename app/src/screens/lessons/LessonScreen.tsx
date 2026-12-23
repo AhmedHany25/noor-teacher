@@ -100,6 +100,17 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
       !!session && people.length > 0 && people.every((p) => session.attendance[p.id]?.status === 'e'),
     ),
   )
+  // In a group, a step moves on only once every present student's part is saved, so nobody's notes are dropped.
+  const [savedIn, setSavedIn] = useState<{ step: Step; ids: string[] }>({ step: 0, ids: [] })
+  const goStep = (s: Step) => {
+    setSavedIn({ step: s, ids: [] })
+    setStep(s)
+  }
+  const partSaved = (id: string, from: Step, to: Step) => {
+    const ids = savedIn.step === from ? [...new Set([...savedIn.ids, id])] : [id]
+    if (present.every((p) => ids.includes(p.id))) goStep(to)
+    else setSavedIn({ step: from, ids })
+  }
   const [sheet, setSheet] = useState<'none' | 'menu' | 'cancel' | 'move'>('none')
   const [toDate, setToDate] = useState(addDays(lesson.date, 1))
   const [toTime, setToTime] = useState(lesson.time)
@@ -250,7 +261,7 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
                   aria-selected={step === i}
                   aria-disabled={locked}
                   className={done[i] && step !== i ? 'is-done' : undefined}
-                  onClick={() => !locked && setStep(i as Step)}
+                  onClick={() => !locked && goStep(i as Step)}
                 >
                   {done[i] && step !== i && <span aria-label="خلصت">✓ </span>}
                   {name}
@@ -331,8 +342,13 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
             (present.length ? (
               <section className="lesson-panel" role="tabpanel" aria-label={STEPS[step]}>
                 {present.map((p) => (
-                  <LessonNotes key={`${session!.id}-${p.id}`} session={session!} student={p} sessions={sessions} part={step === 1 ? 'today' : 'next'} onDone={() => setStep(step === 1 ? 2 : 3)} />
+                  <LessonNotes key={`${session!.id}-${p.id}`} session={session!} student={p} sessions={sessions} part={step === 1 ? 'today' : 'next'} onDone={() => partSaved(p.id, step, step === 1 ? 2 : 3)} />
                 ))}
+                {present.length > 1 && savedIn.step === step && savedIn.ids.length > 0 && (
+                  <p className="lesson-hint" role="status">
+                    اتحفظ {present.filter((p) => savedIn.ids.includes(p.id)).map((p) => p.name.split(' ')[0]).join(' و')}. فاضل {present.filter((p) => !savedIn.ids.includes(p.id)).map((p) => p.name.split(' ')[0]).join(' و')}.
+                  </p>
+                )}
               </section>
             ) : (
               <section className="lesson-panel" role="tabpanel" aria-label={STEPS[step]}>

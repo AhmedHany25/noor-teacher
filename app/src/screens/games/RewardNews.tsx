@@ -6,13 +6,15 @@ import { toArabicDigits } from '../../lib/format'
 
 /**
  * After games: the points they earned, and a full-screen celebration when the student reached a new level
- * or earned a badge. `count` = how many of the student's latest games to count (1, or a whole series).
+ * or earned a badge. `count` = how many of the student's latest games to count (1, or a whole series), saved since `since`.
  */
-export function RewardNews({ studentId, name, count }: { studentId: string; name: string; count: number }) {
+export function RewardNews({ studentId, name, count, since = 0 }: { studentId: string; name: string; count: number; since?: number }) {
   const { items: sessions } = useSessions()
+  // Only games saved since `since`: when nothing was saved (no lesson that day), older games are not counted again.
   const ats = sessions
     .flatMap((x) => x.notes?.[studentId]?.games ?? [])
     .map((g) => g.at)
+    .filter((at) => at >= since)
     .sort((a, b) => b - a)
     .slice(0, count)
   const news = ats.length ? gamesNews(sessions, studentId, ats) : undefined

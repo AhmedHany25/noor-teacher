@@ -917,7 +917,7 @@ body { font-family: var(--font-ui); background: var(--paper); color: var(--ink);
   text-decoration: none;
   margin: 0;
 }
-.td-hero .task-line { min-height: 2rem; }
+.td-hero .task-line { min-height: max(40px, 2.5rem); }
 .td-hero .task-line span { color: inherit; opacity: 0.8; font-weight: 400; }
 .td-hero .task-edit { color: inherit; text-decoration: underline; font: 500 0.8rem var(--font-ui); background: none; border: 0; padding: 0.2rem; cursor: pointer; }
 .td-hero .task-editor { background: var(--surface); color: var(--ink); border-radius: 12px; padding: 0.75rem; margin-top: 0.5rem; }
@@ -1933,3 +1933,7 @@ html:root[data-look]:not([data-look="paper"])[data-photo-colours][data-theme="da
 .photo-row > div { display: grid; }
 .photo-thumb { width: 4.5rem; height: 4.5rem; border-radius: 12px; border: 1px solid var(--line); background: var(--photo, none) center / cover no-repeat, var(--paper); flex: none; }
 .photo-swatch { display: inline-block; width: 1rem; height: 1rem; border-radius: 50%; vertical-align: middle; margin-inline-start: 0.3rem; border: 1px solid var(--line); }
+
+/* Touch targets: everything tapped is at least 40px tall on a phone, without changing how rows look. */
+.td-row-main { padding-block: 0.6rem; margin-block: -0.6rem; }
+.task-line, .sched-chip, .gm-preset { min-height: max(40px, 2.5rem); }

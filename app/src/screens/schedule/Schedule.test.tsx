@@ -91,7 +91,7 @@ describe('الجدول', () => {
     expect(screen.getByText(/هيتلغى حصة واحدة/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'احفظ الأجازة' }))
     expect(repos.groups.all()[0].exceptions['2026-11-28']).toEqual({ type: 'cancel', by: 'teacher' })
-    expect(repos.profileNow().daysOff).toEqual([{ from: '2026-11-28', to: '2026-11-30' }])
+    expect(repos.profileNow().daysOff).toEqual([{ from: '2026-11-28', to: '2026-11-30', undo: { [repos.groups.all()[0].id]: { '2026-11-28': null } } }])
     const wa = decodeURIComponent(screen.getByRole('link', { name: 'ابعت على واتساب' }).getAttribute('href')!)
     expect(wa).toContain('wa.me/2')
     expect(wa).toContain('عندي أجازة')

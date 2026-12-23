@@ -1,10 +1,76 @@
 import { commitmentsOn, withJobDaysOff, type Commitment, type CommitmentKind, type CommitmentOccurrence, type Span } from './commitment'
 import { sessionId, type Session } from './attendance'
 import type { Interval, WorkDays } from './freeTime'
-import { addDays, occurrencesOn, time12, weekdayOf, WEEKDAY_NAMES, type Group, type Occurrence, type Weekday } from './schedule'
+import { addDays, occurrencesOn, time12, weekdayOf, WEEKDAY_NAMES, type Group, type GroupException, type Occurrence, type Weekday } from './schedule'
 
-/** A stretch of days off from lessons, from one date to another (both included). */
-export type DaysOff = { from: string; to: string; note?: string }
+/**
+ * A stretch of days off from lessons, from one date to another (both included).
+ * `undo`: for each group, what each changed date held before (null = nothing), so taking the أجازة off
+ * puts back only what it changed.
+ */
+export type DaysOff = { from: string; to: string; note?: string; undo?: Record<string, Record<string, GroupException | null>> }
+
+/**
+ * The lessons an أجازة from `from` to `to` takes away, and the groups' new exceptions:
+ * regular lessons and lessons moved into those days are cancelled by the teacher (so each stays owed a makeup);
+ * a makeup or trial lesson booked on those days is taken off (its missed lesson is owed again).
+ * Lessons already recorded stay as they are.
+ */
+export function planDaysOff(groups: Group[], sessions: Session[], from: string, to: string): { hit: Occurrence[]; changes: { group: Group; exceptions: Record<string, GroupException> }[]; undo: NonNullable<DaysOff['undo']> } {
+  const hit: Occurrence[] = []
+  const changes: { group: Group; exceptions: Record<string, GroupException> }[] = []
+  const undo: NonNullable<DaysOff['undo']> = {}
+  const recorded = new Set(sessions.map((x) => x.id))
+  for (const g of groups) {
+    const ex = { ...g.exceptions }
+    const before: Record<string, GroupException | null> = {}
+    const set = (key: string, next: GroupException | undefined) => {
+      if (!(key in before)) before[key] = g.exceptions[key] ?? null
+      if (next) ex[key] = next
+      else delete ex[key]
+    }
+    for (let d = from; d <= to; d = addDays(d, 1)) {
+      for (const o of occurrencesOn([g], d)) {
+        if (o.cancelledBy || recorded.has(sessionId(g.id, d))) continue
+        hit.push(o)
+        if (o.movedFrom) set(o.movedFrom, { type: 'cancel', by: 'teacher' })
+        else if (o.kind === 'regular') set(d, { type: 'cancel', by: 'teacher' })
+        else if (ex[d]?.type === 'extra') set(d, undefined)
+      }
+    }
+    if (Object.keys(before).length) {
+      changes.push({ group: g, exceptions: ex })
+      undo[g.id] = before
+    }
+  }
+  return { hit, changes, undo }
+}
+
+/** Taking an أجازة off: each date it changed goes back to what it held, unless the teacher changed it again since. */
+export function undoDaysOff(groups: Group[], sessions: Session[], x: DaysOff): { group: Group; exceptions: Record<string, GroupException> }[] {
+  const out: { group: Group; exceptions: Record<string, GroupException> }[] = []
+  for (const [groupId, dates] of Object.entries(x.undo ?? {})) {
+    const g = groups.find((y) => y.id === groupId)
+    if (!g) continue
+    const ex = { ...g.exceptions }
+    // A lesson made up since stays cancelled, or it would happen twice.
+    const madeUp = new Set(Object.values(g.exceptions).flatMap((e) => (e.type === 'extra' && e.makeupFor ? [e.makeupFor] : [])))
+    for (const s of sessions) if (s.groupId === g.id && s.makeupFor) madeUp.add(s.makeupFor)
+    let changed = false
+    for (const [key, prev] of Object.entries(dates)) {
+      const now = ex[key]
+      if (madeUp.has(key) && !(prev?.type === 'extra')) continue
+      // What the أجازة left there: a teacher's cancel, or nothing (a makeup taken off).
+      const untouched = prev?.type === 'extra' && !now ? true : now?.type === 'cancel' && now.by === 'teacher'
+      if (!untouched) continue
+      if (prev) ex[key] = prev
+      else delete ex[key]
+      changed = true
+    }
+    if (changed) out.push({ group: g, exceptions: ex })
+  }
+  return out
+}
 
 /** Something on a real date: a lesson (maybe cancelled) or a commitment. */
 export type DayItem = Interval &

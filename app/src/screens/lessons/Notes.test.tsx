@@ -89,6 +89,24 @@ describe('Lesson notes', () => {
     expect(repos.sessions.all().find((s) => s.id === `g1_${FRI}`)?.attendance.s2.status).toBe('a')
   })
 
+  it('in a group, moves on only once every present student is saved', async () => {
+    const both: Session = { ...today, attendance: { s1: { status: 'p', billable: true }, s2: { status: 'p', billable: true } } }
+    const { repos } = renderApp(`/lessons/g1/${FRI}`, { ...seed, sessions: [lastWeek, both] }, { now: NOW })
+    const omarCard = screen.getByRole('region', { name: 'ملاحظات عمر' })
+    await userEvent.click(within(omarCard).getByRole('radio', { name: 'ممتاز' }))
+    const yusufCard = screen.getByRole('region', { name: 'ملاحظات يوسف' })
+    await userEvent.click(within(yusufCard).getByRole('radio', { name: 'جيد جدًا' }))
+    await userEvent.click(within(yusufCard).getByRole('button', { name: 'حفظ، والتالي: الحصة الجاية' }))
+    // Still on the recitation, with Omar's choice kept.
+    expect(screen.getByRole('tab', { name: 'التسميع' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText(/اتحفظ يوسف\. فاضل عمر/)).toBeInTheDocument()
+    await userEvent.click(within(screen.getByRole('region', { name: 'ملاحظات عمر' })).getByRole('button', { name: 'حفظ، والتالي: الحصة الجاية' }))
+    expect(screen.getByRole('tab', { name: 'الحصة الجاية' })).toHaveAttribute('aria-selected', 'true')
+    const notes = repos.sessions.all().find((x) => x.id === `g1_${FRI}`)?.notes
+    expect(notes?.s1?.rating).toBe('very_good')
+    expect(notes?.s2?.rating).toBe('excellent')
+  })
+
   it('adds a review range across surahs', async () => {
     const { repos } = renderApp(`/lessons/g1/${FRI}`, seed, { now: NOW })
     const card = screen.getByRole('region', { name: 'ملاحظات يوسف' })

@@ -18,7 +18,11 @@ export function CelebrationsTab() {
   const [tryAs, setTryAs] = useState<PlayStyle>('kid')
   const fb = useFeedback(tryAs)
   const save = (next: CelebSettings) => repos.profile.patch({ celebrations: next })
-  const setEvent = (id: CelebEvent, p: CelebEventSettings) => save({ ...settings, events: { ...settings.events, [id]: { ...settings.events?.[id], ...p } } })
+  // Firestore refuses undefined inside a field: a setting put back to its default is left out, not set to undefined.
+  const setEvent = (id: CelebEvent, p: CelebEventSettings) => {
+    const ev = Object.fromEntries(Object.entries({ ...settings.events?.[id], ...p }).filter(([, v]) => v !== undefined)) as CelebEventSettings
+    save({ ...settings, events: { ...settings.events, [id]: ev } })
+  }
 
   return (
     <div className="cel">

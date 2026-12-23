@@ -25,7 +25,7 @@ export function NewStudent() {
   const { items: students } = useStudents()
   const { items: commitments } = useCommitments()
   const { profile } = useProfile()
-  const { today } = useClock()
+  const { today, nowTime } = useClock()
   const goBack = useGoBack('/students')
 
   const [name, setName] = useState('')
@@ -117,7 +117,7 @@ export function NewStudent() {
       id,
       name: input.name,
       phone: input.guardianPhone ? whatsappNumber(input.guardianPhone, input.timeZone, DEFAULT_TIME_ZONE) : null,
-      first: slots.length ? firstLesson(slots, startDate < today ? today : startDate) : undefined,
+      first: slots.length ? (startDate > today ? firstLesson(slots, startDate) : firstLesson(slots, today, nowTime)) : undefined,
       slots,
       tz: input.timeZone,
       link: meetingUrl(input.meetingLink) ?? undefined,

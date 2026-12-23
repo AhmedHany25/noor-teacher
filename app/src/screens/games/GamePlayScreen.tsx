@@ -93,6 +93,8 @@ export function GameSeriesScreen() {
   }, [round, gamesParam, random])
   const [step, setStep] = useState(0)
   const [played, setPlayed] = useState<Played[]>([])
+  // When this series started: its points count only games saved from then on.
+  const [startedAt] = useState(() => Date.now())
 
   const current = order[step]
   const session = useMemo(
@@ -194,7 +196,7 @@ export function GameSeriesScreen() {
             الألعاب
           </Link>
         </div>
-        {base.student && played.length > 0 && <RewardNews studentId={base.student.id} name={base.student.name} count={played.length} />}
+        {base.student && played.length > 0 && <RewardNews studentId={base.student.id} name={base.student.name} count={played.length} since={startedAt} />}
       </section>
     </>
   )

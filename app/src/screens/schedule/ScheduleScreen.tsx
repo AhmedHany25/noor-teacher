@@ -5,12 +5,12 @@ import { PageHeader } from '../../components/PageHeader'
 import { useAllStudents, useCommitments, useData, useGroups, useProfile, useSessions } from '../../data/data'
 import { useMissedLessons } from '../../data/useMissed'
 import { useReleaseTimes } from '../../data/useReleaseTimes'
-import { STATUS_TEXT, cancelLesson, lessonStatus, quickRecord, restoreLesson, sessionId, type AttendanceStatus, type Session } from '../../domain/attendance'
+import { STATUS_TEXT, lessonStatus, quickRecord, sessionId, type AttendanceStatus, type Session } from '../../domain/attendance'
 import { COMMITMENT_KINDS, withJobDaysOff, type CommitmentKind } from '../../domain/commitment'
 import { DEFAULT_TIME_ZONE } from '../../domain/countries'
-import { datedDay, owedLessons, type DatedDay, type DayItem, type DaysOff, type OwedLesson } from '../../domain/dayPlan'
+import { datedDay, owedLessons, planDaysOff, undoDaysOff, type DatedDay, type DayItem, type DaysOff, type OwedLesson } from '../../domain/dayPlan'
 import { hhmm, weekSchedule } from '../../domain/freeTime'
-import { WEEKDAY_NAMES, addDays, addMonths, groupTitle, monthGrid, monthLabel, occurrencesOn, time12, weekDates, weekdayOf, type Group, type Occurrence } from '../../domain/schedule'
+import { WEEKDAY_NAMES, addDays, addMonths, groupTitle, monthGrid, monthLabel, time12, weekDates, weekdayOf, type Group, type Occurrence } from '../../domain/schedule'
 import { whatsappNumber, type Student } from '../../domain/student'
 import { releaseTimes, stoppedHolders } from '../../domain/studentExit'
 import { useClock } from '../../lib/clock'
@@ -385,7 +385,7 @@ export function ScheduleScreen() {
             {sheet === 'hours' && (
               <>
                 <WorkSettings />
-                <DaysOffList list={daysOff} groups={groups} />
+                <DaysOffList list={daysOff} groups={groups} sessions={sessions} />
               </>
             )}
             {sheet === 'groups' && <GroupsList groups={groups} students={students} today={today} />}
@@ -528,22 +528,16 @@ function DaysOffForm({ groups, students, sessions, today, list }: { groups: Grou
   const [note, setNote] = useState('')
   const [done, setDone] = useState<{ from: string; to: string; ids: string[] }>()
   const ok = !!from && !!to && from <= to
-  const dates: string[] = []
-  if (ok) for (let d = from; d <= to && dates.length < 62; d = addDays(d, 1)) dates.push(d)
-  const hit = dates.flatMap((d) => occurrencesOn(groups, d).filter((o) => !o.cancelledBy && !o.movedFrom && o.kind === 'regular' && !sessions.some((x) => x.id === sessionId(o.groupId, d))))
+  // At most two months at a time.
+  const last = ok && to > addDays(from, 61) ? addDays(from, 61) : to
+  const plan = useMemo(() => (ok ? planDaysOff(groups, sessions, from, last) : { hit: [], changes: [], undo: {} }), [ok, groups, sessions, from, last])
+  const hit = plan.hit
 
   function save() {
-    for (const g of groups) {
-      const mine = hit.filter((o) => o.groupId === g.id)
-      if (!mine.length) continue
-      let next = g
-      for (const o of mine) next = { ...next, exceptions: cancelLesson(next, o.date, 'teacher') }
-      const { id: _id, ...rest } = next
-      repos.groups.update(g.id, rest)
-    }
-    repos.profile.patch({ daysOff: [...list, { from, to, ...(note.trim() ? { note: note.trim() } : {}) }] })
+    for (const { group, exceptions } of plan.changes) repos.groups.update(group.id, groupInputOf(group, exceptions))
+    repos.profile.patch({ daysOff: [...list, { from, to: last, ...(note.trim() ? { note: note.trim() } : {}), ...(Object.keys(plan.undo).length ? { undo: plan.undo } : {}) }] })
     const ids = [...new Set(hit.flatMap((o) => groups.find((g) => g.id === o.groupId)?.studentIds ?? []))]
-    setDone({ from, to, ids })
+    setDone({ from, to: last, ids })
     notify(hit.length ? `اتسجلت الأجازة، واتلغى ${lessonsWord(hit.length)} مستنيين تعويض` : 'اتسجلت الأجازة')
   }
 
@@ -607,19 +601,18 @@ function DaysOffForm({ groups, students, sessions, today, list }: { groups: Grou
   )
 }
 
-/** The أجازات saved: taking one off brings back the lessons it cancelled. */
-function DaysOffList({ list, groups }: { list: DaysOff[]; groups: Group[] }) {
+/** A group with new exceptions, ready to save. */
+function groupInputOf(g: Group, exceptions: Group['exceptions']) {
+  const { id: _id, ...rest } = g
+  return { ...rest, exceptions }
+}
+
+/** The أجازات saved: taking one off brings back only what it changed. */
+function DaysOffList({ list, groups, sessions }: { list: DaysOff[]; groups: Group[]; sessions: Session[] }) {
   const { repos, notify } = useData()
   if (!list.length) return null
   function remove(x: DaysOff) {
-    for (const g of groups) {
-      let next = g
-      for (const [d, e] of Object.entries(g.exceptions)) if (d >= x.from && d <= x.to && e.type === 'cancel' && e.by === 'teacher') next = { ...next, exceptions: restoreLesson(next, d) }
-      if (next !== g) {
-        const { id: _id, ...rest } = next
-        repos.groups.update(g.id, rest)
-      }
-    }
+    for (const { group, exceptions } of undoDaysOff(groups, sessions, x)) repos.groups.update(group.id, groupInputOf(group, exceptions))
     repos.profile.patch({ daysOff: list.filter((y) => y !== x) })
     notify('اتشالت الأجازة ورجعت حصصها')
   }
