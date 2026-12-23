@@ -10,7 +10,7 @@ import { COMMITMENT_KINDS, withJobDaysOff, type CommitmentKind } from '../../dom
 import { DEFAULT_TIME_ZONE } from '../../domain/countries'
 import { datedDay, owedLessons, planDaysOff, undoDaysOff, type DatedDay, type DayItem, type DaysOff, type OwedLesson } from '../../domain/dayPlan'
 import { hhmm, weekSchedule } from '../../domain/freeTime'
-import { WEEKDAY_NAMES, addDays, addMonths, groupTitle, monthGrid, monthLabel, time12, weekDates, weekdayOf, type Group, type Occurrence } from '../../domain/schedule'
+import { WEEKDAY_NAMES, addDays, addMonths, asOn, groupTitle, membersOn, monthGrid, monthLabel, time12, weekDates, weekdayOf, type Group, type Occurrence } from '../../domain/schedule'
 import { whatsappNumber, type Student } from '../../domain/student'
 import { releaseTimes, stoppedHolders } from '../../domain/studentExit'
 import { useClock } from '../../lib/clock'
@@ -71,9 +71,9 @@ export function ScheduleScreen() {
   if (loading || l2 || l3) return null
 
   const groupOf = (id: string) => groups.find((g) => g.id === id)
-  const titleOf = (gid: string) => {
+  const titleOf = (gid: string, date?: string) => {
     const g = groupOf(gid)
-    return g ? groupTitle(g, students) : 'حلقة محذوفة'
+    return g ? groupTitle(date ? asOn(g, date) : g, students) : 'حلقة محذوفة'
   }
   const sessionOf = (o: Pick<Occurrence, 'groupId' | 'date'>) => sessions.find((x) => x.id === sessionId(o.groupId, o.date))
   const shows = (x: DayItem) => (x.type === 'lesson' ? !hidden.includes('lessons') : !hidden.includes(x.kind))
@@ -99,7 +99,7 @@ export function ScheduleScreen() {
     if (!g) return
     const id = sessionId(o.groupId, o.date)
     repos.sessions.put(id, quickRecord(o, g, status, sessionOf(o), stamp()))
-    notify(`${groupTitle(g, students)}: ${STATUS_TEXT[status]}، اتحفظت`)
+    notify(`${groupTitle(asOn(g, o.date), students)}: ${STATUS_TEXT[status]}، اتحفظت`)
   }
 
   /** The nearest free time from now that fits a lesson this long. */
@@ -149,11 +149,11 @@ export function ScheduleScreen() {
     return (
       <li key={`${o.groupId}-${o.time}`} className={['sched-row', 'sk-lesson', x.cancelled ? 'is-cancelled' : '', x.clash ? 'is-clash' : ''].join(' ')}>
         <Link to={`/lessons/${o.groupId}/${o.date}`}>
-          <b>{titleOf(o.groupId)}</b>
+          <b>{titleOf(o.groupId, o.date)}</b>
           <small>{note}</small>
         </Link>
         {due && !compact && (
-          <div className="sched-att" role="group" aria-label={`حضور ${titleOf(o.groupId)}`}>
+          <div className="sched-att" role="group" aria-label={`حضور ${titleOf(o.groupId, o.date)}`}>
             {(['p', 'a', 'e'] as const).map((k) => (
               <button key={k} type="button" className="btn btn-quiet" onClick={() => record(o, k)}>
                 {STATUS_TEXT[k]}
@@ -271,12 +271,12 @@ export function ScheduleScreen() {
             {missed.map((o) => (
               <li key={`${o.groupId}-${o.date}-${o.time}`} className="sched-row sk-lesson">
                 <Link to={`/lessons/${o.groupId}/${o.date}`}>
-                  <b>{titleOf(o.groupId)}</b>
+                  <b>{titleOf(o.groupId, o.date)}</b>
                   <small>
                     {longDate(o.date)}، {time12(o.time)}
                   </small>
                 </Link>
-                <div className="sched-att" role="group" aria-label={`حضور ${titleOf(o.groupId)}`}>
+                <div className="sched-att" role="group" aria-label={`حضور ${titleOf(o.groupId, o.date)}`}>
                   {(['p', 'a', 'e'] as const).map((k) => (
                     <button key={k} type="button" className="btn btn-quiet" onClick={() => record(o, k)}>
                       {STATUS_TEXT[k]}
@@ -448,7 +448,7 @@ function WeekGrid({
   nowTime: string
   shows: (x: DayItem) => boolean
   showFree: boolean
-  titleOf: (g: string) => string
+  titleOf: (g: string, date?: string) => string
   onDay: (d: string) => void
 }) {
   const all = plans.flatMap((d) => d.items.filter(shows))
@@ -496,9 +496,9 @@ function WeekGrid({
                   to={`/lessons/${x.occ.groupId}/${d.date}`}
                   className={`wg-item sk-lesson${x.cancelled ? ' is-cancelled' : ''}${x.clash ? ' is-clash' : ''}${x.occ.kind !== 'regular' ? ' is-extra' : ''}`}
                   style={pos(x.from, x.to)}
-                  aria-label={`${titleOf(x.occ.groupId)} ${time12(x.occ.time)}${x.cancelled ? '، اتلغت' : ''}`}
+                  aria-label={`${titleOf(x.occ.groupId, x.occ.date)} ${time12(x.occ.time)}${x.cancelled ? '، اتلغت' : ''}`}
                 >
-                  <b>{titleOf(x.occ.groupId).split(' ')[0]}</b>
+                  <b>{titleOf(x.occ.groupId, x.occ.date).split(' ')[0]}</b>
                   {x.to - x.from >= 45 && <small>{clock(x.from).replace(/ [صم]$/, '')}</small>}
                 </Link>
               ) : (
@@ -571,7 +571,7 @@ function DaysOffForm({ groups, students, sessions, today, list }: { groups: Grou
   function save() {
     for (const { group, exceptions } of plan.changes) repos.groups.update(group.id, groupInputOf(group, exceptions))
     repos.profile.patch({ daysOff: [...list, { from, to: last, ...(note.trim() ? { note: note.trim() } : {}), ...(Object.keys(plan.undo).length ? { undo: plan.undo } : {}) }] })
-    const ids = [...new Set(hit.flatMap((o) => groups.find((g) => g.id === o.groupId)?.studentIds ?? []))]
+    const ids = [...new Set(hit.flatMap((o) => { const g = groups.find((x) => x.id === o.groupId); return g ? membersOn(g, o.date) : [] }))]
     setDone({ from, to: last, ids })
     notify(hit.length ? `اتسجلت الأجازة، واتلغى ${lessonsWord(hit.length)} مستنيين تعويض` : 'اتسجلت الأجازة')
   }

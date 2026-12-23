@@ -36,6 +36,8 @@ function seed() {
     academyId: i % 2 ? 'a2' : 'a1',
     status: 'active',
     createdAt: 1,
+    // يوسف and آدم are brothers, to try a swap.
+    ...(i === 0 || i === 4 ? { familyId: 'demo-family' } : {}),
     task: {
       date: iso(today),
       memorize: { from: { s: 78, a: 11 + i * 3 }, to: { s: 78, a: 15 + i * 3 } },

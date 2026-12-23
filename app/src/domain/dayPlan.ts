@@ -1,7 +1,7 @@
 import { commitmentsOn, withJobDaysOff, type Commitment, type CommitmentKind, type CommitmentOccurrence, type Span } from './commitment'
 import { sessionId, type Session } from './attendance'
 import type { Interval, WorkDays } from './freeTime'
-import { addDays, occurrencesOn, time12, weekdayOf, WEEKDAY_NAMES, type Group, type GroupException, type Occurrence, type Weekday } from './schedule'
+import { addDays, inLesson, occurrencesOn, time12, weekdayOf, WEEKDAY_NAMES, type Group, type GroupException, type Occurrence, type Weekday } from './schedule'
 
 /**
  * A stretch of days off from lessons, from one date to another (both included).
@@ -181,13 +181,14 @@ export function owedLessons(groups: Group[], sessions: Session[], today: string,
 
 /** The student's next lesson from now: not cancelled, not recorded yet, looking up to two weeks ahead. */
 export function nextLessonOf(groups: Group[], sessions: Session[], studentId: string, today: string, nowTime: string): Occurrence | undefined {
-  const mine = groups.filter((g) => g.studentIds.includes(studentId))
+  // Every group: on a swap day the student may be in a brother's or sister's lesson.
+  const mine = groups.filter((g) => g.studentIds.includes(studentId) || Object.values(g.swaps ?? {}).some((w) => w.to === studentId))
   if (!mine.length) return undefined
   const done = new Set(sessions.filter((x) => x.attendance[studentId]).map((x) => x.id))
   for (let i = 0; i <= 14; i++) {
     const date = addDays(today, i)
     const found = occurrencesOn(mine, date)
-      .filter((o) => !o.cancelledBy && !done.has(sessionId(o.groupId, o.date)) && (i > 0 || o.time >= nowTime.slice(0, 5) || minutesLeft(o, nowTime) > 0))
+      .filter((o) => inLesson(mine, o, studentId) && !o.cancelledBy && !done.has(sessionId(o.groupId, o.date)) && (i > 0 || o.time >= nowTime.slice(0, 5) || minutesLeft(o, nowTime) > 0))
       .sort((a, b) => a.time.localeCompare(b.time))[0]
     if (found) return found
   }

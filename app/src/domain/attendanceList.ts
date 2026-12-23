@@ -1,5 +1,5 @@
 import { lessonStatus, sessionId, type Session } from './attendance'
-import { addDays, occurrencesOn, weekStart, type Group, type Occurrence } from './schedule'
+import { addDays, membersOn, occurrencesOn, weekStart, type Group, type Occurrence } from './schedule'
 import type { Student } from './student'
 
 export type LessonState = 'none' | 'upcoming' | 'p' | 'a' | 'e' | 'mixed' | 'cancelled'
@@ -67,9 +67,9 @@ export function filterLessons(list: ListedLesson[], groups: Group[], students: S
     const g = groups.find((x) => x.id === o.groupId)
     if (!g) return false
     if (f.state && state !== f.state) return false
-    if (f.studentId && !g.studentIds.includes(f.studentId)) return false
+    if (f.studentId && !membersOn(g, o.date).includes(f.studentId)) return false
     if (f.payer) {
-      const members = g.studentIds.map((id) => students.find((s) => s.id === id)).filter((s): s is Student => !!s)
+      const members = membersOn(g, o.date).map((id) => students.find((s) => s.id === id)).filter((s): s is Student => !!s)
       const match = members.some((s) => (f.payer === 'private' ? !s.academyId : s.academyId === f.payer))
       if (!match) return false
     }
@@ -91,7 +91,7 @@ export function attendanceByStudent(list: ListedLesson[], groups: Group[], stude
   for (const { o, session, state } of list) {
     if (state === 'cancelled' || state === 'upcoming') continue
     const g = groups.find((x) => x.id === o.groupId)
-    for (const sid of g?.studentIds ?? []) {
+    for (const sid of g ? membersOn(g, o.date) : []) {
       const s = students.find((x) => x.id === sid)
       if (!s) continue
       const row = rows.get(sid) ?? { studentId: sid, name: s.name, p: 0, a: 0, e: 0, none: 0 }

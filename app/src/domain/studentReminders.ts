@@ -1,6 +1,6 @@
 import type { Academy } from './academy'
 import { countryOf } from './countries'
-import { WEEKDAY_NAMES, addDays, occurrencesOn, studentLocalTime, time12, weekdayOf, type Group } from './schedule'
+import { WEEKDAY_NAMES, addDays, membersOn, occurrencesOn, studentLocalTime, time12, weekdayOf, type Group } from './schedule'
 import { meetingUrl, type Student } from './student'
 
 /** A reminder the teacher should send a student's family before a lesson. */
@@ -42,7 +42,7 @@ export function studentRemindersFor(input: { today: string; groups: Group[]; stu
       if (o.cancelledBy) continue
       const g = groups.find((x) => x.id === o.groupId)
       if (!g) continue
-      for (const sid of g.studentIds) {
+      for (const sid of membersOn(g, date)) {
         const s = students.find((x) => x.id === sid)
         if (!s || s.status !== 'active') continue
         const hours = remindHoursFor(s, academies, privateHours)

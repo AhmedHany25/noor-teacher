@@ -12,7 +12,7 @@ import { COUNTRIES } from '../../domain/countries'
 import { OPEN_PAUSE, pauseTimes, resumeTimes } from '../../domain/studentExit'
 import { addDays } from '../../domain/schedule'
 import { longDate } from '../../lib/format'
-import { PAY_MODE_LABELS, STATUS_LABELS, validateStudent, type PayMode, type Student, type StudentErrors, type StudentInput, type StudentStatus } from '../../domain/student'
+import { PAY_MODE_LABELS, STATUS_LABELS, familyChanges, siblingsOf, validateStudent, type PayMode, type Student, type StudentErrors, type StudentInput, type StudentStatus } from '../../domain/student'
 
 type Draft = {
   name: string
@@ -110,6 +110,12 @@ function StudentForm({ student }: { student?: Student }) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(student))
   const [errors, setErrors] = useState<StudentErrors>({})
   const [pauseError, setPauseError] = useState('')
+  const { items: everyone } = useStudents()
+  const others = everyone.filter((x) => x.id !== student?.id && x.status !== 'left' && !x.deletedAt)
+  // The saved siblings until the teacher changes them (the list may still be loading when the form opens).
+  const [picked, setPicked] = useState<string[] | null>(null)
+  const family = picked ?? (student ? siblingsOf(student, everyone).map((x) => x.id) : [])
+  const toggleSibling = (id: string) => setPicked(family.includes(id) ? family.filter((x) => x !== id) : [...family, id])
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const payers = academies.filter((a) => !a.archived || a.id === student?.academyId)
@@ -162,6 +168,7 @@ function StudentForm({ student }: { student?: Student }) {
           openingLessons: n ? { count: n, date: student.openingLessons?.date ?? today, minutes: n * duration } : undefined,
         })
       }
+      if (picked) for (const c of familyChanges(student, picked, everyone, crypto.randomUUID())) repos.students.patch(c.id, { familyId: c.familyId })
       notify(applyStatus(student))
     } else {
       repos.students.create(input)
@@ -296,6 +303,20 @@ function StudentForm({ student }: { student?: Student }) {
           </div>
         )}
       </fieldset>
+
+      {student && others.length > 0 && (
+        <fieldset className="field">
+          <legend>إخواته</legend>
+          <p className="field-hint">لو أخ دخل مكان أخوه في حصة، تبدّلهم من الحصة نفسها بدوسة.</p>
+          <div className="chip-row">
+            {others.map((x) => (
+              <button key={x.id} type="button" className="chip" aria-pressed={family.includes(x.id)} onClick={() => toggleSibling(x.id)}>
+                {x.name}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <details className="more" open={showMore} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
         <summary>تفاصيل إضافية</summary>

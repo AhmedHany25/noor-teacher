@@ -27,6 +27,8 @@ export type Student = {
   /** Stopped: since when, and until when (the day back); no `pausedUntil` = for a time not set. */
   pausedAt?: string
   pausedUntil?: string
+  /** Brothers and sisters share one id, so one can come in another's place. */
+  familyId?: string
   createdAt: number
   /** Private students only: start of the current unpaid batch (see Academy.trackFrom). */
   trackFrom?: string
@@ -181,4 +183,36 @@ export type PlayStyle = 'kid' | 'big'
 export function playStyleOf(st?: { playStyle?: PlayStyle; age?: number }): PlayStyle {
   if (st?.playStyle) return st.playStyle
   return st?.age !== undefined && st.age < 10 ? 'kid' : 'big'
+}
+
+/** The student's brothers and sisters still taking lessons. */
+export function siblingsOf(s: Pick<Student, 'id' | 'familyId'>, students: Student[]): Student[] {
+  if (!s.familyId) return []
+  return students.filter((x) => x.id !== s.id && x.familyId === s.familyId && !x.deletedAt && x.status !== 'left')
+}
+
+/**
+ * Saving a student's brothers and sisters: the family ids to write so they all share one.
+ * Chosen siblings join the family (with their own families, if they had one); siblings left out leave it.
+ */
+export function familyChanges(s: Pick<Student, 'id' | 'familyId'>, chosen: string[], students: Pick<Student, 'id' | 'familyId'>[], newId: string): { id: string; familyId: string | undefined }[] {
+  const before = new Set(s.familyId ? students.filter((x) => x.id !== s.id && x.familyId === s.familyId).map((x) => x.id) : [])
+  const want = new Set(chosen.filter((id) => id !== s.id))
+  const out = new Map<string, string | undefined>()
+  if (!want.size) {
+    if (s.familyId) out.set(s.id, undefined)
+    // One left alone is no family.
+    if (before.size === 1) for (const id of before) out.set(id, undefined)
+  } else {
+    const fid = s.familyId ?? students.find((x) => want.has(x.id) && x.familyId)?.familyId ?? newId
+    if (s.familyId !== fid) out.set(s.id, fid)
+    const joining = new Set(students.filter((x) => want.has(x.id)).map((x) => x.familyId).filter((f): f is string => !!f && f !== fid))
+    for (const x of students) {
+      if (x.id === s.id) continue
+      if (want.has(x.id) || (x.familyId && joining.has(x.familyId))) {
+        if (x.familyId !== fid) out.set(x.id, fid)
+      } else if (before.has(x.id)) out.set(x.id, undefined)
+    }
+  }
+  return [...out].map(([id, familyId]) => ({ id, familyId }))
 }

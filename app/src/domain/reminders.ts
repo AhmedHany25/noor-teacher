@@ -1,7 +1,7 @@
 import { COMMITMENT_KINDS, commitmentsOn, type Commitment } from './commitment'
 import type { Academy } from './academy'
 import { sessionId, type Session } from './attendance'
-import { groupTitle, occurrencesOn, time12, type Group } from './schedule'
+import { asOn, groupTitle, occurrencesOn, time12, type Group } from './schedule'
 import { studentRemindersFor } from './studentReminders'
 import type { Student } from './student'
 
@@ -73,7 +73,7 @@ export function dueReminders(input: {
   const lessons = occurrencesOn(groups, today).filter((o) => !o.cancelledBy)
   const title = (groupId: string) => {
     const g = groups.find((x) => x.id === groupId)
-    return g ? groupTitle(g, students) : ''
+    return g ? groupTitle(asOn(g, today), students) : ''
   }
   const out: Reminder[] = []
 

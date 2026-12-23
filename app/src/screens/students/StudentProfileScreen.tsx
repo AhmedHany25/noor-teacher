@@ -20,7 +20,7 @@ import { surahName } from '../../domain/quran'
 import { pauseText } from '../../domain/studentExit'
 import { wholeSurah } from '../../domain/gamePlaces'
 import { cumulativeLevel, gradeOf, levelRating, mistakesWord, monthLessons } from '../../domain/ratings'
-import { addDays, monthLabel, scheduleText } from '../../domain/schedule'
+import { addDays, inLesson, monthLabel, scheduleText } from '../../domain/schedule'
 import { meetingUrl, PAY_MODE_LABELS, STATUS_LABELS, whatsappNumber, type Student } from '../../domain/student'
 import { groupEnded } from '../../domain/studentExit'
 import { useClock } from '../../lib/clock'
@@ -314,9 +314,8 @@ function LessonsTab({ student, month, onMonth, today }: { student: Student; mont
   const { items: groups } = useGroups()
   const { items: sessions } = useSessions()
   const lessons = monthLessons(groups, sessions, student.id, month, monthSize(student, groups, today))
-  const mine = groups.filter((g) => g.studentIds.includes(student.id)).map((g) => g.id)
   const recorded = sessions.filter((x) => x.date.startsWith(month) && (x.attendance[student.id] || x.notes?.[student.id]))
-  const owed = owedLessons(groups, sessions, today, 120, 0).filter((o) => o.date.startsWith(month) && mine.includes(o.groupId) && !recorded.some((x) => x.groupId === o.groupId && x.date === o.date))
+  const owed = owedLessons(groups, sessions, today, 120, 0).filter((o) => o.date.startsWith(month) && inLesson(groups, o, student.id) && !recorded.some((x) => x.groupId === o.groupId && x.date === o.date))
   const rows = [
     ...recorded.map((x) => ({ key: x.id, date: x.date, session: x, owed: undefined })),
     ...owed.map((o) => ({ key: `${o.groupId}_${o.date}`, date: o.date, session: undefined, owed: o })),

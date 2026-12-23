@@ -1,7 +1,7 @@
 import type { Academy } from './academy'
 import { sessionId } from './attendance'
 import { billableKeyed, countsKind, paidThrough, payerBatch, payerKey, payRule, studentCycles, type DuesInput, type Payment, type UnpaidLesson } from './dues'
-import { addDays, occurrencesOn, type Group } from './schedule'
+import { addDays, membersOn, occurrencesOn, type Group } from './schedule'
 import type { Student } from './student'
 
 /*
@@ -358,7 +358,7 @@ export function monthAccount(input: LedgerInput & { month: string; nowTime: stri
     if (recorded.has(sessionId(o.groupId, o.date))) continue
     const g = groups.find((y) => y.id === o.groupId)
     if (!g || !countsKind(o.kind, g)) continue
-    for (const id of g.studentIds) {
+    for (const id of membersOn(g, o.date)) {
       const s = byId.get(id)
       if (!s || s.deletedAt || s.status === 'left') continue
       const l = line(s, o.groupId, o.date, o.time, o.durationMin)

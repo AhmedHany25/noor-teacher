@@ -8,7 +8,7 @@ import { DEFAULT_TIME_ZONE } from '../../domain/countries'
 import { nextLessonOf, owedLessons, whenText } from '../../domain/dayPlan'
 import { monthSize } from '../../domain/dues'
 import { missingTasks } from '../../domain/notes'
-import { addDays } from '../../domain/schedule'
+import { addDays, inLesson } from '../../domain/schedule'
 import { monthLessons } from '../../domain/ratings'
 import { normalizeArabic, whatsappNumber, type Student } from '../../domain/student'
 import { useClock } from '../../lib/clock'
@@ -139,9 +139,8 @@ export function StudentsScreen() {
               {shown.map((s) => {
                 const wa = s.guardianPhone ? whatsappNumber(s.guardianPhone, s.timeZone, DEFAULT_TIME_ZONE) : null
                 const next = s.status === 'active' ? nextLessonOf(groups, sessions, s.id, today, nowTime) : undefined
-                const mine = groups.filter((g) => g.studentIds.includes(s.id)).map((g) => g.id)
-                const unrecorded = s.status === 'active' && missed.some((o) => mine.includes(o.groupId))
-                const makeup = s.status === 'active' && owed.some((o) => mine.includes(o.groupId) && o.why === 'teacher' && !o.noMakeup)
+                const unrecorded = s.status === 'active' && missed.some((o) => inLesson(groups, o, s.id))
+                const makeup = s.status === 'active' && owed.some((o) => inLesson(groups, o, s.id) && o.why === 'teacher' && !o.noMakeup)
                 const m = s.status === 'active' ? monthLessons(groups, sessions, s.id, month, monthSize(s, groups, today)) : undefined
                 return (
                   <li key={s.id} className="stu-row">

@@ -18,8 +18,8 @@ import {
   type Session,
   type StudentAttendance,
 } from '../../domain/attendance'
-import { addDays, groupTitle, occurrencesOn, time12, type CancelledBy, type Group, type GroupException, type Occurrence } from '../../domain/schedule'
-import type { Student } from '../../domain/student'
+import { addDays, lessonTitle, membersOn, nextOwnLesson, occurrencesOn, time12, withSwap, type CancelledBy, type Group, type GroupException, type Occurrence } from '../../domain/schedule'
+import { siblingsOf, type Student } from '../../domain/student'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
 
@@ -85,8 +85,9 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
   const { repos, notify } = useData()
   const { today } = useClock()
   const upcoming = lesson.date > today
-  const title = groupTitle(group, students)
-  const people = group.studentIds.map((id) => students.find((s) => s.id === id) ?? { id, name: 'طالب محذوف' })
+  const { items: groups } = useGroups()
+  const title = lessonTitle(group, lesson.date, students)
+  const people = membersOn(group, lesson.date).map((id) => students.find((s) => s.id === id) ?? { id, name: 'طالب محذوف' })
   const present = people.filter((p) => session?.attendance[p.id]?.status === 'p')
   const recorded = people.filter((p) => session?.attendance[p.id])
 
@@ -111,7 +112,12 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
     if (present.every((p) => ids.includes(p.id))) goStep(to)
     else setSavedIn({ step: from, ids })
   }
-  const [sheet, setSheet] = useState<'none' | 'menu' | 'cancel' | 'move'>('none')
+  const [sheet, setSheet] = useState<'none' | 'menu' | 'cancel' | 'move' | 'swap' | 'swapBack'>('none')
+  // A brother or sister in the student's place: only for a one-student lesson not recorded yet.
+  const owner = group.studentIds.length === 1 ? students.find((s) => s.id === group.studentIds[0]) : undefined
+  const siblings = owner ? siblingsOf(owner, students).filter((s) => s.status === 'active') : []
+  const canSwap = !!owner && siblings.length > 0 && !lesson.swap && !session && !lesson.cancelledBy
+  const [swapBack, setSwapBack] = useState<{ occ: Occurrence; sibling: Student } | null>(null)
   const [toDate, setToDate] = useState(addDays(lesson.date, 1))
   const [toTime, setToTime] = useState(lesson.time)
 
@@ -181,6 +187,30 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
     goBack()
   }
 
+  function swapWith(sibling: Student) {
+    if (!owner) return
+    repos.groups.patch(group.id, { swaps: withSwap(group, lesson.date, { from: owner.id, to: sibling.id }) })
+    notify(`الحصة دي بقت لـ${sibling.name}`)
+    const back = nextOwnLesson(groups, new Set(sessions.map((x) => x.id)), sibling.id, lesson)
+    if (back) {
+      setSwapBack({ occ: back, sibling })
+      setSheet('swapBack')
+    } else setSheet('none')
+  }
+
+  function swapBackYes() {
+    const g = swapBack && groups.find((x) => x.id === swapBack.occ.groupId)
+    if (!g || !owner || !swapBack) return
+    repos.groups.patch(g.id, { swaps: withSwap(g, swapBack.occ.date, { from: swapBack.sibling.id, to: owner.id }) })
+    notify(`${owner.name} هياخد حصة ${swapBack.sibling.name} يوم ${longDate(swapBack.occ.date)}`)
+    setSheet('none')
+  }
+
+  function unswap() {
+    repos.groups.patch(group.id, { swaps: withSwap(group, lesson.date, undefined) })
+    notify('رجعت الحصة لصاحبها')
+  }
+
   function restore(date: string) {
     repos.groups.update(group.id, groupInput(group, restoreLesson(group, date)))
     notify('رجعت الحصة لموعدها')
@@ -241,6 +271,26 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
         </section>
       ) : (
         <>
+          {lesson.swap && (
+            <section className="banner">
+              <p>
+                في الحصة دي <strong>{students.find((s) => s.id === lesson.swap!.to)?.name}</strong> داخل مكان {students.find((s) => s.id === lesson.swap!.from)?.name}.
+              </p>
+              {!session && (
+                <button type="button" className="btn btn-quiet" onClick={unswap}>
+                  رجّعها لـ{students.find((s) => s.id === lesson.swap!.from)?.name}
+                </button>
+              )}
+            </section>
+          )}
+          {canSwap && step === 0 && (
+            <p className="swap-hint">
+              مش {owner!.name} اللي داخل؟{' '}
+              <button type="button" className="link-btn" onClick={() => setSheet('swap')}>
+                بدّل بأخوه
+              </button>
+            </p>
+          )}
           {lesson.movedFrom && (
             <section className="banner">
               <p>الحصة دي منقولة من {longDate(lesson.movedFrom)}.</p>
@@ -373,7 +423,7 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
 
       {sheet !== 'none' && (
         <div className="sheet-overlay" onClick={(e) => e.target === e.currentTarget && setSheet('none')}>
-          <div className="sheet-body lesson-sheet" role="dialog" aria-label={sheet === 'move' ? 'نقل لموعد آخر' : sheet === 'cancel' ? 'إلغاء الحصة' : 'خيارات الحصة'}>
+          <div className="sheet-body lesson-sheet" role="dialog" aria-label={sheet === 'move' ? 'نقل لموعد آخر' : sheet === 'cancel' ? 'إلغاء الحصة' : sheet === 'swap' ? 'بدّل بأخوه' : sheet === 'swapBack' ? 'تبديل الحصة الجاية' : 'خيارات الحصة'}>
             {sheet === 'menu' && (
               <>
                 <h2 className="lesson-sub">الحصة</h2>
@@ -388,6 +438,11 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
                         إلغاء الحصة
                       </button>
                     </>
+                  )}
+                  {canSwap && (
+                    <button type="button" onClick={() => setSheet('swap')}>
+                      بدّل بأخوه
+                    </button>
                   )}
                   <Link to={`/groups/${group.id}`}>تعديل الحلقة (الأيام والمواعيد الأساسية)</Link>
                   {session && (
@@ -408,6 +463,37 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
                   </button>
                   <button type="button" className="btn btn-quiet" onClick={() => cancel('teacher')}>
                     ألغيتها أنا
+                  </button>
+                </div>
+              </>
+            )}
+            {sheet === 'swap' && owner && (
+              <>
+                <h2 className="lesson-sub">مين داخل مكان {owner.name}؟</h2>
+                <p className="lesson-hint">الحصة دي بس هتبقى بتاعته: حضوره ومطلوبه وفلوسها. مواعيدهم الثابتة مش هتتغيّر.</p>
+                <div className="lesson-menu">
+                  {siblings.map((s) => (
+                    <button key={s.id} type="button" onClick={() => swapWith(s)}>
+                      {s.name}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {sheet === 'swapBack' && owner && swapBack && (
+              <>
+                <h2 className="lesson-sub">
+                  {owner.name} ياخد مكان {swapBack.sibling.name} في حصته الجاية؟
+                </h2>
+                <p className="lesson-hint">
+                  حصة {swapBack.sibling.name} الجاية: {longDate(swapBack.occ.date)}، {time12(swapBack.occ.time)}. لو آه، هتبقى لـ{owner.name} وكده اتبادلوا.
+                </p>
+                <div className="lesson-two">
+                  <button type="button" className="btn btn-quiet" onClick={() => setSheet('none')}>
+                    لأ
+                  </button>
+                  <button type="button" className="btn btn-primary" onClick={swapBackYes}>
+                    آه، ياخدها
                   </button>
                 </div>
               </>

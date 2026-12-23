@@ -13,7 +13,7 @@ import {
   type LessonState,
   type Preset,
 } from '../../domain/attendanceList'
-import { groupTitle, occurrencesOn } from '../../domain/schedule'
+import { asOn, groupTitle, occurrencesOn } from '../../domain/schedule'
 import { useClock } from '../../lib/clock'
 import { longDate, toArabicDigits } from '../../lib/format'
 import { useEntryState } from '../../lib/navigation'
@@ -157,7 +157,7 @@ export function AttendanceScreen() {
                 {shown
                   .filter((x) => x.o.date === d)
                   .map(({ o, session }) => {
-                    const group = groups.find((x) => x.id === o.groupId)!
+                    const group = asOn(groups.find((x) => x.id === o.groupId)!, o.date)
                     return (
                       <LessonRow
                         key={`${o.groupId}-${o.time}`}

@@ -12,7 +12,7 @@ import { STATUS_TEXT, lessonStatus, quickRecord, sessionId, type AttendanceStatu
 import { countryOf } from '../domain/countries'
 import { lessonLink } from '../domain/student'
 import { datedDay } from '../domain/dayPlan'
-import { groupTitle, occurrencesOn, studentLocalTime, time12, type Occurrence } from '../domain/schedule'
+import { asOn, groupTitle, membersOn, occurrencesOn, studentLocalTime, time12, type Occurrence } from '../domain/schedule'
 import { DEFAULT_WORK } from './schedule/scheduleSettings'
 import { dateOf, useClock } from '../lib/clock'
 import { formatDayName, formatGregorian, formatHijri, hoursWords, toArabicDigits, untilText } from '../lib/format'
@@ -49,7 +49,8 @@ export function TodayScreen() {
   // Recorded for every student: a shared lesson with someone still missing stays on the list.
   const isDone = (o: Occurrence) => {
     const s = sessions.find((x) => x.id === sessionId(o.groupId, o.date))
-    const ids = groups.find((g) => g.id === o.groupId)?.studentIds ?? []
+    const found = groups.find((g) => g.id === o.groupId)
+    const ids = found ? membersOn(found, o.date) : []
     return !o.cancelledBy && !!s && ids.every((id) => s.attendance[id]) && !awaitsMakeup(s)
   }
   const next = active.find((o) => o.time >= nowTime && !isDone(o))
@@ -63,7 +64,8 @@ export function TodayScreen() {
   )
   // Earlier days only: today's lessons are already on screen.
   const missed = missedAll.filter((o) => o.date !== today).length
-  const groupOf = (o: Occurrence) => groups.find((g) => g.id === o.groupId)!
+  // The group as it is that day: a sibling in place of the one they replace.
+  const groupOf = (o: Occurrence) => asOn(groups.find((g) => g.id === o.groupId)!, o.date)
   const day = dateOf(today)
 
   const header = (

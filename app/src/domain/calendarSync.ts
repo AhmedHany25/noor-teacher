@@ -4,7 +4,7 @@
  */
 import type { Academy } from './academy'
 import { COMMITMENT_KINDS, commitmentsOn, type Commitment } from './commitment'
-import { addDays, groupTitle, occurrencesOn, zonedInstant, type Group } from './schedule'
+import { addDays, asOn, groupTitle, occurrencesOn, zonedInstant, type Group } from './schedule'
 import { familyReminderTitle, morningSummary, type NotifySettings } from './reminders'
 import { lessonLink, type Student } from './student'
 import { remindHoursFor, studentRemindersFor } from './studentReminders'
@@ -65,7 +65,7 @@ export function plannedEvents(
     if (kind === 'lessons') {
       for (const o of occurrencesOn(groups, date)) {
         if (o.cancelledBy) continue
-        const g = groups.find((x) => x.id === o.groupId)!
+        const g = asOn(groups.find((x) => x.id === o.groupId)!, date)
         const start = zonedInstant(date, o.time, timeZone)
         const { settings, academies = [] } = input
         const family = input.alertsCalendar
@@ -97,7 +97,7 @@ export function plannedEvents(
       if (settings?.morningOn && lessons.length && settings.morningTime < '12:00') {
         const m = morningSummary(lessons, (id) =>
           groupTitle(
-            groups.find((g) => g.id === id)!,
+            asOn(groups.find((g) => g.id === id)!, date),
             students,
           ),
         )

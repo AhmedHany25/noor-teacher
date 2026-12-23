@@ -1,5 +1,5 @@
 import type { LessonNote } from './notes'
-import { addDays, occurrencesOn, type CancelledBy, type Group, type GroupException, type LessonKind, type Occurrence } from './schedule'
+import { addDays, membersOn, occurrencesOn, type CancelledBy, type Group, type GroupException, type LessonKind, type Occurrence } from './schedule'
 
 export type AttendanceStatus = 'p' | 'a' | 'e' // present, absent, excused
 
@@ -43,7 +43,7 @@ export function quickRecord(occ: Occurrence, group: Group, status: AttendanceSta
   // Keep what was recorded for students who have since left the group.
   const attendance = {
     ...existing?.attendance,
-    ...Object.fromEntries(group.studentIds.map((id) => [id, { status, billable: defaultBillable(status) }])),
+    ...Object.fromEntries(membersOn(group, occ.date).map((id) => [id, { status, billable: defaultBillable(status) }])),
   }
   return {
     groupId: occ.groupId,

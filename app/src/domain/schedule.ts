@@ -7,6 +7,9 @@ export type Slot = { weekday: Weekday; time: string } // time = "HH:mm"
 export type GroupException =
   { type: 'cancel'; by: CancelledBy } | { type: 'move'; toDate: string; toTime: string } | { type: 'extra'; time: string; kind: LessonKind; makeupFor?: string }
 
+/** On one day a sibling comes in another's place: that lesson, its attendance and its money are the sibling's. */
+export type Swap = { from: string; to: string }
+
 export type Group = {
   id: string
   name?: string
@@ -19,6 +22,8 @@ export type Group = {
   /** The student stopped for a while: no weekly lessons from–to (dates included); the time stays theirs. */
   pause?: { from: string; to: string }
   exceptions: Record<string, GroupException> // keyed by "YYYY-MM-DD"
+  /** Keyed by "YYYY-MM-DD": who comes instead of whom that day. */
+  swaps?: Record<string, Swap>
   archived: boolean
   /** A one-off trial lesson (no weekly days); `paid` = it counts in the dues. */
   trial?: { paid: boolean }
@@ -36,6 +41,8 @@ export type Occurrence = {
   cancelledBy?: CancelledBy
   movedFrom?: string
   makeupFor?: string
+  /** A sibling comes in another's place this day. */
+  swap?: Swap
 }
 
 export const WEEKDAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
@@ -68,7 +75,8 @@ export function occurrencesOn(groups: Group[], date: string): Occurrence[] {
 
   for (const g of groups) {
     if (g.archived) continue
-    const base = { groupId: g.id, date, durationMin: g.durationMin }
+    const swap = g.swaps?.[date]
+    const base = { groupId: g.id, date, durationMin: g.durationMin, ...(swap ? { swap } : {}) }
     const ex = g.exceptions[date]
     const scheduled = g.startDate <= date && (!g.endDate || date <= g.endDate) && !g.pausedMonths.includes(month) && !(g.pause && g.pause.from <= date && date <= g.pause.to)
 
@@ -89,6 +97,23 @@ export function occurrencesOn(groups: Group[], date: string): Occurrence[] {
   }
 
   return out.sort((a, b) => a.time.localeCompare(b.time))
+}
+
+/** The students of a group's lesson on this day, with a sibling in place of the one they replace. */
+export function membersOn(g: Pick<Group, 'studentIds' | 'swaps'>, date: string): string[] {
+  const s = g.swaps?.[date]
+  return s ? g.studentIds.map((id) => (id === s.from ? s.to : id)) : g.studentIds
+}
+
+/** The group as it is on that day: with the sibling in place, and no group name (the lesson is the sibling's). */
+export function asOn<G extends Pick<Group, 'name' | 'studentIds' | 'swaps'>>(g: G, date: string): G {
+  return g.swaps?.[date] ? { ...g, name: undefined, studentIds: membersOn(g, date) } : g
+}
+
+/** Is this student in the lesson of that group on that day (a sibling's swap counted)? */
+export function inLesson(groups: Pick<Group, 'id' | 'studentIds' | 'swaps'>[], o: { groupId: string; date: string }, studentId: string): boolean {
+  const g = groups.find((x) => x.id === o.groupId)
+  return !!g && membersOn(g, o.date).includes(studentId)
 }
 
 /** Offset of a time zone from UTC at a given instant, in minutes. */
@@ -149,6 +174,11 @@ export function groupTitle(g: Pick<Group, 'name' | 'studentIds'>, students: { id
   return `${names[0]} و${names[1]} و${rest} آخر`
 }
 
+/** The lesson's title on that day: the sibling's name when they come in another's place. */
+export function lessonTitle(g: Pick<Group, 'name' | 'studentIds' | 'swaps'>, date: string, students: { id: string; name: string }[]): string {
+  return g.swaps?.[date] ? groupTitle({ studentIds: membersOn(g, date) }, students) : groupTitle(g, students)
+}
+
 export type GroupErrors = Partial<Record<'studentIds' | 'slots' | 'durationMin' | 'startDate', string>>
 
 export function validateGroup(g: GroupInput): GroupErrors {
@@ -196,4 +226,28 @@ export function monthGrid(month: string): string[] {
   const out: string[] = []
   for (let d = start; d <= end; d = addDays(d, 1)) out.push(d)
   return out
+}
+
+/** Swapping one lesson: the group's swaps with this day set (or cleared with `swap` undefined). */
+export function withSwap(g: Pick<Group, 'swaps'>, date: string, swap: Swap | undefined): Record<string, Swap> | undefined {
+  const next = { ...g.swaps }
+  if (swap) next[date] = swap
+  else delete next[date]
+  return Object.keys(next).length ? next : undefined
+}
+
+/**
+ * The student's own next lesson after a given one, for a swap back: on their own schedule (not a sibling's),
+ * not cancelled, not swapped already, not recorded yet. Looks up to four weeks ahead.
+ */
+export function nextOwnLesson(groups: Group[], recorded: Set<string>, studentId: string, after: { date: string; time: string }): Occurrence | undefined {
+  const mine = groups.filter((g) => !g.trial && g.studentIds.includes(studentId))
+  for (let i = 0; i <= 28; i++) {
+    const date = addDays(after.date, i)
+    const found = occurrencesOn(mine, date)
+      .filter((o) => !o.cancelledBy && !o.swap && !recorded.has(`${o.groupId}_${o.date}`) && (i > 0 || o.time > after.time))
+      .sort((a, b) => a.time.localeCompare(b.time))[0]
+    if (found) return found
+  }
+  return undefined
 }

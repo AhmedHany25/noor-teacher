@@ -4,7 +4,7 @@
  * ranked across students, and each student's level month by month and overall.
  */
 import type { Session } from './attendance'
-import { addDays, occurrencesOn, type Group } from './schedule'
+import { addDays, inLesson, occurrencesOn, type Group } from './schedule'
 import type { LessonNote, Rating } from './notes'
 import { toArabicDigits } from '../lib/format'
 
@@ -133,12 +133,12 @@ export type MonthLessons = { planned: number; present: number; absent: number; e
  * attended, absent, excused (or cancelled by the student), or still to come / not recorded yet.
  */
 export function monthLessons(groups: Group[], sessions: Session[], studentId: string, month: string, size = 0): MonthLessons | undefined {
-  const mine = groups.filter((g) => g.studentIds.includes(studentId))
+  const mine = groups.filter((g) => g.studentIds.includes(studentId) || Object.values(g.swaps ?? {}).some((w) => w.to === studentId))
   const seen = new Set<string>()
   const out: MonthLessons = { planned: 0, present: 0, absent: 0, excused: 0, left: 0, extra: 0 }
   for (let d = `${month}-01`; d.startsWith(month); d = addDays(d, 1)) {
     for (const o of occurrencesOn(mine, d)) {
-      if (o.cancelledBy === 'teacher') continue
+      if (o.cancelledBy === 'teacher' || !inLesson(mine, o, studentId)) continue
       const id = `${o.groupId}_${o.date}`
       if (seen.has(id)) continue
       seen.add(id)

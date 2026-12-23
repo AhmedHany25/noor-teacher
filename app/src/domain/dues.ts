@@ -1,6 +1,6 @@
 import type { Academy } from './academy'
 import type { Session } from './attendance'
-import { addDays, addMonths, occurrencesOn, type Group } from './schedule'
+import { addDays, addMonths, membersOn, occurrencesOn, type Group } from './schedule'
 import type { PayMode, Student } from './student'
 
 /** Money received from a payer: an academy, or a private student's family. */
@@ -184,7 +184,7 @@ export function monthForecast(input: DuesInput & { month: string; today: string 
     if (s.status === 'active' && !s.deletedAt) {
       for (const o of upcoming) {
         const g = input.groups.find((x) => x.id === o.groupId)
-        if (!g?.studentIds.includes(s.id)) continue
+        if (!g || !membersOn(g, o.date).includes(s.id)) continue
         if (!countsKind(o.kind, g)) continue
         lessons += 1
         minutes += o.durationMin
@@ -575,7 +575,7 @@ export function monthPlan(input: DuesInput & { month: string; today: string }): 
     if (active) {
       const ups = upcoming.filter((o) => {
         const g = input.groups.find((x) => x.id === o.groupId)
-        return !!g?.studentIds.includes(s.id) && countsKind(o.kind, g)
+        return !!g && membersOn(g, o.date).includes(s.id) && countsKind(o.kind, g)
       })
       const run = runningMonth(cycles)
       const closed = mine.some((c) => c.cut || c.complete)
