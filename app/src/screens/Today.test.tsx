@@ -91,7 +91,11 @@ describe('Today next lesson and what needs the teacher', () => {
       group({ id: 'pm', studentIds: ['s2'], slots: [{ weekday: 4, time: '17:00' }, { weekday: 5, time: '17:00' }] }),
     ]
     renderApp('/', { students: [yusuf, omar], groups }, { now: NOW })
-    expect(screen.getByText(/حصص النهارده: ٢ حصص/)).toBeInTheDocument()
+    const brief = screen.getByRole('region', { name: 'النهارده باختصار' })
+    expect(brief).toHaveTextContent('حصتين، ساعة، من ٩:٠٠ ص لـ ٥:٠٠ م')
+    expect(brief).toHaveTextContent('لسه مابدأتش')
+    // The free stretch between the two lessons shows between them.
+    expect(screen.getByText(/^فاضي/)).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'محتاج منك' })).getByRole('link', { name: /حصص فاتت من غير تسجيل/ })).toHaveAttribute(
       'href',
       '/attendance?status=none&preset=month',

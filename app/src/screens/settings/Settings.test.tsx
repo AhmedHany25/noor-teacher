@@ -117,7 +117,19 @@ describe('Appearance', () => {
     renderApp('/')
     expect(screen.getByRole('link', { name: /أحمد، المزيد والإعدادات/ })).toHaveAttribute('href', '/more')
     await userEvent.click(screen.getByLabelText('إضافة'))
-    expect(screen.getByRole('menuitem', { name: 'طالب جديد' })).toHaveAttribute('href', '/students/new')
+    const sheet = screen.getByRole('dialog', { name: 'إضافة' })
+    for (const [name, href] of [
+      ['طالب جديد', '/students/new'],
+      ['التزام جديد', '/commitments/new'],
+      ['حلقة جديدة', '/groups/new'],
+      ['حصة تجريبية', '/trial/new'],
+      ['نقل حصة لموعد تاني', '/reschedule?mode=move'],
+      ['تغيير موعد طالب', '/reschedule?mode=change'],
+      ['مبلغ استلمته', '/payments/new'],
+    ])
+      expect(within(sheet).getByRole('link', { name })).toHaveAttribute('href', href)
+    await userEvent.click(within(sheet).getByRole('button', { name: 'قفل' }))
+    expect(screen.queryByRole('dialog', { name: 'إضافة' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /^الإشعارات/ })).toHaveLength(1)
   })
 

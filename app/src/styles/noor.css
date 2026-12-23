@@ -862,28 +862,26 @@ body { font-family: var(--font-ui); background: var(--paper); color: var(--ink);
   display: grid;
   place-items: center;
 }
-.top-add { position: relative; }
 .top-menu {
-  position: absolute;
-  top: calc(100% + 0.4rem);
-  inset-inline-end: 0;
-  z-index: 20;
-  min-width: 12rem;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
-  padding: 0.35rem;
   display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0.9rem;
 }
 .top-menu a {
-  padding: 0.65rem 0.75rem;
-  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
   color: var(--ink);
   text-decoration: none;
   font-size: 0.92rem;
+  font-weight: 600;
 }
-.top-menu a:hover { background: var(--emerald-soft); }
+.top-menu a:hover, .top-menu a:focus-visible { background: var(--emerald-soft); }
 
 /* The next (or running) lesson: the one thing in colour on the page. */
 .td-hero {
@@ -1004,20 +1002,80 @@ html:root[data-look="paper"] .td-lab, html:root[data-look="paper"] .td-label { f
   margin-bottom: 1rem;
 }
 .td-list ol { list-style: none; margin: 0; padding: 0; }
-.td-row { padding: 0.7rem 0.9rem; border-top: 1px solid var(--line); }
-.td-list ol > .td-row:first-child { border-top: 0; }
+/* Today's list as a timeline: the time on the start side, a line with a dot, then the lesson or commitment. */
+.td-row {
+  --dot: var(--emerald);
+  position: relative;
+  display: grid;
+  grid-template-columns: 4.1rem 1fr;
+  column-gap: 1.1rem;
+  padding: 0.75rem 0.9rem;
+}
+.td-row::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: calc(0.9rem + 4.1rem + 0.5rem); width: 2px; background: var(--line); }
+.td-row::after {
+  content: '';
+  position: absolute;
+  top: 1.05rem;
+  inset-inline-start: calc(0.9rem + 4.1rem + 0.5rem - 4px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--dot);
+}
+.td-list ol > li:first-child::before { top: 1.05rem; }
+.td-list ol > li:last-child::before { bottom: auto; height: 1.05rem; }
+.td-time { display: grid; align-content: start; line-height: 1.25; }
+.td-time b { font-size: 0.92rem; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.td-time small { font-size: 0.75rem; color: var(--ink-muted); white-space: nowrap; }
+.td-body { min-width: 0; }
 .td-row-main {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.75rem;
+  display: grid;
+  gap: 0.1rem;
   color: var(--ink);
   text-decoration: none;
 }
-.td-row-main b { font-weight: 700; }
-.td-row-main small { color: var(--ink-muted); font-size: 0.82rem; white-space: nowrap; }
+.td-row-main b { font-weight: 700; font-size: 1rem; }
+.td-row-main small { color: var(--ink-muted); font-size: 0.8rem; }
 .td-row.is-cancelled .td-row-main b { text-decoration: line-through; color: var(--ink-muted); }
-.td-row[class*='ck-'] .td-row-main b { font-weight: 500; }
+.td-row.is-cancelled { --dot: var(--ink-muted); }
+/* Now: the dot filled, the row tinted. */
+.td-row.is-now { background: color-mix(in srgb, var(--emerald) 8%, var(--surface)); }
+.td-row.is-now::after { background: var(--dot); box-shadow: 0 0 0 4px color-mix(in srgb, var(--dot) 22%, transparent); }
+.td-row.is-now .td-row-main small { color: var(--emerald-strong); font-weight: 600; }
+/* Commitments: their own colour, a square dot and lighter text, so they never read as a lesson. */
+.td-row[class*='ck-'] { --dot: #6b7280; }
+.td-row.ck-sheikh, .td-row.ck-teacher { --dot: #6d5bd0; }
+.td-row.ck-work { --dot: #2f6fb3; }
+.td-row.ck-study { --dot: #b36b1f; }
+.td-row.ck-personal { --dot: #8a5a7a; }
+.td-row[class*='ck-']::after { border-radius: 3px; background: color-mix(in srgb, var(--dot) 25%, var(--surface)); }
+.td-row[class*='ck-'] .td-row-main b { font-weight: 600; font-size: 0.95rem; }
+.td-row[class*='ck-'] .td-body { border-inline-start: 3px solid var(--dot); padding-inline-start: 0.6rem; margin-inline-start: -0.2rem; }
+.td-row.is-past { opacity: 0.6; }
+/* A free stretch between two things. */
+.td-gap {
+  position: relative;
+  padding: 0.3rem 0.9rem 0.3rem calc(0.9rem + 4.1rem + 1.6rem);
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+.td-gap::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: calc(0.9rem + 4.1rem + 0.5rem); width: 2px; background: repeating-linear-gradient(to bottom, var(--line) 0 4px, transparent 4px 8px); }
+
+/* The day in brief, above the next lesson. */
+.td-brief {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 0.75rem;
+}
+.td-brief p { margin: 0; color: var(--ink); font-size: 0.92rem; line-height: 1.6; }
+.td-brief p b { font-weight: 700; }
+.td-brief-bar { display: flex; gap: 3px; margin: 0.55rem 0 0.4rem; }
+.td-brief-bar span { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--emerald) 18%, var(--line)); }
+.td-brief-bar span.is-done { background: var(--emerald); }
+.td-brief .td-brief-sub { font-size: 0.8rem; color: var(--ink-muted); }
 
 .td-tags, .td-att, .td-makeup { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.45rem; align-items: center; }
 .td-makeup span { font-size: 0.85rem; color: var(--warm-text); }
@@ -1481,32 +1539,70 @@ html[data-theme='dark'] .schedule-screen { --sk-sheikh: #a99bf0; --sk-work: #7fb
 .sched-notes { padding-inline-start: 1.1rem; }
 
 .week-grid { margin-bottom: 0.75rem; }
-.wg-head, .wg-body { display: grid; grid-template-columns: 1.4rem repeat(7, minmax(0, 1fr)); gap: 2px; }
-.wg-head button { border: 0; background: none; color: var(--ink-muted); font: 600 0.72rem/1.2 var(--font-ui); display: grid; justify-items: center; padding: 0.2rem 0; border-radius: 10px; cursor: pointer; }
-.wg-head button b { font-size: 0.85rem; color: var(--ink); }
+.wg-head, .wg-body { display: grid; grid-template-columns: 2.1rem repeat(7, minmax(0, 1fr)); gap: 3px; }
+/* The days stay in sight while the hours scroll. */
+.wg-head { position: sticky; top: 0; z-index: 3; background: var(--paper); padding: 0.3rem 0; }
+.wg-head button { border: 0; background: none; color: var(--ink-muted); font: 600 0.72rem/1.2 var(--font-ui); display: grid; justify-items: center; gap: 1px; padding: 0.3rem 0; border-radius: 10px; cursor: pointer; min-height: 3.2rem; }
+.wg-head button b { font-size: 0.95rem; color: var(--ink); }
+.wg-head button small { font-size: 0.66rem; font-weight: 700; color: var(--emerald-strong); }
 .wg-head button.is-today { background: var(--emerald); color: var(--on-emerald); }
-.wg-head button.is-today b { color: var(--on-emerald); }
-.wg-body { height: calc(var(--hours) * 2.9rem); }
-.wg-hours { display: grid; grid-template-rows: repeat(var(--hours), 1fr); font-size: 0.68rem; color: var(--ink-muted); }
-.wg-day { position: relative; background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px calc(100% / var(--hours))); border-radius: 6px; }
-.wg-day.is-off { background: color-mix(in srgb, var(--red) 10%, transparent); }
-.wg-off { position: absolute; top: 0.2rem; inset-inline: 0; text-align: center; font-size: 0.68rem; color: var(--red); }
+.wg-head button.is-today b, .wg-head button.is-today small { color: var(--on-emerald); }
+.wg-body { height: calc(var(--hours) * 3.3rem); }
+.wg-hours { display: grid; grid-template-rows: repeat(var(--hours), 1fr); font-size: 0.64rem; color: var(--ink-muted); line-height: 1; }
+.wg-hours span { transform: translateY(-0.3em); white-space: nowrap; }
+.wg-hours span:first-child { transform: none; }
+/* Hour lines, with every other hour lightly shaded so the eye can follow a row across the week. */
+.wg-day {
+  position: relative;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px calc(100% / var(--hours))),
+    repeating-linear-gradient(to bottom, color-mix(in srgb, var(--ink) 3%, transparent) 0 calc(100% / var(--hours)), transparent calc(100% / var(--hours)) calc(200% / var(--hours)));
+}
+.wg-day.is-today { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--emerald) 55%, transparent); background-color: color-mix(in srgb, var(--emerald) 6%, transparent); }
+.wg-day.is-past > * { opacity: 0.6; }
+.wg-day.is-off { background-color: color-mix(in srgb, var(--red) 10%, transparent); }
+.wg-off { position: absolute; top: 0.2rem; inset-inline: 0; text-align: center; font-size: 0.66rem; color: var(--red); z-index: 1; }
+.wg-free {
+  position: absolute;
+  inset-inline: 2px;
+  border-radius: 6px;
+  border-inline: 2px solid color-mix(in srgb, var(--emerald) 30%, transparent);
+  background: color-mix(in srgb, var(--emerald) 7%, transparent);
+}
 .wg-item {
   position: absolute;
   inset-inline: 1px;
-  min-height: 1.4rem;
+  z-index: 1;
+  min-height: 1.5rem;
   overflow: hidden;
+  display: grid;
+  align-content: start;
+  justify-items: center;
   border-radius: 6px;
-  padding: 0.1rem 0.15rem;
-  background: color-mix(in srgb, var(--sk) 16%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--sk) 40%, transparent);
-  color: var(--ink);
-  font: 600 0.66rem/1.25 var(--font-ui);
+  padding: 0.15rem 0.1rem;
+  font: 600 0.66rem/1.2 var(--font-ui);
   text-align: center;
   text-decoration: none;
 }
-.wg-item.is-cancelled { text-decoration: line-through; opacity: 0.55; }
-.wg-item.is-clash { background: color-mix(in srgb, var(--red) 16%, var(--surface)); border-color: var(--red); }
+.wg-item b { font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wg-item small { font-size: 0.6rem; opacity: 0.85; }
+/* Lessons solid, commitments outlined in their colour: never mixed up. */
+.wg-item.sk-lesson { background: var(--emerald); color: var(--on-emerald); border: 1px solid var(--emerald-strong); }
+.wg-item.sk-lesson.is-extra { background: color-mix(in srgb, var(--emerald) 70%, var(--gold)); }
+.wg-commit { background: color-mix(in srgb, var(--sk) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--sk) 55%, transparent); border-inline-start-width: 3px; color: var(--ink); }
+.wg-item.is-cancelled { background: repeating-linear-gradient(135deg, var(--surface) 0 4px, color-mix(in srgb, var(--ink-muted) 15%, var(--surface)) 4px 8px); color: var(--ink-muted); border-color: var(--line); text-decoration: line-through; }
+.wg-item.is-clash { box-shadow: 0 0 0 2px var(--red); }
+/* Now, across today's column. */
+.wg-now { position: absolute; inset-inline: -2px; height: 2px; background: var(--red); z-index: 2; }
+.wg-now::before { content: ''; position: absolute; inset-inline-start: -3px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+.wg-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; margin: 0.7rem 0 0.2rem; padding: 0; font-size: 0.75rem; color: var(--ink-muted); }
+.wg-legend li { display: flex; align-items: center; gap: 0.35rem; }
+.wg-legend li::before { content: ''; width: 0.9rem; height: 0.65rem; border-radius: 3px; }
+.wg-legend .sk-lesson::before { background: var(--emerald); }
+.wg-legend .sk-sheikh::before { background: color-mix(in srgb, var(--sk) 14%, var(--surface)); border: 1px solid var(--sk); border-inline-start-width: 3px; }
+.wg-legend .sk-free::before { border-inline: 2px solid color-mix(in srgb, var(--emerald) 40%, transparent); background: color-mix(in srgb, var(--emerald) 12%, transparent); }
+.wg-legend .is-cancelled::before { border: 1px solid var(--line); background: repeating-linear-gradient(135deg, var(--surface) 0 3px, color-mix(in srgb, var(--ink-muted) 25%, var(--surface)) 3px 6px); }
 
 .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 0.75rem; }
 .mg-name { text-align: center; font-size: 0.72rem; color: var(--ink-muted); padding-bottom: 0.2rem; }
@@ -1935,5 +2031,9 @@ html:root[data-look]:not([data-look="paper"])[data-photo-colours][data-theme="da
 .photo-swatch { display: inline-block; width: 1rem; height: 1rem; border-radius: 50%; vertical-align: middle; margin-inline-start: 0.3rem; border: 1px solid var(--line); }
 
 /* Touch targets: everything tapped is at least 40px tall on a phone, without changing how rows look. */
-.td-row-main { padding-block: 0.6rem; margin-block: -0.6rem; }
+.td-row-main { padding-block: 0.4rem; margin-block: -0.4rem; }
 .task-line, .sched-chip, .gm-preset { min-height: max(40px, 2.5rem); }
+html[data-theme='dark'] .td-row.ck-sheikh, html[data-theme='dark'] .td-row.ck-teacher { --dot: #a99bf0; }
+html[data-theme='dark'] .td-row.ck-work { --dot: #7fb0e6; }
+html[data-theme='dark'] .td-row.ck-study { --dot: #e0a35c; }
+html[data-theme='dark'] .td-row.ck-personal { --dot: #d29ac0; }

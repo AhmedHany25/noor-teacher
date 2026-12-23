@@ -326,7 +326,7 @@ export function ScheduleScreen() {
             </>
           )}
 
-          {view === 'week' && <WeekGrid plans={plans} today={today} shows={shows} titleOf={titleOf} onDay={(d) => go({ v: 'day', d })} />}
+          {view === 'week' && <WeekGrid plans={plans} today={today} nowTime={nowTime} shows={shows} showFree={showFree} titleOf={titleOf} onDay={(d) => go({ v: 'day', d })} />}
 
           {view === 'month' && <MonthGrid month={month} today={today} dayOf={dayOf} shows={shows} onDay={(d) => go({ v: 'day', d })} />}
 
@@ -434,55 +434,90 @@ function OwedRow({ x, title, near }: { x: OwedLesson; title: string; near?: stri
 }
 
 /** The week as columns of days over the hours: a tap on a day opens it, on a lesson opens the lesson. */
-function WeekGrid({ plans, today, shows, titleOf, onDay }: { plans: DatedDay[]; today: string; shows: (x: DayItem) => boolean; titleOf: (g: string) => string; onDay: (d: string) => void }) {
+function WeekGrid({
+  plans,
+  today,
+  nowTime,
+  shows,
+  showFree,
+  titleOf,
+  onDay,
+}: {
+  plans: DatedDay[]
+  today: string
+  nowTime: string
+  shows: (x: DayItem) => boolean
+  showFree: boolean
+  titleOf: (g: string) => string
+  onDay: (d: string) => void
+}) {
   const all = plans.flatMap((d) => d.items.filter(shows))
   const starts = [...all.map((x) => x.from), ...plans.flatMap((d) => (d.work ? [d.work.from] : []))]
   const ends = [...all.map((x) => x.to), ...plans.flatMap((d) => (d.work ? [d.work.to] : []))]
   const from = starts.length ? Math.floor(Math.min(...starts) / 60) * 60 : 14 * 60
   const to = Math.max(from + 60, ends.length ? Math.ceil(Math.max(...ends) / 60) * 60 : 22 * 60)
   const hours = Array.from({ length: (to - from) / 60 }, (_, i) => from + i * 60)
-  const pos = (a: number, b: number): CSSProperties => ({ top: `${((a - from) / (to - from)) * 100}%`, height: `${((b - a) / (to - from)) * 100}%` })
+  const pct = (m: number) => `${((m - from) / (to - from)) * 100}%`
+  const pos = (a: number, b: number): CSSProperties => ({ top: pct(a), height: `${((b - a) / (to - from)) * 100}%` })
+  const now = mins(nowTime)
+  const clock = (m: number) => time12(`${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`)
   return (
     <div className="week-grid" style={{ '--hours': hours.length } as CSSProperties}>
       <div className="wg-head">
         <span />
-        {plans.map((d) => (
-          <button key={d.date} type="button" className={d.date === today ? 'is-today' : ''} onClick={() => onDay(d.date)} aria-label={longDate(d.date)}>
-            {WEEKDAY_NAMES[weekdayOf(d.date)].replace(/^ال/, '').slice(0, 4)}
-            <b>{dayNum(d.date)}</b>
-          </button>
-        ))}
+        {plans.map((d) => {
+          const n = d.items.filter((x) => x.type === 'lesson' && !x.cancelled && shows(x)).length
+          return (
+            <button key={d.date} type="button" className={d.date === today ? 'is-today' : ''} onClick={() => onDay(d.date)} aria-label={`${longDate(d.date)}: ${d.daysOff ? 'أجازة' : lessonsWord(n)}`}>
+              {WEEKDAY_NAMES[weekdayOf(d.date)].replace(/^ال/, '').slice(0, 4)}
+              <b>{dayNum(d.date)}</b>
+              <small aria-hidden="true">{d.daysOff ? 'أجازة' : n ? toArabicDigits(n) : '–'}</small>
+            </button>
+          )
+        })}
       </div>
       <div className="wg-body">
-        <div className="wg-hours">
+        <div className="wg-hours" aria-hidden="true">
           {hours.map((h) => (
-            <span key={h}>{toArabicDigits(((h / 60 + 11) % 12) + 1)}</span>
+            <span key={h}>{clock(h).replace(':٠٠', '')}</span>
           ))}
         </div>
         {plans.map((d) => (
-          <div key={d.date} className={d.daysOff ? 'wg-day is-off' : 'wg-day'}>
+          <div key={d.date} className={['wg-day', d.daysOff ? 'is-off' : '', d.date === today ? 'is-today' : '', d.date < today ? 'is-past' : ''].filter(Boolean).join(' ')}>
             {d.daysOff && <span className="wg-off">أجازة</span>}
+            {showFree &&
+              d.free
+                .filter((f) => f.to > from && f.from < to && (d.date > today || (d.date === today && f.to > now)))
+                .map((f) => <span key={`f-${f.from}`} className="wg-free" style={pos(Math.max(f.from, from), Math.min(f.to, to))} title={`فاضي ${clock(f.from)} لـ ${clock(f.to)}`} aria-hidden="true" />)}
             {d.items.filter(shows).map((x) =>
               x.type === 'lesson' ? (
                 <Link
                   key={`${x.occ.groupId}-${x.from}`}
                   to={`/lessons/${x.occ.groupId}/${d.date}`}
-                  className={`wg-item sk-lesson${x.cancelled ? ' is-cancelled' : ''}${x.clash ? ' is-clash' : ''}`}
+                  className={`wg-item sk-lesson${x.cancelled ? ' is-cancelled' : ''}${x.clash ? ' is-clash' : ''}${x.occ.kind !== 'regular' ? ' is-extra' : ''}`}
                   style={pos(x.from, x.to)}
                   aria-label={`${titleOf(x.occ.groupId)} ${time12(x.occ.time)}${x.cancelled ? '، اتلغت' : ''}`}
                 >
-                  {titleOf(x.occ.groupId).split(' ')[0]}
+                  <b>{titleOf(x.occ.groupId).split(' ')[0]}</b>
+                  {x.to - x.from >= 45 && <small>{clock(x.from).replace(/ [صم]$/, '')}</small>}
                 </Link>
               ) : (
-                <span key={`c-${x.c.id}-${x.from}`} className={`wg-item sk-${x.kind}${x.clash ? ' is-clash' : ''}`} style={pos(x.from, x.to)} title={x.c.name}>
-                  {x.c.name.split(' ').slice(-1)[0]}
+                <span key={`c-${x.c.id}-${x.from}`} className={`wg-item wg-commit sk-${x.kind}${x.clash ? ' is-clash' : ''}`} style={pos(x.from, x.to)} title={`${x.c.name} ${clock(x.from)}`}>
+                  <b>{x.c.name.split(' ').slice(-1)[0]}</b>
                 </span>
               ),
             )}
+            {d.date === today && now >= from && now <= to && <span className="wg-now" style={{ top: pct(now) }} aria-label={`دلوقتي ${clock(now)}`} />}
           </div>
         ))}
       </div>
-      <p className="lesson-hint">دوس على يوم يفتحه، أو على حصة.</p>
+      <ul className="wg-legend" aria-label="الألوان">
+        <li className="sk-lesson">حصة</li>
+        <li className="sk-sheikh">التزام</li>
+        {showFree && <li className="sk-free">فاضي</li>}
+        <li className="is-cancelled">اتلغت</li>
+      </ul>
+      <p className="lesson-hint">دوس على اليوم فوق يفتحه بالتفصيل، أو على حصة تفتحها.</p>
     </div>
   )
 }

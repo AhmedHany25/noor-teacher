@@ -4,10 +4,10 @@ import { toArabicDigits } from '../../lib/format'
 /** Working hours used when the teacher has not set any. */
 export const DEFAULT_WORK = { from: '14:00', to: '23:00' }
 
-/** «إجازة من الشغل · ٣ حصة». */
+/** «أجازة من الشغل · ٣ حصة». */
 export function dayNote(d: DayPlan, jobOff: boolean): string {
   return [
-    d.off && jobOff ? 'إجازة من الشغل والحصص' : d.off ? 'إجازة من الحصص' : jobOff ? 'إجازة من الشغل' : '',
+    d.off && jobOff ? 'أجازة من الشغل والحصص' : d.off ? 'أجازة من الحصص' : jobOff ? 'أجازة من الشغل' : '',
     d.lessons ? `${toArabicDigits(d.lessons)} حصة` : d.off ? '' : 'مفيش حصص',
   ]
     .filter(Boolean)

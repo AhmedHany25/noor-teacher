@@ -1,6 +1,7 @@
 import type { AuthApi } from './auth/auth'
 import type { Academy } from './domain/academy'
 import type { Session } from './domain/attendance'
+import type { Commitment } from './domain/commitment'
 import type { Group, Weekday } from './domain/schedule'
 import type { Student } from './domain/student'
 import { memoryRepos } from './data/memoryRepos'
@@ -25,7 +26,7 @@ function seed() {
   const today = new Date()
   const wd = today.getDay()
   const academies: Academy[] = [
-    { id: 'a1', name: 'أكاديمية الفرقان', currency: 'جنيه', payMode: 'session', rate: 30, archived: false, cycleLessons: 8 },
+    { id: 'a1', name: 'أكاديمية الفرقان', currency: 'جنيه', payMode: 'session', rate: 30, archived: false, cycleLessons: 8, remindHours: 3 },
     { id: 'a2', name: 'أكاديمية النور', currency: 'جنيه', payMode: 'session', rate: 40, archived: false, cycleLessons: 12 },
   ]
   const names = ['يوسف أحمد', 'مريم علي', 'عمر خالد', 'جنى محمود', 'آدم سامي', 'ليلى حسن']
@@ -86,7 +87,9 @@ function seed() {
       })
     }
   }
-  return { academies, students, groups, sessions }
+  // A commitment every day, so Today and the schedule show one.
+  const commitments: Commitment[] = [{ id: 'k1', name: 'تسميع على الشيخ', kind: 'sheikh', slots: ([0, 1, 2, 3, 4, 5, 6] as Weekday[]).map((weekday) => ({ weekday, from: '13:00', to: '14:00' })), archived: false }]
+  return { academies, students, groups, sessions, commitments }
 }
 
 export function demoRepos() {

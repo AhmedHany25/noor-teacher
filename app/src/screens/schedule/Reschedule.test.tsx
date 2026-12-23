@@ -87,8 +87,8 @@ describe('نقل حصة وتغيير موعد', () => {
   it('is in the + menu', async () => {
     renderApp('/', seed, { now: NOW })
     await userEvent.click(screen.getByLabelText('إضافة'))
-    expect(screen.getByRole('menuitem', { name: 'نقل حصة لموعد تاني' })).toHaveAttribute('href', '/reschedule?mode=move')
-    expect(screen.getByRole('menuitem', { name: 'تغيير موعد طالب' })).toHaveAttribute('href', '/reschedule?mode=change')
+    expect(screen.getByRole('link', { name: 'نقل حصة لموعد تاني' })).toHaveAttribute('href', '/reschedule?mode=move')
+    expect(screen.getByRole('link', { name: 'تغيير موعد طالب' })).toHaveAttribute('href', '/reschedule?mode=change')
   })
 })
 

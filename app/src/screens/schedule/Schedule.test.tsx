@@ -57,7 +57,7 @@ describe('الجدول', () => {
     localStorage.removeItem('noor-schedule-v2')
     renderApp('/schedule?v=week&d=2026-11-28', { students: [yusuf], groups: [group()], commitments: [sheikh] }, { now: NOW })
     expect(screen.getByRole('link', { name: 'يوسف ٣:٠٠ م' })).toHaveAttribute('href', '/lessons/g1/2026-11-28')
-    await userEvent.click(screen.getByRole('button', { name: 'السبت، ٢٨ نوفمبر' }))
+    await userEvent.click(screen.getByRole('button', { name: /^السبت، ٢٨ نوفمبر:/ }))
     expect(screen.getByRole('list', { name: 'السبت، ٢٨ نوفمبر، بكرة' })).toBeInTheDocument()
     expect(localStorage.getItem('noor-schedule-v2')).toBe('day')
     await userEvent.click(screen.getByRole('button', { name: 'قايمة' }))
@@ -127,7 +127,7 @@ describe('الجدول', () => {
     await userEvent.click(screen.getByRole('button', { name: 'قفل' }))
     await open('ابعت مواعيدك الفاضية')
     const wa = decodeURIComponent(screen.getByRole('link', { name: 'إرسال بواتساب' }).getAttribute('href')!)
-    expect(wa).toContain('*الجمعة*: إجازة')
+    expect(wa).toContain('*الجمعة*: أجازة')
     expect(wa).not.toContain('الشيخ')
 
     // The friendlier message for my own teacher: greeting, free days only, no day-off lines.

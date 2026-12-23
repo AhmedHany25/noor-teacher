@@ -124,7 +124,7 @@ const hoursWord = (min: number) => {
 export function freeTimeText(plan: DayPlan[]): string {
   const total = plan.reduce((n, d) => n + d.free.reduce((m, f) => m + (f.to - f.from), 0), 0)
   const days = plan.map((d) => {
-    if (d.off) return `*${WEEKDAY_NAMES[d.weekday]}*: إجازة`
+    if (d.off) return `*${WEEKDAY_NAMES[d.weekday]}*: أجازة`
     if (!d.free.length) return `*${WEEKDAY_NAMES[d.weekday]}*: مفيش وقت فاضي`
     return [`*${WEEKDAY_NAMES[d.weekday]}*`, ...d.free.map((f) => `▫️ من ${time12(hhmm(f.from))} لـ ${time12(hhmm(f.to === 1440 ? 0 : f.to))}`)].join('\n')
   })

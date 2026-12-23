@@ -9,9 +9,11 @@ import { useMissedLessons } from '../data/useMissed'
 import { STATUS_TEXT, lessonStatus, quickRecord, sessionId, type AttendanceStatus, type Session } from '../domain/attendance'
 import { countryOf } from '../domain/countries'
 import { lessonLink } from '../domain/student'
+import { datedDay } from '../domain/dayPlan'
 import { groupTitle, occurrencesOn, studentLocalTime, time12, type Occurrence } from '../domain/schedule'
+import { DEFAULT_WORK } from './schedule/scheduleSettings'
 import { dateOf, useClock } from '../lib/clock'
-import { formatDayName, formatGregorian, formatHijri, toArabicDigits, untilText } from '../lib/format'
+import { formatDayName, formatGregorian, formatHijri, hoursWords, toArabicDigits, untilText } from '../lib/format'
 
 const stamp = () => Date.now()
 
@@ -77,7 +79,6 @@ export function TodayScreen() {
 
   // A recorded lesson leaves the list (it moves to «خلصوا النهارده»), so it is not tapped again by mistake.
   const entries = allEntries.filter((e) => e.type === 'commitment' || !isDone(e.o))
-  const left = active.filter((o) => !isDone(o)).length
 
   /** Excused, no decision yet: the lesson stays on the list with «make it up» or «no makeup». */
   function noMakeup(o: Occurrence, on: boolean) {
@@ -210,15 +211,25 @@ export function TodayScreen() {
 
       {lessons.length > 0 || todayCommitments.length > 0 ? (
         <>
-          <p className="td-label">
-            حصص النهارده: {toArabicDigits(active.length)} {active.length === 1 ? 'حصة' : 'حصص'}
-            {left > 0 && left < active.length ? `، فاضل ${toArabicDigits(left)}` : ''}
-          </p>
+          {(active.length > 0 || todayCommitments.length > 0) && (
+            <TodayBrief
+              lessons={active}
+              done={done.length}
+              commitments={todayCommitments.length}
+              nowTime={nowTime}
+              free={
+                datedDay({ groups, commitments, date: today, work: profile.workHours ?? DEFAULT_WORK, workDays: profile.workDays, jobDaysOff: profile.jobDaysOff, daysOff: profile.daysOff }).free
+              }
+            />
+          )}
+
           <div className="td-list">
             <ol aria-label="حصص اليوم">
-              {entries.map((e) =>
+              {entries.map((e, i) => {
+                const gap = gapBefore(entries, i, nowTime)
+                const row =
                 e.type === 'commitment' ? (
-                  <CommitmentRow key={`c-${e.c.id}-${e.c.from}`} c={e.c} now={e.c.from <= nowTime && nowTime < e.c.to} />
+                  <CommitmentRow key={`c-${e.c.id}-${e.c.from}`} c={e.c} now={e.c.from <= nowTime && nowTime < e.c.to} past={e.c.to <= nowTime} />
                 ) : (
                   <LessonRow
                     key={`${e.o.groupId}-${e.o.time}`}
@@ -226,6 +237,7 @@ export function TodayScreen() {
                     title={groupTitle(groupOf(e.o), students)}
                     session={sessions.find((s) => s.id === sessionId(e.o.groupId, e.o.date))}
                     started={e.o.time <= nowTime}
+                    now={minutesOf(e.o.time) <= minutesOf(nowTime) && minutesOf(nowTime) < minutesOf(e.o.time) + e.o.durationMin}
                     href={`/lessons/${e.o.groupId}/${e.o.date}`}
                     localTimes={localTimes(e.o, groupOf(e.o).studentIds, students, timeZone)}
                     onRecord={groupOf(e.o).studentIds.length === 1 ? (st) => record(e.o, st) : undefined}
@@ -234,8 +246,9 @@ export function TodayScreen() {
                     onNoMakeup={() => noMakeup(e.o, true)}
                     onUndo={() => undo(e.o)}
                   />
-                ),
-              )}
+                )
+                return gap ? [<li key={`gap-${i}`} className="td-gap" aria-hidden="true">{gap}</li>, row] : row
+              })}
             </ol>
             {done.length > 0 && (
               <details className="td-done">
@@ -280,19 +293,72 @@ const endOf = (o: Occurrence) => {
 /** Every student excused and the teacher hasn't said yet whether the lesson is made up. */
 const awaitsMakeup = (s: Session) => lessonStatus(s) === 'e' && !s.noMakeup
 
-/** A commitment on today's list. */
-function CommitmentRow({ c, now }: { c: CommitmentOccurrence; now: boolean }) {
+/** A free stretch of 45 minutes or more between two things still to come, shown between them. */
+type Entry = { type: 'lesson'; time: string; o: Occurrence } | { type: 'commitment'; time: string; c: CommitmentOccurrence }
+const entryEnd = (e: Entry) => (e.type === 'lesson' ? minutesOf(e.o.time) + e.o.durationMin : minutesOf(e.c.to))
+function gapBefore(entries: Entry[], i: number, nowTime: string): string | null {
+  if (i === 0) return null
+  const from = Math.max(entryEnd(entries[i - 1]), minutesOf(nowTime))
+  const to = minutesOf(entries[i].time)
+  return to - from >= 45 ? `فاضي ${hoursWords(to - from)}` : null
+}
+
+/** «النهارده»: how many lessons and hours, from when to when, how far along, and the longest free time still ahead. */
+function TodayBrief({ lessons, done, commitments, nowTime, free }: { lessons: Occurrence[]; done: number; commitments: number; nowTime: string; free: { from: number; to: number }[] }) {
+  const minutes = lessons.reduce((n, o) => n + o.durationMin, 0)
+  const first = lessons[0]
+  const last = lessons.at(-1)
+  const now = minutesOf(nowTime)
+  const ahead = free
+    .map((f) => ({ from: Math.max(f.from, now), to: f.to }))
+    .filter((f) => f.to - f.from >= 30)
+    .sort((a, b) => b.to - b.from - (a.to - a.from))[0]
+  const clock = (m: number) => time12(`${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`)
+  const count = lessons.length === 1 ? 'حصة واحدة' : lessons.length === 2 ? 'حصتين' : `${toArabicDigits(lessons.length)} حصص`
   return (
-    <li className={`td-row ck-${c.kind}`}>
-      <Link to={`/commitments/${c.id}`} className="td-row-main">
-        <b>
-          {COMMITMENT_KINDS[c.kind].icon} {c.name}
-        </b>
-        <small>
-          {time12(c.from)}
-          {now ? ' · دلوقتي' : ''}
-        </small>
-      </Link>
+    <section className="td-brief" aria-label="النهارده باختصار">
+      <p>
+        {lessons.length ? (
+          <>
+            <b>{count}</b>، {hoursWords(minutes)}
+            {first && last && (first === last ? `، الساعة ${time12(first.time)}` : `، من ${time12(first.time)} لـ ${time12(last.time)}`)}
+          </>
+        ) : (
+          <b>مفيش حصص</b>
+        )}
+        {commitments > 0 && `، و${commitments === 1 ? 'التزام واحد' : commitments === 2 ? 'التزامين' : `${toArabicDigits(commitments)} التزامات`}`}.
+      </p>
+      {lessons.length > 0 && (
+        <div className="td-brief-bar" role="img" aria-label={`خلّصت ${toArabicDigits(done)} من ${toArabicDigits(lessons.length)}`}>
+          {lessons.map((o, i) => (
+            <span key={`${o.groupId}-${o.time}`} className={i < done ? 'is-done' : ''} />
+          ))}
+        </div>
+      )}
+      <p className="td-brief-sub">
+        {lessons.length > 0 && (done === lessons.length ? 'خلّصت كل الحصص' : done ? `خلّصت ${toArabicDigits(done)}، فاضل ${toArabicDigits(lessons.length - done)}` : 'لسه مابدأتش')}
+        {ahead && `${lessons.length ? '. ' : ''}أطول وقت فاضي: ${clock(ahead.from)} لـ ${clock(ahead.to)}`}
+      </p>
+    </section>
+  )
+}
+
+/** A commitment on today's list. */
+function CommitmentRow({ c, now, past }: { c: CommitmentOccurrence; now: boolean; past: boolean }) {
+  return (
+    <li className={`td-row ck-${c.kind}${now ? ' is-now' : ''}${past ? ' is-past' : ''}`}>
+      <div className="td-time">
+        <b>{time12(c.from)}</b>
+        <small>{time12(c.to)}</small>
+      </div>
+      <div className="td-body">
+        <Link to={`/commitments/${c.id}`} className="td-row-main">
+          <b>
+            <span aria-hidden="true">{COMMITMENT_KINDS[c.kind].icon}</span> {c.name}
+          </b>
+          <small>{now ? 'دلوقتي' : COMMITMENT_KINDS[c.kind].label}</small>
+        </Link>
+      </div>
     </li>
   )
 }
@@ -305,6 +371,7 @@ function LessonRow({
   title,
   session,
   started,
+  now = false,
   href,
   localTimes,
   onRecord,
@@ -317,6 +384,7 @@ function LessonRow({
   title: string
   session?: Session
   started: boolean
+  now?: boolean
   href: string
   localTimes: string[]
   onRecord?: (status: AttendanceStatus) => void
@@ -327,12 +395,18 @@ function LessonRow({
 }) {
   const status = lessonStatus(session)
   return (
-    <li className={`td-row${o.cancelledBy ? ' is-cancelled' : ''}`} id={`lesson-${o.groupId}`}>
+    <li className={`td-row is-lesson${o.cancelledBy ? ' is-cancelled' : ''}${now ? ' is-now' : ''}`} id={`lesson-${o.groupId}`}>
+      <div className="td-time">
+        <b>{time12(o.time)}</b>
+        <small>{time12(endOf(o))}</small>
+      </div>
+      <div className="td-body">
       <Link to={href} className="td-row-main" aria-label={title}>
         <b>{title}</b>
         <small>
-          {time12(o.time)}
-          {localTimes.map((t) => ` · ${t}`).join('')}
+          {now ? 'دلوقتي، ' : ''}
+          {hoursWords(o.durationMin)}
+          {localTimes.map((t) => `، ${t}`).join('')}
         </small>
       </Link>
       {(KIND_TEXT[o.kind] || o.movedFrom || o.cancelledBy) && (
@@ -370,6 +444,7 @@ function LessonRow({
             سجّل الحضور
           </Link>
         ))}
+      </div>
     </li>
   )
 }
