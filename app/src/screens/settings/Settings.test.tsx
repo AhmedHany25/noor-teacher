@@ -22,6 +22,12 @@ const oldBackup = {
 const file = (content: string, name = 'backup.json') => new File([content], name, { type: 'application/json' })
 
 describe('Import from the old site', () => {
+  it('offers a background photo in «المظهر»', () => {
+    renderApp('/settings', {})
+    const photo = screen.getByRole('region', { name: 'صورة الخلفية' })
+    expect(within(photo).getByLabelText('اختار صورة')).toHaveAttribute('accept', 'image/*')
+  })
+
   it('shows a summary first and imports only after confirming', async () => {
     const { repos } = renderApp('/settings')
     await userEvent.upload(screen.getByLabelText('اختيار ملف النسخة الاحتياطية'), file(JSON.stringify(oldBackup)))

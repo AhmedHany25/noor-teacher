@@ -1,3 +1,4 @@
+import { preparePhoto, removePhoto, savePhoto, updatePhotoSettings, usePhoto } from '../../lib/bgPhoto'
 import { PageHeader } from '../../components/PageHeader'
 import '../../styles/picture-designs.css'
 import { NoteKindsSection } from './NoteKindsSection'
@@ -69,6 +70,7 @@ export function SettingsScreen() {
 
       <SetGroup title="المظهر">
         <LookSection />
+        <PhotoSection />
         <TextSection />
       </SetGroup>
 
@@ -303,6 +305,82 @@ function LookSection() {
 }
 
 /** Text size and a heavier font, for this device. */
+/** «صورة الخلفية»: one photo for this device, in the headers or faintly behind the pages. */
+function PhotoSection() {
+  const photo = usePhoto()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function pick(file: File | undefined) {
+    if (!file) return
+    setBusy(true)
+    setError('')
+    try {
+      await savePhoto(await preparePhoto(file), photo?.mode ?? 'header', photo?.colours ?? true)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'ماعرفتش أحفظ الصورة.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const input = (label: string, primary: boolean) => (
+    <label className={`btn ${primary ? 'btn-primary' : 'btn-quiet'} photo-pick`} aria-disabled={busy}>
+      {busy ? 'بجهّز الصورة…' : label}
+      <input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => void pick(e.target.files?.[0])} aria-label={label} />
+    </label>
+  )
+  return (
+    <section className="settings-block" aria-label="صورة الخلفية">
+      <h3 className="field-label">صورة الخلفية</h3>
+      <p className="field-hint">بتتحفظ على قد شاشة الجهاز ده من غير ما تتمطّ، والكلام بيفضل على خلفية سادة عشان يتقري.</p>
+      {!photo ? (
+        input('اختار صورة', true)
+      ) : (
+        <>
+          <div className="photo-row">
+            <span className="photo-thumb" aria-hidden="true" />
+            <div>
+              <b>صورة محفوظة</b>
+              <small className="field-hint">
+                {toArabicDigits(photo.w)}×{toArabicDigits(photo.h)} بكسل
+              </small>
+            </div>
+          </div>
+          <div className="segmented" role="radiogroup" aria-label="مكان الصورة">
+            {(
+              [
+                ['header', 'في العنوان بس'],
+                ['page', 'ورا الصفحة كمان'],
+              ] as const
+            ).map(([m, t]) => (
+              <label key={m} className="segment">
+                <input type="radio" name="photo-mode" checked={photo.mode === m} onChange={() => void updatePhotoSettings({ mode: m })} />
+                <span>{t}</span>
+              </label>
+            ))}
+          </div>
+          <label className="set-switch">
+            <span>
+              ألوان التطبيق من الصورة <i className="photo-swatch" style={{ background: photo.main }} aria-hidden="true" />
+            </span>
+            <input type="checkbox" role="switch" checked={photo.colours} onChange={(e) => void updatePhotoSettings({ colours: e.target.checked })} />
+          </label>
+          <div className="form-actions">
+            {input('غيّر الصورة', false)}
+            <button type="button" className="btn btn-quiet" onClick={() => void removePhoto()}>
+              شيل الصورة
+            </button>
+          </div>
+        </>
+      )}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  )
+}
+
 function TextSection() {
   const [bold, setBoldChoice] = useState(getBold)
   const [textSize, setTextChoice] = useState<TextSize>(getTextSize)

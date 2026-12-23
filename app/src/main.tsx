@@ -1,3 +1,4 @@
+import { applyPhoto } from './lib/bgPhoto'
 import '@fontsource/noto-sans-arabic/arabic-400.css'
 import '@fontsource/noto-sans-arabic/arabic-500.css'
 import '@fontsource/noto-sans-arabic/arabic-600.css'
@@ -28,6 +29,7 @@ import { applyLook } from './lib/look'
 import { startUpdates } from './lib/updates'
 
 applyLook()
+if (typeof indexedDB !== 'undefined') void applyPhoto()
 startUpdates()
 
 let authApi = firebaseAuthApi

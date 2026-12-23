@@ -1876,3 +1876,60 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--emerald); outline-
 .stu-badges li.is-on { opacity: 1; filter: none; border-style: solid; border-color: color-mix(in srgb, var(--gold, #b8860b) 50%, transparent); background: color-mix(in srgb, var(--gold, #b8860b) 10%, transparent); }
 .stu-badges span { font-size: 1.6rem; line-height: 1; }
 .stu-badges small { font-size: 0.72rem; font-weight: 700; line-height: 1.25; }
+
+/* ===== Background photo (lib/bgPhoto.ts) =====
+   The photo sits in the page headers under a dark veil (white text stays readable on any photo),
+   or faintly behind the pages under a veil of the page colour; cards and text keep solid colours. */
+html:root[data-photo] .look-hd {
+  --hd-ink: #ffffff;
+  --hd-sub: #f6dc95;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.42), rgb(0 0 0 / 0.58)), var(--photo, none) center / cover no-repeat, var(--band-deep);
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+}
+html:root[data-photo] .look-hd :is(.look-stars, .look-night-stars) { display: none; }
+html:root[data-photo][data-look="paper"] .look-hd { padding-bottom: 1.2rem; }
+html:root[data-photo][data-look="paper"] .look-hd :is(.top-btn, .bell, .icon-btn, .band-actions > a, .band-actions > button) {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  border-color: color-mix(in srgb, currentColor 22%, transparent);
+}
+html:root[data-photo="page"] body { background: transparent; }
+html:root[data-photo="page"] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(color-mix(in srgb, var(--paper) 84%, transparent), color-mix(in srgb, var(--paper) 84%, transparent)), var(--photo, none) center / cover no-repeat, var(--paper);
+}
+html:root[data-photo="page"] { background: var(--paper); }
+
+/* App colours from the photo (each checked for 4.5:1 reading contrast in lib/photoColor.ts). */
+html:root[data-look][data-photo-colours] {
+  --emerald: var(--pa);
+  --emerald-strong: var(--pa-strong);
+  --emerald-soft: var(--pa-soft);
+  --on-emerald: #ffffff;
+}
+html:root[data-look]:not([data-look="paper"])[data-photo-colours] { --hd-bg: var(--pa-band); }
+html:root[data-look][data-photo-colours][data-theme="dark"] {
+  --emerald: var(--pad);
+  --emerald-strong: var(--pad-strong);
+  --emerald-soft: var(--pad-soft);
+  --on-emerald: #0b1411;
+}
+html:root[data-look]:not([data-look="paper"])[data-photo-colours][data-theme="dark"] { --hd-bg: var(--pad-band); }
+@media (prefers-color-scheme: dark) {
+  html:root[data-look][data-photo-colours]:not([data-theme]) {
+    --emerald: var(--pad);
+    --emerald-strong: var(--pad-strong);
+    --emerald-soft: var(--pad-soft);
+    --on-emerald: #0b1411;
+  }
+}
+.photo-pick { position: relative; cursor: pointer; }
+.photo-pick[aria-disabled="true"] { opacity: 0.7; pointer-events: none; }
+.photo-row { display: flex; align-items: center; gap: 0.7rem; margin: 0.4rem 0 0.6rem; }
+.photo-row > div { display: grid; }
+.photo-thumb { width: 4.5rem; height: 4.5rem; border-radius: 12px; border: 1px solid var(--line); background: var(--photo, none) center / cover no-repeat, var(--paper); flex: none; }
+.photo-swatch { display: inline-block; width: 1rem; height: 1rem; border-radius: 50%; vertical-align: middle; margin-inline-start: 0.3rem; border: 1px solid var(--line); }

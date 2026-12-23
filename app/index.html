@@ -17,6 +17,9 @@
         var px = { xs: 13, s: 14, m: 15, l: 16, xl: 18 }[localStorage.getItem('noor-text')] || 14
         document.documentElement.style.fontSize = px + 'px'
         if (localStorage.getItem('noor-bold') === '1') document.documentElement.setAttribute('data-bold', '')
+        // The background photo itself loads from the device's storage after the first paint (src/lib/bgPhoto.ts).
+        var ph = JSON.parse(localStorage.getItem('noor-photo') || 'null')
+        if (ph && ph.mode) document.documentElement.setAttribute('data-photo', ph.mode)
         // Light unless dark was chosen; «auto» follows the system through CSS.
         var t = localStorage.getItem('noor-theme') || 'light'
         if (t !== 'auto') {
