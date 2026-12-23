@@ -98,6 +98,7 @@ export function Pages({
   ayahCounts,
   review = [],
   reviewWhole = [],
+  playing = null,
   onTap,
   onLong,
   onSurah,
@@ -126,6 +127,8 @@ export function Pages({
   /** Parts of surahs to review: tinted. `reviewWhole`: whole surahs, named above the page. */
   review?: Passage[]
   reviewWhole?: number[]
+  /** The ayah the reciter is reading now. */
+  playing?: { s: number; a: number } | null
   onTap?: (s: number, a: number, w: number) => void
   onLong?: (s: number, a: number, w: number, x: number, y: number) => void
   onSurah: (s: number, last: boolean) => void
@@ -304,6 +307,7 @@ export function Pages({
                         key={'end' in u ? `e${u.a}` : `${u.a}:${u.w}`}
                         u={u}
                         s={u.s}
+                        playing={!!playing && playing.s === u.s && playing.a === u.a}
                         inRange={inPassage || (tint && u.s === s && from > 0 && u.a >= from && u.a <= (to || from))}
                         dim={dim}
                         marking={marking}
@@ -406,10 +410,12 @@ function UnitView({
   toReview,
   count,
   mark,
+  playing = false,
   onTap,
 }: {
   u: Unit
   s: number
+  playing?: boolean
   inRange: boolean
   dim: boolean
   marking: boolean
@@ -422,7 +428,7 @@ function UnitView({
   if ('end' in u) {
     return (
       <>
-        <span className={count > 0 ? 'ayah-no has-old' : 'ayah-no'} id={`ayah-${s}-${u.a}`} aria-label={`آية ${toArabicDigits(u.a)}`}>
+        <span className={['ayah-no', count > 0 ? 'has-old' : '', playing ? 'is-playing' : ''].filter(Boolean).join(' ')} id={`ayah-${s}-${u.a}`} aria-label={`آية ${toArabicDigits(u.a)}`}>
           {toArabicDigits(u.a)}
         </span>{' '}
       </>
@@ -439,6 +445,7 @@ function UnitView({
     marked?.w2 !== undefined && u.w < marked.w2 ? 'is-joined' : '',
     toReview ? 'to-review' : '',
     inRange ? 'in-range' : dim ? 'out-range' : '',
+    playing ? 'is-playing' : '',
   ]
     .filter(Boolean)
     .join(' ')

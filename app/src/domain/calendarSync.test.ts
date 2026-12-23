@@ -26,6 +26,15 @@ describe('what goes into the calendar', () => {
     expect(list[0]).toMatchObject({ title: 'حصة يوسف', start: Date.UTC(2026, 10, 27, 15), end: Date.UTC(2026, 10, 27, 15, 45) })
   })
 
+  it('puts the meeting link as the place and marks makeups and moved lessons', () => {
+    const withLink = { ...yusuf, meetingLink: 'https://zoom.us/j/123' }
+    const g: Group = { ...group, exceptions: { '2026-11-28': { type: 'extra', time: '10:00', kind: 'makeup' }, '2026-12-04': { type: 'move', toDate: '2026-12-05', toTime: '11:00' } } }
+    const list = plannedEvents('lessons', { ...base, groups: [g], students: [withLink] })
+    expect(list[0]).toMatchObject({ title: 'حصة يوسف', place: 'https://zoom.us/j/123' })
+    expect(list.find((e) => e.key.includes('2026-11-28'))?.title).toBe('حصة تعويض يوسف')
+    expect(list.find((e) => e.key.includes('2026-12-05'))?.title).toBe('حصة يوسف (منقولة)')
+  })
+
   it('leaves out lessons that already started', () => {
     expect(plannedEvents('lessons', { ...base, now: Date.UTC(2026, 10, 27, 15, 1) })).toHaveLength(1)
   })

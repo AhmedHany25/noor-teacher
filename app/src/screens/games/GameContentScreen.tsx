@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { CelebrationsTab } from './CelebrationsTab'
+import { Muyassar } from '../../components/Muyassar'
 import { PageHeader } from '../../components/PageHeader'
 import { useData, useGameContent } from '../../data/data'
 import { CONTENT_KIND_TEXT, contentFor, surahsWith, type ContentKind, type GameContent, type GameContentInput } from '../../domain/gameContent'
@@ -205,6 +206,11 @@ function ContentTab({ first }: { first: ContentKind }) {
                 <span>المعنى</span>
                 <input value={d.meaning} onChange={(e) => set('meaning', e.target.value)} />
               </label>
+              {(() => {
+                const s = Number(d.s)
+                const a = Number(numbers(d.a)[0])
+                return s && a && a <= ayahCount(s) ? <Muyassar s={s} a={a} onUse={(t) => set('meaning', t)} /> : <p className="field-hint">اكتب رقم الآية، ويظهرلك تفسيرها الميسّر يساعدك تكتب المعنى.</p>
+              })()}
             </>
           )}
           {kind === 'situation' && (

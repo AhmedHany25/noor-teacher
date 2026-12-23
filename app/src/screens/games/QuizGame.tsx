@@ -1,3 +1,5 @@
+import { AyahPlayer } from '../../components/AyahPlayer'
+import { questionAyahs } from '../../domain/recitation'
 import { useEffect, useState } from 'react'
 import type { GameInfo } from '../../domain/gameCatalog'
 import type { QuranText } from '../../domain/mushaf'
@@ -145,6 +147,7 @@ function QuizRound({ info, setup, quran, onAgain }: { info: GameInfo; setup: Gam
           </button>
         )}
         {(shown || picked) && <p className="game-where field-hint">{x.review}</p>}
+        {(shown || picked) && questionAyahs(x) && <AyahPlayer key={i} range={questionAyahs(x)!} compact />}
       </section>
 
       {tap ? (

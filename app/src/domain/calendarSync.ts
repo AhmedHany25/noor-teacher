@@ -6,7 +6,7 @@ import type { Academy } from './academy'
 import { COMMITMENT_KINDS, commitmentsOn, type Commitment } from './commitment'
 import { addDays, groupTitle, occurrencesOn, zonedInstant, type Group } from './schedule'
 import { familyReminderTitle, morningSummary, type NotifySettings } from './reminders'
-import type { Student } from './student'
+import { lessonLink, type Student } from './student'
 import { remindHoursFor, studentRemindersFor } from './studentReminders'
 
 export type CalendarKind = 'lessons' | 'commitments' | 'alerts'
@@ -75,11 +75,15 @@ export function plannedEvents(
               .flatMap((x) => (x && x.status === 'active' ? [remindHoursFor(x, academies, settings?.privateRemindHours ?? 0) * 60] : []))
               .filter((m) => m > 0)
         const remind = reminders([...(settings?.beforeOn ? [settings.beforeMinutes] : []), ...family])
+        // The lesson's link as the place: one tap on the phone's notification opens the meeting.
+        const link = lessonLink(g.studentIds, students)
+        const kindWord = o.kind === 'trial' ? 'حصة تجريبية' : o.kind === 'makeup' ? 'حصة تعويض' : 'حصة'
         out.push({
           key: `lesson:${o.groupId}:${date}:${o.time}:${o.movedFrom ?? ''}`,
-          title: `${o.kind === 'trial' ? 'حصة تجريبية' : 'حصة'} ${groupTitle(g, students)}`,
+          title: `${kindWord} ${groupTitle(g, students)}${o.movedFrom ? ' (منقولة)' : ''}`,
           start,
           end: start + o.durationMin * 60_000,
+          ...(link ? { place: link } : {}),
           ...(remind ? { remind } : {}),
         })
       }

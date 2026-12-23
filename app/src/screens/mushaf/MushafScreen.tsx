@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { AyahPlayer } from '../../components/AyahPlayer'
+import { ayahCount } from '../../domain/quran'
 import { PageHeader } from '../../components/PageHeader'
 import { MoreIcon, SearchIcon } from '../../components/icons'
 import { parseGoTo } from '../../domain/goTo'
@@ -84,6 +86,9 @@ export function MushafScreen() {
   const [nextOpen, setNextOpen] = useState(false)
   /** ⋯: page style and font size. */
   const [menu, setMenu] = useState(false)
+  // The reciter's voice: the lesson's passage, or the surah from where the page is.
+  const [listen, setListen] = useState(false)
+  const [playing, setPlaying] = useState<{ s: number; a: number } | null>(null)
   const [goText, setGoText] = useState('')
   const [goError, setGoError] = useState('')
   /** Full-screen recitation: the mushaf alone. */
@@ -262,6 +267,7 @@ export function MushafScreen() {
       oldMarks={oldMarks}
       kinds={kinds}
       ayahCounts={ayahCounts}
+      playing={playing}
       review={[...reviewPassages, ...open.flatMap((x) => x.passage ?? [])]}
       reviewWhole={[...reviewSurahs, ...open.filter((x) => !x.passage).map((x) => x.s)]}
       onTap={tapWord}
@@ -364,6 +370,9 @@ export function MushafScreen() {
               </option>
             ))}
           </select>
+          <button type="button" className="icon-btn" aria-label={listen ? 'اقفل صوت القارئ' : 'استمع للقارئ'} aria-pressed={listen} onClick={() => setListen(!listen)}>
+            <span aria-hidden="true">🎧</span>
+          </button>
           <button type="button" className="icon-btn" aria-label="خيارات المصحف" onClick={() => setMenu(true)}>
             <MoreIcon />
           </button>
@@ -515,11 +524,25 @@ export function MushafScreen() {
       </div>
       {popover}
 
-      {student && (
+      {(student || listen) && (
         <div className="mushaf-dock">
-          <button type="button" className="btn btn-primary btn-block" onClick={() => toggleFocus(true)}>
-            سمّع لـ{student.name.split(' ')[0]}
-          </button>
+          {listen && (
+            <div className="mushaf-player">
+              <AyahPlayer
+                key={`${usePassage ? passage!.s : s}-${from}-${to}`}
+                range={{ s: usePassage ? passage!.s : s, from: from || 1, to: to || ayahCount(usePassage ? passage!.s : s) }}
+                onAyah={(ps, a) => {
+                  setPlaying(a ? { s: ps, a } : null)
+                  if (a) document.getElementById(`ayah-${ps}-${a}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+                }}
+              />
+            </div>
+          )}
+          {student && (
+            <button type="button" className="btn btn-primary btn-block" onClick={() => toggleFocus(true)}>
+              سمّع لـ{student.name.split(' ')[0]}
+            </button>
+          )}
         </div>
       )}
 
