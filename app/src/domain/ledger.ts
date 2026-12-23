@@ -399,3 +399,24 @@ export function pastMonths(ledgers: PayerLedger[], input: LedgerInput, months: s
     }
   })
 }
+
+export type SheetStatus = 'paid' | 'part' | 'due' | 'running' | 'ahead' | 'before'
+export function sheetStatus(p: Pkg): SheetStatus {
+  if (p.before) return 'before'
+  // A month still running that money already went to (paid ahead).
+  if (!finished(p)) return p.paid > 0.5 ? 'ahead' : 'running'
+  if (p.paid >= p.price - 0.5) return 'paid'
+  return p.paid > 0.5 ? 'part' : 'due'
+}
+
+/** The month a recorded lesson of the student is counted in, if it is paid (to warn before changing it). */
+export function paidMonthOf(ledgers: PayerLedger[], sessionId: string, studentId: string): { pkg: Pkg; payer: string } | undefined {
+  for (const l of ledgers)
+    for (const pkg of [...l.history, ...l.packages]) {
+      if (pkg.studentId !== studentId) continue
+      if (!pkg.items.some((it) => it.key.endsWith(`|${sessionId}`))) continue
+      const st = sheetStatus(pkg)
+      return st === 'paid' || st === 'part' || st === 'before' || st === 'ahead' ? { pkg, payer: l.name } : undefined
+    }
+  return undefined
+}

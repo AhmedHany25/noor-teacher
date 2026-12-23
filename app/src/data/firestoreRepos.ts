@@ -63,6 +63,8 @@ export function firestoreRepos(db: Firestore, uid: string, onWriteError: (e: Err
     academies: repo(db, [...base, 'academies'], onWriteError),
     groups: repo(db, [...base, 'groups'], onWriteError),
     sessions: repo(db, [...base, 'sessions'], onWriteError),
+    lessonLog: repo(db, [...base, 'lessonLog'], onWriteError),
+    sheet: repo(db, [...base, 'sheet'], onWriteError),
     payments: repo(db, [...base, 'payments'], onWriteError),
     devices: repo(db, [...base, 'devices'], onWriteError),
     reminderMarks: repo(db, [...base, 'studentReminders'], onWriteError),

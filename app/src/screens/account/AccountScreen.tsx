@@ -10,10 +10,11 @@ import { finished, monthAccount, pastMonths, sumValue, type MonthLine, type Paye
 import { addMonths } from '../../domain/schedule'
 import { whatsappNumber } from '../../domain/student'
 import { toArabicDigits } from '../../lib/format'
+import { SheetTab } from './SheetTab'
 import { egp, lessonsWord, monthsWord, monthWord, shortDate, statementText, useAccount } from './useAccount'
 
 type Acc = ReturnType<typeof useAccount>
-type Tab = 'month' | 'past' | 'academies'
+type Tab = 'month' | 'past' | 'sheet' | 'academies'
 /** 'all', 'private', 'academies', or one academy's id. */
 type Filter = string
 
@@ -79,6 +80,7 @@ export function AccountScreen() {
           [
             ['month', 'الشهر ده'],
             ['past', 'شهور فاتت'],
+            ['sheet', 'الشيت'],
             ['academies', 'الأكاديميات'],
           ] as const
         ).map(([k, t]) => (
@@ -119,6 +121,7 @@ export function AccountScreen() {
 
       {tab === 'month' && <MonthTab acc={acc} ledgers={shown} keep={keep} />}
       {tab === 'past' && <PastTab acc={acc} ledgers={shown} />}
+      {tab === 'sheet' && <SheetTab acc={acc} ledgers={shown} />}
       {tab === 'academies' && <AcademiesTab acc={acc} ledgers={ledgers} />}
     </>
   )

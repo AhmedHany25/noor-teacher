@@ -183,3 +183,35 @@
 .ac-field > span, .ac-field legend { color: var(--ink-muted); font-size: 0.9rem; }
 .ac-field input, .ac-field select { min-height: 44px; }
 .ac-result { margin: 0; font-weight: 600; }
+
+/* «الشيت»: the teacher's own sheet, students × days, marked by hand. */
+.sh-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.4rem 0 0.2rem; }
+.sh-switch { display: flex; gap: 0.35rem; margin-inline-start: auto; }
+.sh-month-nav { display: flex; align-items: center; gap: 0.4rem; }
+.sh-month-nav b { min-width: 7.5rem; text-align: center; }
+.sh-month-nav .chip { min-width: 2.4rem; justify-content: center; font-size: 1.1rem; }
+.sh-changes li a { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; width: 100%; color: inherit; text-decoration: none; }
+.sh-changes li a > span:first-child { display: grid; }
+.sg-wrap { padding: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.sg { border-collapse: separate; border-spacing: 0; font-size: 0.85rem; }
+.sg th, .sg td { padding: 0.15rem; text-align: center; border-bottom: 1px solid var(--line); }
+.sg thead th { font-weight: 700; color: var(--ink-muted); padding-top: 0.4rem; line-height: 1.1; }
+.sg thead th small { display: block; font-weight: 400; font-size: 0.72rem; }
+.sg .sg-name { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--surface); text-align: start; white-space: nowrap; padding-inline: 0.7rem 0.5rem; font-weight: 700; color: var(--ink); border-inline-end: 1px solid var(--line); }
+.sg .is-today { background: var(--emerald-soft); }
+.sg-cell { display: inline-grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: 0.5rem; border: 1px solid transparent; background: transparent; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.sg-cell:disabled { cursor: default; opacity: 0.35; }
+.sg-cell.is-ok { background: var(--emerald); color: var(--on-emerald); }
+.sg-cell.is-sheet { background: var(--gold-soft); color: var(--gold-ink); border-color: var(--gold); }
+.sg-cell.is-app { border: 1.5px dashed var(--emerald); color: var(--emerald-strong); }
+.sg-cell.is-plan { background: var(--line); }
+.sg-total { font-weight: 700; padding-inline: 0.6rem !important; white-space: nowrap; }
+.sg-total.is-diff { color: var(--gold-ink); }
+.sg-total small { color: var(--ink-muted); }
+.sg-keys { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; font-size: 0.82rem; color: var(--ink-muted); margin: 0.3rem 0 0.5rem; }
+.sg-keys span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.sg-keys .sg-cell { width: 1.4rem; height: 1.4rem; font-size: 0.75rem; cursor: default; }
+.sg-hint { font-size: 0.8rem; color: var(--ink-muted); margin: 0.3rem 0 0; }
+.sg-conflicts li > span { display: grid; gap: 0.2rem; width: 100%; }
+.sg-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; }
+.btn.btn-sm { min-height: 2.4rem; padding: 0.3rem 0.8rem; font-size: 0.88rem; }

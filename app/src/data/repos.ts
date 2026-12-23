@@ -14,6 +14,8 @@ import type { GameContent, GameContentInput } from '../domain/gameContent'
 import type { BackupData } from '../domain/importData'
 import type { NotifySettings } from '../domain/reminders'
 import type { Group, GroupInput, Weekday } from '../domain/schedule'
+import type { LessonChange, LessonChangeInput } from '../domain/lessonLog'
+import type { SheetEntry, SheetEntryInput } from '../domain/sheet'
 import type { Student, StudentInput } from '../domain/student'
 
 export type Unsubscribe = () => void
@@ -115,6 +117,10 @@ export type Repos = {
   academies: CollectionRepo<Academy, AcademyInput>
   groups: CollectionRepo<Group, GroupInput>
   sessions: CollectionRepo<Session, SessionInput>
+  /** Changes to lessons after they were recorded (see withLessonLog). */
+  lessonLog: CollectionRepo<LessonChange, LessonChangeInput>
+  /** The teacher's own sheet of lessons, marked by hand (id = studentId_date). */
+  sheet: CollectionRepo<SheetEntry, SheetEntryInput>
   payments: CollectionRepo<Payment, PaymentInput>
   devices: CollectionRepo<Device, Omit<Device, 'id'>>
   reminderMarks: CollectionRepo<ReminderMark, Omit<ReminderMark, 'id'>>

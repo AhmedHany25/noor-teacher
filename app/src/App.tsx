@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from './auth/auth'
 import { AppShell } from './components/AppShell'
 import { DataProvider } from './data/DataProvider'
+import { withLessonLog } from './data/lessonLog'
 import type { Repos } from './data/repos'
 import { ClockContext, TEACHER_TZ } from './lib/clock'
 import { AccountScreen } from './screens/account/AccountScreen'
@@ -71,7 +72,8 @@ export function App({ makeRepos, now, timeZone }: AppProps) {
 }
 
 function SignedInApp({ uid, makeRepos }: { uid: string; makeRepos: (uid: string) => Repos }) {
-  const repos = useMemo(() => makeRepos(uid), [uid, makeRepos])
+  // Every change to a recorded lesson goes to the lesson log, wherever it is made.
+  const repos = useMemo(() => withLessonLog(makeRepos(uid)), [uid, makeRepos])
 
   return (
     <DataProvider repos={repos}>

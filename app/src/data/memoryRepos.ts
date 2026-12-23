@@ -5,6 +5,8 @@ import type { GameContent, GameContentInput } from '../domain/gameContent'
 import type { Academy } from '../domain/academy'
 import type { Session } from '../domain/attendance'
 import type { Payment } from '../domain/dues'
+import type { LessonChange, LessonChangeInput } from '../domain/lessonLog'
+import type { SheetEntry, SheetEntryInput } from '../domain/sheet'
 import { BACKUP_COLLECTIONS, type BackupData } from '../domain/importData'
 import type { Group } from '../domain/schedule'
 import type { Student } from '../domain/student'
@@ -73,6 +75,8 @@ export function memoryRepos(
     groups?: Group[]
     sessions?: Session[]
     payments?: Payment[]
+    lessonLog?: LessonChange[]
+    sheet?: SheetEntry[]
     gameContent?: GameContent[]
     cardDesigns?: CardDesign[]
     commitments?: Commitment[]
@@ -90,6 +94,8 @@ export function memoryRepos(
     groups: memRepo<Group, Omit<Group, 'id'>>('g', seed.groups ?? []),
     sessions: memRepo<Session, Omit<Session, 'id'>>('x', seed.sessions ?? []),
     payments: memRepo<Payment, Omit<Payment, 'id'>>('p', seed.payments ?? []),
+    lessonLog: memRepo<LessonChange, LessonChangeInput>('l', seed.lessonLog ?? []),
+    sheet: memRepo<SheetEntry, SheetEntryInput>('sh', seed.sheet ?? []),
     devices: memRepo<Device, Omit<Device, 'id'>>('d', []),
     reminderMarks: memRepo<ReminderMark, Omit<ReminderMark, 'id'>>('r', []),
     gameContent: memRepo<GameContent, GameContentInput>('c', seed.gameContent ?? []),

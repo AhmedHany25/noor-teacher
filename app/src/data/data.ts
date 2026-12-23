@@ -6,6 +6,8 @@ import { createContext, useContext, useEffect, useState, useMemo } from 'react'
 import type { Academy } from '../domain/academy'
 import type { Session } from '../domain/attendance'
 import type { Payment } from '../domain/dues'
+import type { LessonChange } from '../domain/lessonLog'
+import type { SheetEntry } from '../domain/sheet'
 import type { Group } from '../domain/schedule'
 import type { Student } from '../domain/student'
 import type { CollectionRepo, Device, NotificationEntry, Profile, ReminderMark, Repos } from './repos'
@@ -61,6 +63,8 @@ export const useAcademies = (): Live<Academy> => useLive(useData().repos.academi
 export const useGroups = (): Live<Group> => useLive(useData().repos.groups)
 export const useSessions = (): Live<Session> => useLive(useData().repos.sessions)
 export const usePayments = (): Live<Payment> => useLive(useData().repos.payments)
+export const useLessonLog = (): Live<LessonChange> => useLive(useData().repos.lessonLog)
+export const useSheet = (): Live<SheetEntry> => useLive(useData().repos.sheet)
 export const useDevices = (): Live<Device> => useLive(useData().repos.devices)
 export const useReminderMarks = (): Live<ReminderMark> => useLive(useData().repos.reminderMarks)
 export const useGameContent = (): Live<GameContent> => useLive(useData().repos.gameContent)

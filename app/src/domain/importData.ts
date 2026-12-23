@@ -5,6 +5,8 @@ import type { Commitment } from './commitment'
 import type { GameContent } from './gameContent'
 import type { AttendanceStatus, Session } from './attendance'
 import { monthDues, type Payment } from './dues'
+import type { LessonChange } from './lessonLog'
+import type { SheetEntry } from './sheet'
 import { weekdayOf, type Group, type GroupException, type LessonKind, type Slot, type Weekday } from './schedule'
 import type { PayMode, Student } from './student'
 
@@ -22,12 +24,14 @@ export type BackupData = {
   gameContent?: GameContent[]
   cardDesigns?: CardDesign[]
   boards?: Board[]
+  lessonLog?: LessonChange[]
+  sheet?: SheetEntry[]
   /** The teacher's preferences (notifications, ready words, picture words…). */
   profile?: Record<string, unknown>
 }
 
 /** Collections written as they are by a backup, in order. */
-export const BACKUP_COLLECTIONS = ['students', 'academies', 'groups', 'sessions', 'payments', 'commitments', 'gameContent', 'cardDesigns', 'boards'] as const
+export const BACKUP_COLLECTIONS = ['students', 'academies', 'groups', 'sessions', 'payments', 'commitments', 'gameContent', 'cardDesigns', 'boards', 'lessonLog', 'sheet'] as const
 
 export type ImportSummary = { students: number; academies: number; groups: number; sessions: number; payments: number }
 

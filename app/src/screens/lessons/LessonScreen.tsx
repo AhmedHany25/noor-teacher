@@ -21,6 +21,8 @@ import {
 import { addDays, lessonTitle, membersOn, nextOwnLesson, occurrencesOn, time12, withSwap, type CancelledBy, type Group, type GroupException, type Occurrence } from '../../domain/schedule'
 import { siblingsOf, type Student } from '../../domain/student'
 import { useClock } from '../../lib/clock'
+import { paidMonthOf } from '../../domain/ledger'
+import { shortDate, useAccount } from '../account/useAccount'
 import { longDate, toArabicDigits } from '../../lib/format'
 
 const DURATIONS = [15, 20, 30, 40, 45, 60, 90, 120]
@@ -83,6 +85,7 @@ function firstStep(session: Session | undefined, present: string[], excused = fa
 
 function Lesson({ group, lesson, session, students, sessions }: { group: Group; lesson: Occurrence; session?: Session; students: Student[]; sessions: Session[] }) {
   const { repos, notify } = useData()
+  const account = useAccount()
   const { today } = useClock()
   const upcoming = lesson.date > today
   const { items: groups } = useGroups()
@@ -136,11 +139,30 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
     setAtt((a) => ({ ...a, [id]: { status, billable: defaultBillable(status) } }))
   }
 
+  /**
+   * A lesson counted in a month that is paid: changing whether it counts changes that month's money, so ask
+   * first (the change is also written to the lesson log).
+   */
+  function okToChange(ids: string[]): boolean {
+    if (!session) return true
+    for (const id of ids) {
+      const m = paidMonthOf(account.ledgers, session.id, id)
+      if (!m) continue
+      return window.confirm(
+        `الحصة دي محسوبة في شهر ${m.pkg.name} (من ${shortDate(m.pkg.start)} لـ ${shortDate(m.pkg.end)})، والشهر ده اتقبض من ${m.payer}. لو غيّرتها، حساب الشهر هيتغيّر. تكمّل؟`,
+      )
+    }
+    return true
+  }
+  const counted = () => Object.entries(session?.attendance ?? {}).flatMap(([id, a]) => (a.billable ? [id] : []))
+
   function save() {
     if (people.some((p) => !att[p.id])) {
       setError('حدد الحضور لكل الطلاب.')
       return
     }
+    const moved = people.filter((p) => session?.attendance[p.id] && !!session.attendance[p.id].billable !== !!notBilledIfExcused(att[p.id]!).billable).map((p) => p.id)
+    if (!okToChange(moved)) return
     repos.sessions.put(sessionId(group.id, lesson.date), {
       groupId: group.id,
       date: lesson.date,
@@ -165,6 +187,7 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
   }
 
   function clear() {
+    if (!okToChange(counted())) return
     repos.sessions.remove(sessionId(group.id, lesson.date))
     setAtt({})
     setSheet('none')
@@ -173,6 +196,7 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
   }
 
   function cancel(by: CancelledBy) {
+    if (!okToChange(counted())) return
     repos.groups.update(group.id, groupInput(group, cancelLesson(group, lesson.date, by)))
     if (session) repos.sessions.remove(session.id)
     setSheet('none')
@@ -181,6 +205,7 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
 
   function move() {
     if (!toDate || !toTime) return
+    if (!okToChange(counted())) return
     repos.groups.update(group.id, groupInput(group, moveLesson(group, lesson.date, toDate, toTime)))
     if (session) repos.sessions.remove(session.id)
     notify('تم نقل الحصة')
