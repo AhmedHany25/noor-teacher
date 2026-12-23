@@ -2,6 +2,7 @@
 import '@fontsource/amiri-quran/arabic-400.css'
 import { reviewParts, type Mistake, type Passage } from '../../domain/notes'
 import { toArabicDigits } from '../format'
+import { getFont } from '../fonts'
 
 /** Playful: bright colours and stickers for young students. Calm: quieter colours for older ones. */
 export type Tone = 'playful' | 'calm'
@@ -86,7 +87,8 @@ export function paletteFor(input: CardInput): Palette {
 }
 
 export const W = 1080
-export const UI = "'Amiri', 'Segoe UI', serif"
+/** The pictures' font: the app's own, as the teacher picked it (read again before each picture). */
+export let UI = getFont().family
 export const QURAN = "'Amiri Quran', 'Amiri', serif"
 
 export const places = (n: number) => (n === 1 ? 'موضع واحد' : n === 2 ? 'موضعين' : `${toArabicDigits(n)} ${n <= 10 ? 'مواضع' : 'موضعًا'}`)
@@ -166,6 +168,7 @@ export function centered(ctx: CanvasRenderingContext2D, text: string, y: number,
 export type Layout = (ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean, height: number) => number
 
 export async function render(layout: Layout, input: CardInput, minHeight = 900): Promise<Blob | null> {
+  UI = getFont().family
   await Promise.all([`700 40px ${UI}`, `400 30px ${UI}`, `64px ${QURAN}`].map((f) => document.fonts?.load(f).catch(() => undefined)))
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')

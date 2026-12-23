@@ -2,6 +2,7 @@
  * How the app looks on this device: one of three looks (each with light and dark), text size and weight.
  * Per device, like the light/dark theme; index.html reads the same keys before the first paint.
  */
+import { getFont, saveFont, type FontId } from './fonts'
 import { useEffect, useState } from 'react'
 
 export type Look = 'classic' | 'night' | 'paper'
@@ -56,8 +57,14 @@ export function setBold(on: boolean) {
 
 /** The size of all text and icons on this device; small by default so phones show more. */
 export type TextSize = 'xs' | 's' | 'm' | 'l' | 'xl'
-/** Amiri draws smaller than most fonts at the same size, so every size is a little larger to read the same. */
-export const FONT_SCALE = 1.12
+/** How much larger the chosen font is set, so every font reads at about the same size (see lib/fonts). */
+export const fontScale = () => getFont().scale
+
+/** The app's font: the CSS variables, the size, the mistakes picture; its files are fetched if needed. */
+export function setFont(id: FontId) {
+  saveFont(id)
+  applyLook()
+}
 
 export const TEXT_SIZES: { id: TextSize; label: string; px: number }[] = [
   { id: 'xs', label: 'صغير جدًا', px: 13 },
@@ -80,7 +87,11 @@ export function applyLook() {
   const root = document.documentElement
   root.setAttribute('data-look', getLook())
   root.toggleAttribute('data-bold', getBold())
-  root.style.fontSize = `${TEXT_SIZES.find((k) => k.id === getTextSize())!.px * FONT_SCALE}px`
+  const font = getFont()
+  void font.load()
+  root.style.setProperty('--font-ui', font.family)
+  root.style.setProperty('--font-display', font.family)
+  root.style.fontSize = `${TEXT_SIZES.find((k) => k.id === getTextSize())!.px * font.scale}px`
   window.dispatchEvent(new Event(LOOK_EVENT))
 }
 

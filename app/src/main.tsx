@@ -1,5 +1,5 @@
 import { applyPhoto } from './lib/bgPhoto'
-import '@fontsource/amiri/arabic-400.css'
+import '@fontsource/amiri/arabic-400.css' // the default font; the others load when chosen (lib/fonts)
 import '@fontsource/amiri/arabic-700.css'
 import './styles/app.css'
 import './styles/design-v2.css'

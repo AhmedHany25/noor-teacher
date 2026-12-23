@@ -2,7 +2,8 @@ import { preparePhoto, removePhoto, savePhoto, updatePhotoSettings, usePhoto } f
 import { PageHeader } from '../../components/PageHeader'
 import '../../styles/picture-designs.css'
 import { NoteKindsSection } from './NoteKindsSection'
-import { useId, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ChangeEvent, type ReactNode } from 'react'
+import { FONTS, getFont, type FontId } from '../../lib/fonts'
 import { useAuth } from '../../auth/auth'
 import { useAllStudents, useAcademies, useBoards, useCardDesigns, useCommitments, useData, useGameContent, useGroups, usePayments, useProfile, useSessions, useStudents } from '../../data/data'
 import { Link } from 'react-router'
@@ -16,7 +17,8 @@ import {
   getTextSize,
   setTextSize,
   TEXT_SIZES,
-  FONT_SCALE,
+  fontScale,
+  setFont,
   type TextSize,
   setBold,
   LOOKS,
@@ -385,9 +387,35 @@ function PhotoSection() {
 function TextSection() {
   const [bold, setBoldChoice] = useState(getBold)
   const [textSize, setTextChoice] = useState<TextSize>(getTextSize)
+  const [font, setFontChoice] = useState<FontId>(() => getFont().id)
+  // Every font's files, to show each one in its own letters (only while this section is open).
+  useEffect(() => {
+    for (const f of FONTS) void f.load()
+  }, [])
 
   return (
     <section className="settings-block" aria-label="حجم الكلام">
+      <fieldset className="field">
+        <legend className="field-label">الخط</legend>
+        <div className="font-choices">
+          {FONTS.map((f) => (
+            <label key={f.id} className="font-choice" style={{ fontFamily: f.family }}>
+              <input
+                type="radio"
+                name="app-font"
+                checked={font === f.id}
+                onChange={() => {
+                  setFontChoice(f.id)
+                  setFont(f.id)
+                }}
+              />
+              <b>{f.label}</b>
+              <span>حصة يوسف ٩:٠٠ ص، سورة النبأ</span>
+              <small>{f.hint}</small>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <fieldset className="field">
         <legend className="field-label">حجم الكلام والرسوم</legend>
         <div className="segmented text-sizes">
@@ -402,7 +430,7 @@ function TextSection() {
                   setTextSize(t.id)
                 }}
               />
-              <span style={{ fontSize: `${t.px * FONT_SCALE}px` }}>{t.label}</span>
+              <span style={{ fontSize: `${t.px * fontScale()}px` }}>{t.label}</span>
             </label>
           ))}
         </div>

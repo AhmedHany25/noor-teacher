@@ -2120,3 +2120,13 @@ html[data-theme='dark'] .td-nowline { color: #ff7a6b; }
 .wm-pick b { font-size: 1.3rem; }
 .wm-pick small { color: var(--ink-muted); margin-inline-start: auto; }
 .wm-meaning { min-height: 2.6rem; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 0 0.6rem; font: 0.95rem var(--font-ui); }
+
+/* The font picker (Settings › المظهر): each font shown in its own letters. */
+.font-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.5rem; }
+.font-choice { position: relative; display: grid; align-content: start; gap: 0.15rem; padding: 0.55rem 0.65rem; border: 1.5px solid var(--line); border-radius: 0.8rem; background: var(--surface); cursor: pointer; }
+.font-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.font-choice b { font-size: 1.1rem; }
+.font-choice span { font-size: 0.95rem; }
+.font-choice small { color: var(--ink-muted); font-size: 0.8rem; }
+.font-choice:has(input:checked) { border-color: var(--emerald); background: var(--emerald-soft); }
+.font-choice:has(input:focus-visible) { outline: 2px solid var(--emerald); outline-offset: 2px; }

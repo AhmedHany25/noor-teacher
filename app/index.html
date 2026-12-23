@@ -15,7 +15,17 @@
       try {
         document.documentElement.setAttribute('data-look', localStorage.getItem('noor-look') || 'classic')
         var px = { xs: 13, s: 14, m: 15, l: 16, xl: 18 }[localStorage.getItem('noor-text')] || 14
-        document.documentElement.style.fontSize = px + 'px'
+        // The chosen font and its size scale (same as src/lib/fonts.ts).
+        var font = {
+          alexandria: ["'Alexandria', 'Segoe UI', sans-serif", 0.94],
+          cairo: ["'Cairo', 'Segoe UI', sans-serif", 1],
+          tajawal: ["'Tajawal', 'Segoe UI', sans-serif", 1.05],
+          plex: ["'IBM Plex Sans Arabic', 'Segoe UI', sans-serif", 0.98],
+          naskh: ["'Noto Naskh Arabic', 'Traditional Arabic', serif", 1.02],
+        }[localStorage.getItem('noor-font')] || ["'Amiri', 'Traditional Arabic', serif", 1.12]
+        document.documentElement.style.setProperty('--font-ui', font[0])
+        document.documentElement.style.setProperty('--font-display', font[0])
+        document.documentElement.style.fontSize = px * font[1] + 'px'
         if (localStorage.getItem('noor-bold') === '1') document.documentElement.setAttribute('data-bold', '')
         // The background photo itself loads from the device's storage after the first paint (src/lib/bgPhoto.ts).
         var ph = JSON.parse(localStorage.getItem('noor-photo') || 'null')
