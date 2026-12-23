@@ -56,6 +56,9 @@ export function setBold(on: boolean) {
 
 /** The size of all text and icons on this device; small by default so phones show more. */
 export type TextSize = 'xs' | 's' | 'm' | 'l' | 'xl'
+/** Amiri draws smaller than most fonts at the same size, so every size is a little larger to read the same. */
+export const FONT_SCALE = 1.12
+
 export const TEXT_SIZES: { id: TextSize; label: string; px: number }[] = [
   { id: 'xs', label: 'صغير جدًا', px: 13 },
   { id: 's', label: 'صغير', px: 14 },
@@ -77,7 +80,7 @@ export function applyLook() {
   const root = document.documentElement
   root.setAttribute('data-look', getLook())
   root.toggleAttribute('data-bold', getBold())
-  root.style.fontSize = `${TEXT_SIZES.find((k) => k.id === getTextSize())!.px}px`
+  root.style.fontSize = `${TEXT_SIZES.find((k) => k.id === getTextSize())!.px * FONT_SCALE}px`
   window.dispatchEvent(new Event(LOOK_EVENT))
 }
 

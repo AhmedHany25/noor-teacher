@@ -7,8 +7,9 @@
    --emerald is the action colour; gold (--warm / --gold-*) is kept for what needs the teacher now.
    Chosen with docs/design-directions-2026-12-22.html. */
 html:root {
-  --font-ui: 'Noto Sans Arabic', Tahoma, system-ui, sans-serif;
-  --font-display: 'Noto Naskh Arabic', 'Amiri', serif;
+  /* Amiri everywhere (the teacher's choice). It has 400 and 700 only, so 500 reads as 400 and 600 as 700. */
+  --font-ui: 'Amiri', 'Traditional Arabic', serif;
+  --font-display: 'Amiri', 'Traditional Arabic', serif;
   --font-quran: 'Amiri Quran', 'Amiri', serif;
   --card-radius: var(--radius-card);
   --radius-control: 11px;

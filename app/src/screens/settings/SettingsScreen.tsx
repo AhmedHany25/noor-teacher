@@ -16,6 +16,7 @@ import {
   getTextSize,
   setTextSize,
   TEXT_SIZES,
+  FONT_SCALE,
   type TextSize,
   setBold,
   LOOKS,
@@ -401,7 +402,7 @@ function TextSection() {
                   setTextSize(t.id)
                 }}
               />
-              <span style={{ fontSize: `${t.px}px` }}>{t.label}</span>
+              <span style={{ fontSize: `${t.px * FONT_SCALE}px` }}>{t.label}</span>
             </label>
           ))}
         </div>

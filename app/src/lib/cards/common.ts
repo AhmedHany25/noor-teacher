@@ -86,7 +86,7 @@ export function paletteFor(input: CardInput): Palette {
 }
 
 export const W = 1080
-export const UI = "'Cairo', 'Segoe UI', sans-serif"
+export const UI = "'Amiri', 'Segoe UI', serif"
 export const QURAN = "'Amiri Quran', 'Amiri', serif"
 
 export const places = (n: number) => (n === 1 ? 'موضع واحد' : n === 2 ? 'موضعين' : `${toArabicDigits(n)} ${n <= 10 ? 'مواضع' : 'موضعًا'}`)
@@ -166,7 +166,7 @@ export function centered(ctx: CanvasRenderingContext2D, text: string, y: number,
 export type Layout = (ctx: CanvasRenderingContext2D, input: CardInput, paint: boolean, height: number) => number
 
 export async function render(layout: Layout, input: CardInput, minHeight = 900): Promise<Blob | null> {
-  await Promise.all([`800 40px ${UI}`, `600 30px ${UI}`, `64px ${QURAN}`].map((f) => document.fonts?.load(f).catch(() => undefined)))
+  await Promise.all([`700 40px ${UI}`, `400 30px ${UI}`, `64px ${QURAN}`].map((f) => document.fonts?.load(f).catch(() => undefined)))
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
