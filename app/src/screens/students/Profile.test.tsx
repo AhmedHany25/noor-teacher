@@ -6,7 +6,7 @@ import type { Group } from '../../domain/schedule'
 import type { Student } from '../../domain/student'
 import { renderApp } from '../../test/renderApp'
 
-const yusuf: Student = { id: 's1', name: 'يوسف', academyId: null, status: 'active', createdAt: 1, guardianPhone: '01012345678', rate: 100 }
+const yusuf: Student = { id: 's1', name: 'يوسف', academyId: null, status: 'active', createdAt: 1, guardianPhone: '01012345678', rate: 100, ledgerFresh: '2026-01-01' }
 const omar: Student = { id: 's2', name: 'عمر', academyId: null, status: 'active', createdAt: 1 }
 
 const group: Group = {

@@ -82,9 +82,13 @@ export function proposedStart(s: Student, input: LedgerInput): Start {
   return { key: c.items[0].key, paid: priceOf(s, input.academies, n, minutes, size, false), proposed: true }
 }
 
-export function startOf(s: Student, input: LedgerInput): Start {
-  if (s.ledgerStart !== undefined) return { key: s.ledgerStart || undefined, paid: s.ledgerPaid ?? 0, proposed: false }
-  return proposedStart(s, input)
+/** Before «ابدأ حسابه» the student is frozen: all their lessons count as settled. */
+const FROZEN = '\uffff'
+
+/** Where the student's account starts: the «ابدأ حسابه» day; until it is pressed, nothing of theirs is counted. */
+export function startOf(s: Student): Start {
+  if (s.ledgerFresh) return { key: `${s.ledgerFresh}|`, paid: 0, proposed: false }
+  return { key: FROZEN, paid: 0, proposed: false }
 }
 
 /** A student's month. */
@@ -114,7 +118,7 @@ export type Pkg = {
 export const finished = (p: Pkg) => p.complete || p.cut
 
 /** The student's months, oldest first; the last one may still be running. */
-export function studentPackages(s: Student, input: LedgerInput, start: Start = startOf(s, input)): Pkg[] {
+export function studentPackages(s: Student, input: LedgerInput, start: Start = startOf(s)): Pkg[] {
   const from = input.cyclesFrom
   const cuts = [...(s.cycleCuts ?? [])].sort()
   const moved = s.cycleStarts ?? {}
@@ -214,6 +218,8 @@ export type PayerLedger = PayerInfo & {
   /** Its currency is not جنيه and its value in جنيه is not set yet. */
   needsFx: boolean
   reviewed: boolean
+  /** The day the account starts: its first student's «ابدأ حسابه»; before it, frozen at zero. */
+  fresh?: string
 }
 
 export function payerLedger(key: string, input: LedgerInput): PayerLedger | undefined {
@@ -224,7 +230,7 @@ export function payerLedger(key: string, input: LedgerInput): PayerLedger | unde
   const live: Pkg[] = []
   let pool = 0
   for (const s of students) {
-    const start = startOf(s, input)
+    const start = startOf(s)
     const mine = studentPackages(s, input, start)
     for (const p of mine) (p.before ? history : live).push(p)
     for (const p of mine) if (p.before) p.paid = p.price
@@ -234,8 +240,10 @@ export function payerLedger(key: string, input: LedgerInput): PayerLedger | unde
       pool += start.paid - first.paid
     } else pool += start.paid
   }
-  const opening = openingOf(key, input).amount
-  const payments = input.payments.filter((p) => p.payerKey === key && p.ledger).sort((a, b) => a.date.localeCompare(b.date))
+  // Frozen until its first student is started: money from before that day is not counted.
+  const fresh = students.map((s) => s.ledgerFresh).filter((d): d is string => !!d).sort()[0]
+  const opening = 0
+  const payments = fresh ? input.payments.filter((p) => p.payerKey === key && p.date >= fresh).sort((a, b) => a.date.localeCompare(b.date)) : []
   pool += Math.max(0, opening) + payments.reduce((a, p) => a + p.amount, 0)
   const debt = Math.max(0, -opening)
   const debtPaid = Math.min(pool, debt)
@@ -269,9 +277,11 @@ export function payerLedger(key: string, input: LedgerInput): PayerLedger | unde
     owed: r2(debtLeft + due.reduce((n, p) => n + p.price - p.paid, 0)),
     payments,
     needsFx: !!a && !!a.currency && a.currency !== BASE_CURRENCY && !a.fx,
-    reviewed: !!(a?.ledgerReviewed ?? info.student?.ledgerReviewed),
+    reviewed: true,
+    fresh,
   }
 }
+
 
 /** Every payer: academies, and each private student (their family). */
 export function payerKeys(input: Pick<DuesInput, 'academies' | 'students'>): string[] {
@@ -321,6 +331,9 @@ export type MonthAccount = {
 
 export const sumValue = (l: MonthLine[]) => r2(l.reduce((a, x) => a + x.value, 0))
 
+/** The student is in the account on that day: started («ابدأ حسابه») on it or before. */
+const counted = (s: Student, date: string) => !!s.ledgerFresh && date >= s.ledgerFresh
+
 /** The calendar month's lessons and what they are worth: done, not recorded, still to come, and the shortfall. */
 export function monthAccount(input: LedgerInput & { month: string; nowTime: string }): MonthAccount {
   const { month, today, nowTime, groups, sessions, students, academies } = input
@@ -343,7 +356,7 @@ export function monthAccount(input: LedgerInput & { month: string; nowTime: stri
     const minutes = x.actualDurationMin ?? g?.durationMin ?? 0
     for (const [id, a] of Object.entries(x.attendance)) {
       const s = byId.get(id)
-      if (!s || s.deletedAt) continue
+      if (!s || s.deletedAt || !counted(s, x.date)) continue
       ;(a.billable ? out.done : out.absent).push(line(s, x.groupId, x.date, x.time, minutes))
     }
   }
@@ -360,7 +373,7 @@ export function monthAccount(input: LedgerInput & { month: string; nowTime: stri
     if (!g || !countsKind(o.kind, g)) continue
     for (const id of membersOn(g, o.date)) {
       const s = byId.get(id)
-      if (!s || s.deletedAt || s.status === 'left') continue
+      if (!s || s.deletedAt || s.status === 'left' || !counted(s, o.date)) continue
       const l = line(s, o.groupId, o.date, o.time, o.durationMin)
       if (o.cancelledBy) {
         if (!madeUp.has(`${o.groupId}_${o.date}`)) out.cancelled.push(l)
@@ -384,9 +397,8 @@ export type PastMonth = { month: string; earned: number; received: number; packa
 
 /** Per calendar month: the students' months that finished in it (earned) and the money that came in (received). */
 export function pastMonths(ledgers: PayerLedger[], input: LedgerInput, months: string[]): PastMonth[] {
-  const pk = ledgers.flatMap((l) => [...l.history, ...l.packages]).filter(finished)
-  const keys = new Set(ledgers.map((l) => l.key))
-  const pays = input.payments.filter((p) => keys.has(p.payerKey))
+  const pk = ledgers.flatMap((l) => l.packages).filter(finished)
+  const pays = ledgers.flatMap((l) => l.payments)
   return months.map((month) => {
     const packages = pk.filter((p) => p.end.startsWith(month)).sort((a, b) => a.end.localeCompare(b.end))
     const payments = pays.filter((p) => p.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date))

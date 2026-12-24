@@ -39,7 +39,9 @@ export function AccountScreen() {
     return payer === filter
   }
   const shown = ledgers.filter((l) => keep(l.key))
-  const toReview = ledgers.filter((l) => !l.reviewed && (l.packages.length > 0 || l.history.length > 0 || l.needsFx))
+  const live = input.students.filter((s) => !s.deletedAt && s.status !== 'left')
+  const liveCount = live.length
+  const notFresh = live.filter((s) => !s.ledgerFresh).length
   if (input.academies.length === 0 && input.students.length === 0) {
     return (
       <>
@@ -66,14 +68,17 @@ export function AccountScreen() {
         }
       />
 
-      {toReview.length > 0 && (
-        <Link to="/academies/review" className="ac-review">
-          <b>راجع الحساب مرة واحدة</b>
+      {notFresh > 0 && (
+        <Link to="/academies/start" className="ac-review">
+          <b>ابدأ حساب كل طالب من أول شهره الجديد</b>
           <span>
-            الحساب بقى بشهور الطلاب. اتأكد من {toReview.length === 1 ? toReview[0].name : `${toArabicDigits(toReview.length)} جهات`} قبل ما تعتمد على الأرقام.
+            {notFresh === liveCount
+              ? 'الحساب واقف على صفر لحد ما تبدأ. دوس «ابدأ» لكل طالب أول ما شهره الجديد يبدأ.'
+              : `بدأت ${toArabicDigits(liveCount - notFresh)} من ${toArabicDigits(liveCount)}. اللي لسه ما بدأش مش داخل في الأرقام.`}
           </span>
         </Link>
       )}
+
 
       <div className="seg-tabs" role="tablist" aria-label="الحساب">
         {(

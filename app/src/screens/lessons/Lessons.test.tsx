@@ -6,7 +6,7 @@ import type { Group } from '../../domain/schedule'
 import type { Student } from '../../domain/student'
 import { renderApp } from '../../test/renderApp'
 
-const yusuf: Student = { id: 's1', name: 'يوسف', academyId: null, status: 'active', createdAt: 1 }
+const yusuf: Student = { id: 's1', name: 'يوسف', academyId: null, status: 'active', createdAt: 1, ledgerFresh: '2026-01-01' }
 const omar: Student = { id: 's2', name: 'عمر', academyId: null, status: 'active', createdAt: 1 }
 
 const group = (over: Partial<Group> = {}): Group => ({
@@ -185,13 +185,12 @@ describe('Missed lessons', () => {
 })
 
 describe('Missed lessons and the current batch', () => {
-  it('does not count lessons before the last payment from that payer', () => {
+  it('does not ask about lessons before the student\'s account was started', () => {
     renderApp(
       '/',
       {
-        students: [yusuf],
+        students: [{ ...yusuf, ledgerFresh: '2026-11-15' }],
         groups: [group()],
-        payments: [{ id: 'p1', payerKey: 'student:s1', amount: 100, currency: 'جنيه', date: '2026-11-14', resetsCycle: true }],
       },
       { now: NOW },
     )

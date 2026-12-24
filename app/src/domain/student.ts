@@ -48,6 +48,11 @@ export type Student = {
   ledgerOpening?: number
   /** Private students only: the teacher checked this account once. */
   ledgerReviewed?: boolean
+  /**
+   * «ابدأ حسابه»: the day (YYYY-MM-DD) the teacher started this student's account afresh, at the start of a new month.
+   * Lessons before it are settled, nothing is owed or paid toward the month it starts.
+   */
+  ledgerFresh?: string
   /** Deleted by the teacher (ms): hidden everywhere, kept only so past lessons and dues stay right. */
   deletedAt?: number
   /** When each monthly report was sent to the parent: month (YYYY-MM) → ms since epoch. */
@@ -65,7 +70,7 @@ export type Student = {
 }
 
 /** The editable part of a student (what the form produces). */
-export type StudentInput = Omit<Student, 'id' | 'createdAt' | 'trackFrom' | 'cycleCuts' | 'cycleStarts' | 'reportsSent' | 'openingLessons' | 'ledgerStart' | 'ledgerPaid' | 'ledgerOpening' | 'ledgerReviewed' | 'deletedAt' | 'task'>
+export type StudentInput = Omit<Student, 'id' | 'createdAt' | 'trackFrom' | 'cycleCuts' | 'cycleStarts' | 'reportsSent' | 'openingLessons' | 'ledgerStart' | 'ledgerPaid' | 'ledgerOpening' | 'ledgerReviewed' | 'ledgerFresh' | 'deletedAt' | 'task'>
 
 export const STATUS_LABELS: Record<StudentStatus, string> = {
   active: 'نشط',

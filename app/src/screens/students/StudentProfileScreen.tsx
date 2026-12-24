@@ -467,6 +467,18 @@ function StudentMoney({ student }: { student: Student }) {
       : run
         ? `شهره الماشي: ${toArabicDigits(run.n)} من ${toArabicDigits(run.size)} حصص من ${shortDate(run.start)}، والشهور اللي فاتت اتدفعت`
         : 'الشهور اللي خلصت اتدفعت'
+  // Frozen at zero until «ابدأ حسابه».
+  if (!student.ledgerFresh)
+    return (
+      <Link className="stu-money" to={`/academies/start?student=${student.id}`}>
+        <span>
+          <b>ابدأ حسابه</b>
+          <br />
+          <small>حسابه واقف على صفر. أول ما شهره الجديد يبدأ دوس «ابدأ»، والحساب يعدّ حصصه من اليوم ده.</small>
+        </span>
+        <span aria-hidden="true">‹</span>
+      </Link>
+    )
   return (
     <Link className="stu-money" to="/academies" aria-label={`الحساب: ${text}`}>
       <span>{text}</span>

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { Academy } from '../../domain/academy'
@@ -9,7 +9,7 @@ import { renderApp } from '../../test/renderApp'
 
 const NOW = new Date('2026-12-22T10:00:00+02:00')
 const nour: Academy = { id: 'a1', name: 'النور', currency: 'جنيه', payMode: 'hour', rate: 60, archived: false }
-const mariam: Student = { id: 's1', name: 'مريم', academyId: 'a1', status: 'active', createdAt: 1 }
+const mariam: Student = { id: 's1', name: 'مريم', academyId: 'a1', status: 'active', createdAt: 1, ledgerFresh: '2026-10-01' }
 const g: Group = {
   id: 'g1',
   studentIds: ['s1'],
@@ -43,7 +43,7 @@ describe('Account', () => {
     const row = screen.getByRole('button', { name: /النور/ }).closest('li')!
     expect(row).toHaveTextContent('٤٨٠ جنيه')
     expect(row).toHaveTextContent('شهرين خلصوا لـمريم')
-    expect(screen.getByRole('link', { name: /راجع الحساب مرة واحدة/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /ابدأ حساب كل طالب/ })).not.toBeInTheDocument()
   })
 
   it('records money, which pays the oldest month first', async () => {
@@ -59,14 +59,16 @@ describe('Account', () => {
     expect(repos.payments.all()[0]).toMatchObject({ payerKey: 'a1', amount: 300, currency: 'جنيه', ledger: true })
   })
 
-  it('checks a payer once: the start can be moved and is saved', async () => {
-    const { repos } = renderApp('/academies/review', data, { now: NOW })
-    const card = screen.getByRole('region', { name: 'النور' })
-    expect(card).toHaveTextContent('عليه ٤٨٠ جنيه')
-    await userEvent.selectOptions(within(card).getByLabelText('أول حصة في شهره اللي لسه ماتحاسبش عليه'), 'g1_2026-10-31'.replace(/.*/, (k) => `2026-10-31|17:00|${k}`))
-    expect(card).toHaveTextContent('عليه ٢٤٠ جنيه')
-    await userEvent.click(within(card).getByRole('button', { name: 'مظبوط، احفظ' }))
-    expect(repos.students.all()[0].ledgerStart).toBe('2026-10-31|17:00|g1_2026-10-31')
-    expect(repos.academies.all()[0]).toMatchObject({ ledgerReviewed: true, ledgerOpening: 0 })
+  it('is frozen at zero until a student is started, then counts from that day', async () => {
+    const frozen = { ...data, students: [{ ...mariam, ledgerFresh: undefined }] }
+    const { repos } = renderApp('/academies', frozen, { now: NOW })
+    expect(screen.getByRole('link', { name: /ابدأ حساب كل طالب من أول شهره الجديد/ })).toHaveAttribute('href', '/academies/start')
+    expect(screen.queryByRole('button', { name: /النور/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: /ابدأ حساب كل طالب/ }))
+    const row = screen.getByText('مريم').closest('li')!
+    fireEvent.change(within(row).getByLabelText('يوم بداية حساب مريم'), { target: { value: '2026-10-31' } })
+    await userEvent.click(within(row).getByRole('button', { name: 'ابدأ' }))
+    expect(repos.students.all()[0].ledgerFresh).toBe('2026-10-31')
+    expect(screen.getByText('مريم').closest('li')).toHaveTextContent('بدأ من')
   })
 })

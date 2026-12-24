@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Academy } from './academy'
 import type { Session } from './attendance'
 import type { Payment } from './dues'
-import { coverage, monthAccount, pastMonths, payerLedger, studentPackages, sumValue, type LedgerInput } from './ledger'
+import { monthAccount, pastMonths, payerLedger, studentPackages, sumValue, type LedgerInput } from './ledger'
 import { addDays, type Group } from './schedule'
 import type { Student } from './student'
 
@@ -43,7 +43,7 @@ function lessons(groupId: string, ids: string[], from: string, to: string, att: 
 const pay = (amount: number, date: string, over: Partial<Payment> = {}): Payment => ({ id: `p${date}${amount}`, payerKey: 'a1', amount, currency: 'جنيه', date, ledger: true, ...over })
 
 const base = (over: Partial<LedgerInput> = {}): LedgerInput => ({
-  students: [stu('s1', { ledgerStart: '' })],
+  students: [stu('s1', { ledgerFresh: '2026-01-01' })],
   academies: [nour],
   groups: [group('g1', ['s1'])],
   sessions: lessons('g1', ['s1'], '2026-10-01', '2026-11-30'),
@@ -77,7 +77,7 @@ describe('studentPackages', () => {
   })
 
   it('a month closed by hand is charged for its lessons', () => {
-    const s = stu('s1', { ledgerStart: '', payMode: 'month', rate: 200 })
+    const s = stu('s1', { ledgerFresh: '2026-01-01', payMode: 'month', rate: 200 })
     const input = base({ students: [s], sessions: lessons('g1', ['s1'], '2026-11-04', '2026-11-07') })
     const last = studentPackages(s, input)[0].items.at(-1)!.key
     const cut = { ...s, cycleCuts: [last] }
@@ -101,32 +101,13 @@ describe('payerLedger', () => {
 
   it('shares an academy payment across its students, oldest month first', () => {
     const input = base({
-      students: [stu('s1', { ledgerStart: '' }), stu('s2', { ledgerStart: '' })],
+      students: [stu('s1', { ledgerFresh: '2026-01-01' }), stu('s2', { ledgerFresh: '2026-01-01' })],
       groups: [group('g1', ['s1']), group('g2', ['s2'])],
       sessions: [...lessons('g1', ['s1'], '2026-10-01', '2026-10-31'), ...lessons('g2', ['s2'], '2026-10-10', '2026-11-11')],
       payments: [pay(240, '2026-11-15')],
     })
     const l = payerLedger('a1', input)!
     expect(l.due.map((p) => p.studentId)).toEqual(['s2'])
-  })
-
-  it('without a check, starts after what the old payments settled', () => {
-    const s = stu('s1')
-    const ses = lessons('g1', ['s1'], '2026-10-01', '2026-11-30')
-    const lastOct = ses.filter((x) => x.date <= '2026-10-28').at(-1)!
-    const old: Payment = { id: 'o', payerKey: 'a1', amount: 240, currency: 'جنيه', date: '2026-10-29', settled: { s1: `${lastOct.date}|${lastOct.time}|${lastOct.id}` } }
-    const l = payerLedger('a1', base({ students: [s], sessions: ses, payments: [old] }))!
-    expect(l.history.length).toBe(1)
-    expect(l.due.length).toBe(1)
-    expect(l.owed).toBe(240)
-  })
-
-  it('an opening debt is paid before the months', () => {
-    const input = base({ academies: [{ ...nour, ledgerOpening: -100 }], sessions: lessons('g1', ['s1'], '2026-11-04', '2026-11-28'), payments: [pay(150, '2026-11-30')] })
-    const l = payerLedger('a1', input)!
-    expect(l.debtLeft).toBe(0)
-    expect(l.due[0].paid).toBe(50)
-    expect(coverage(l, 200).map((x) => x.take)).toEqual([190, 10])
   })
 })
 

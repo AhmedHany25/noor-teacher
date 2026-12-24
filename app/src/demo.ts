@@ -38,6 +38,8 @@ function seed() {
     createdAt: 1,
     // يوسف and آدم are brothers, to try a swap.
     ...(i === 0 || i === 4 ? { familyId: 'demo-family' } : {}),
+    // The account is started for all but ليلى (frozen at zero until «ابدأ حسابه»).
+    ...(i === 5 ? {} : { ledgerFresh: iso(new Date(today.getTime() - 40 * 864e5)) }),
     task: {
       date: iso(today),
       memorize: { from: { s: 78, a: 11 + i * 3 }, to: { s: 78, a: 15 + i * 3 } },

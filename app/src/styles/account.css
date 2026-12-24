@@ -215,3 +215,14 @@
 .sg-conflicts li > span { display: grid; gap: 0.2rem; width: 100%; }
 .sg-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; }
 .btn.btn-sm { min-height: 2.4rem; padding: 0.3rem 0.8rem; font-size: 0.88rem; }
+
+/* «ابدأ الحساب» (/academies/start) */
+.st-intro p { margin: 0 0 0.4rem; }
+.st-payer h2 { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 1.05rem; margin: 0 0 0.5rem; }
+.st-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.st-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.5rem 0.6rem; border: 1px solid var(--line); border-radius: 0.7rem; min-height: 3rem; }
+.st-row > span { display: grid; gap: 0.2rem; min-width: 0; }
+.st-row small { color: var(--ink-muted); font-size: 0.82rem; }
+.st-row input[type='date'] { font: inherit; font-size: 0.85rem; padding: 0.2rem 0.4rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); color: inherit; max-width: 10rem; }
+.st-row.is-on { border-color: var(--emerald); background: var(--emerald-soft); }
+.ac-start { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
