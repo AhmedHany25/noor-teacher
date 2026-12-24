@@ -5,10 +5,11 @@ import { ayahCount } from './quran'
 
 export type Place = { s: number; a: number }
 
-/** Every ayah of a range, in order (a range may run over several surahs). */
+/** Every ayah of a range, in order (a range may run over several surahs, toward the end of the mushaf or back from it). */
 export function placesIn(r: Range): Place[] {
   const out: Place[] = []
-  for (let s = r.from.s; s <= r.to.s; s++) {
+  const step = r.from.s <= r.to.s ? 1 : -1
+  for (let s = r.from.s; step > 0 ? s <= r.to.s : s >= r.to.s; s += step) {
     const first = s === r.from.s ? r.from.a : 1
     const last = s === r.to.s ? Math.min(r.to.a, ayahCount(s)) : ayahCount(s)
     for (let a = first; a <= last; a++) out.push({ s, a })

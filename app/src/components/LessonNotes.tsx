@@ -6,6 +6,7 @@ import type { Session } from '../domain/attendance'
 import {
   HOMEWORK_TEXT,
   RATING_TEXT,
+  TASK_PARTS,
   phraseOf,
   repeatChecker,
   repeatRule,
@@ -22,8 +23,8 @@ import type { Student } from '../domain/student'
 import { ayahWords } from '../domain/mushaf'
 import { longDate, toArabicDigits } from '../lib/format'
 import { useQuran } from '../lib/quranText'
-import { SURAH_OPTIONS, draftOf, emptyDraft, rangeOf, type RangeDraft } from '../lib/rangeDraft'
-import { RangeField } from './RangeField'
+import { SURAH_OPTIONS, draftOf, emptyDraft, partsDraft, partsOf, rangeOf, type PartsDraft, type RangeDraft } from '../lib/rangeDraft'
+import { PartField, RangeField } from './RangeField'
 import { memoMap, suggestions } from '../domain/memoMap'
 import { wholeSurah } from '../domain/gamePlaces'
 
@@ -54,9 +55,7 @@ export function LessonNotes({
   const [rev, setRev] = useState<RangeDraft | null>(() => (saved?.reviewed ? draftOf(saved.reviewed) : null))
   const [rating, setRating] = useState<Rating | undefined>(saved?.rating)
   const [hwStatus, setHwStatus] = useState<HomeworkStatus | undefined>(saved?.homeworkStatus)
-  const [nextMem, setNextMem] = useState<RangeDraft>(() => draftOf(saved?.next?.memorize))
-  const [nextRec, setNextRec] = useState<RangeDraft>(() => draftOf(saved?.next?.recite))
-  const [nextFar, setNextFar] = useState<RangeDraft>(() => draftOf(saved?.next?.far))
+  const [nextParts, setNextParts] = useState<PartsDraft>(() => partsDraft(saved?.next))
   const [homework, setHomework] = useState(saved?.homework ?? '')
   const [note, setNote] = useState(saved?.note ?? '')
   const [error, setError] = useState('')
@@ -69,16 +68,14 @@ export function LessonNotes({
   function persist(quiet = false): boolean {
     const m = rangeOf(mem)
     const r = rev ? rangeOf(rev) : undefined
-    const nm = rangeOf(nextMem)
-    const nr = rangeOf(nextRec)
-    const nf = rangeOf(nextFar)
-    const bad = [m, r, nm, nr, nf].find((x) => typeof x === 'string')
+    const bad = [m, r].find((x) => typeof x === 'string')
     if (bad) {
       setError(bad as string)
       return false
     }
-    if ((!nm && nextMem.fs) || (!nr && nextRec.fs) || (!nf && nextFar.fs)) {
-      setError('كمّل المطلوب للحصة الجاية: من آية كام لآية كام، أو دوس «السورة كلها».')
+    const nextGot = partsOf(nextParts)
+    if ('error' in nextGot) {
+      setError(`كمّل المطلوب للحصة الجاية: ${nextGot.error}`)
       return false
     }
     const next: LessonNote = {}
@@ -87,7 +84,7 @@ export function LessonNotes({
     if (rating) next.rating = rating
     if (note.trim()) next.note = note.trim()
     if (homework.trim()) next.homework = homework.trim()
-    if (nm || nr || nf) next.next = { ...(nm ? { memorize: nm as Range } : {}), ...(nr ? { recite: nr as Range } : {}), ...(nf ? { far: nf as Range } : {}) }
+    if (Object.keys(nextGot.parts).length) next.next = nextGot.parts
     if (prevHw && hwStatus) next.homeworkStatus = hwStatus
     if (mistakes.length) next.mistakes = mistakes
     // Games played in the lesson are saved from the games screen; keep them.
@@ -171,10 +168,12 @@ export function LessonNotes({
       ) : (
         <div className="card lesson-card lesson-row">
           <p className="lesson-hint">المطلوب للحصة الجاية. بيظهر في «اليوم» وفي الرسالة.</p>
-          <RangeField legend="الجديد" value={nextMem} onChange={setNextMem} onRemove={() => setNextMem(emptyDraft)} />
-          <RangeField legend="الماضي القريب" value={nextRec} onChange={setNextRec} onRemove={() => setNextRec(emptyDraft)} />
-          <RangeField legend="الماضي البعيد" value={nextFar} onChange={setNextFar} onRemove={() => setNextFar(emptyDraft)} />
-          {!nextFar.fs && <FarSuggestion student={student} sessions={sessions} date={session.date} onPick={(n) => setNextFar(draftOf(wholeSurah(n)))} />}
+          {TASK_PARTS.map(([k, label]) => (
+            <PartField key={k} legend={label} value={nextParts[k]} onChange={(v) => setNextParts({ ...nextParts, [k]: v })} />
+          ))}
+          {!nextParts.far.some((d) => d.fs) && (
+            <FarSuggestion student={student} sessions={sessions} date={session.date} onPick={(n) => setNextParts({ ...nextParts, far: [draftOf(wholeSurah(n))] })} />
+          )}
           <div className="field">
             <label htmlFor={`hw-${student.id}-next`}>حاجة تانية مطلوبة</label>
             <input id={`hw-${student.id}-next`} value={homework} onChange={(e) => setHomework(e.target.value)} placeholder="مثل: نور البيان صفحة ٥" />
@@ -199,7 +198,7 @@ export function LessonNotes({
 function MushafLink({ session, studentId, draft, onOpen }: { session: Session; studentId: string; draft: RangeDraft; onOpen: () => boolean }) {
   const q = new URLSearchParams({ session: session.id, student: studentId, s: draft.fs || '1' })
   if (draft.fa) q.set('a', draft.fa)
-  if (draft.ta && (!draft.cross || draft.ts === draft.fs)) q.set('to', draft.ta)
+  if (draft.ta && draft.mode === 'ayat') q.set('to', draft.ta)
   return (
     <p className="mushaf-open">
       <Link to={`/mushaf?${q}`} className="btn btn-quiet" onClick={(e) => !onOpen() && e.preventDefault()}>

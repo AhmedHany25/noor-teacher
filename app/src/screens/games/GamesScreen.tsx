@@ -8,7 +8,7 @@ import { CONTENT_KIND_TEXT, surahsWith } from '../../domain/gameContent'
 import { encodeRanges, placesOf, surahsOf, weakPlaces, wholeSurah } from '../../domain/gamePlaces'
 import { parseGoTo } from '../../domain/goTo'
 import { memoMap, suggestions } from '../../domain/memoMap'
-import { taskFor } from '../../domain/notes'
+import { TASK_PARTS, partRanges, taskFor } from '../../domain/notes'
 import { isSurahLevel, type QuizType } from '../../domain/quiz'
 import { ayahCount, rangeText, surahName, type Range } from '../../domain/quran'
 import { playStyleOf, type PlayStyle, type Student } from '../../domain/student'
@@ -117,9 +117,7 @@ function StudentGames({ student }: { student: Student }) {
   const passages = useMemo<Passage[]>(() => {
     const out: Passage[] = []
     const task = taskFor(sessions, student, today)
-    if (task?.memorize) out.push({ key: 'memorize', label: 'الجديد', range: task.memorize })
-    if (task?.recite) out.push({ key: 'recite', label: 'الماضي القريب', range: task.recite })
-    if (task?.far) out.push({ key: 'far', label: 'الماضي البعيد', range: task.far })
+    for (const [k, label] of TASK_PARTS) partRanges(task, k).forEach((range, i) => out.push({ key: i ? `${k}:${i}` : k, label, range }))
     for (const line of (task?.text ?? '').split('\n')) {
       const m = line.match(/^\s*(الماضي القريب|الماضي البعيد|مراجعة)\s*[:：]\s*(.+)$/)
       const go = m ? parseGoTo(m[2]) : undefined

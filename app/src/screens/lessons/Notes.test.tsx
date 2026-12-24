@@ -112,12 +112,11 @@ describe('Lesson notes', () => {
     const card = screen.getByRole('region', { name: 'ملاحظات يوسف' })
     await userEvent.click(within(card).getByRole('button', { name: 'إضافة مراجعة' }))
     const rev = within(card).getByRole('group', { name: 'مراجعة' })
-    await userEvent.selectOptions(within(rev).getByLabelText('السورة'), '78')
-    await userEvent.clear(within(rev).getByLabelText('من آية'))
+    await userEvent.click(within(rev).getByRole('button', { name: 'من سورة لسورة' }))
+    await userEvent.selectOptions(within(rev).getByLabelText('من سورة'), '78')
     await userEvent.type(within(rev).getByLabelText('من آية'), '30')
-    await userEvent.click(within(rev).getByRole('button', { name: 'لحد سورة تانية' }))
     await userEvent.selectOptions(within(rev).getByLabelText('لحد سورة'), '79')
-    await userEvent.type(within(rev).getByLabelText('إلى آية'), '5')
+    await userEvent.type(within(rev).getByLabelText('لحد آية'), '5')
     await userEvent.click(within(card).getByRole('button', { name: 'حفظ، والتالي: الحصة الجاية' }))
     expect(repos.sessions.all().find((s) => s.id === `g1_${FRI}`)?.notes?.s1.reviewed).toEqual({
       from: { s: 78, a: 30 },

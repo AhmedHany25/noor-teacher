@@ -36,8 +36,33 @@ export type GameResult = {
 /** Part of a surah, from one ayah to another. */
 export type Passage = { s: number; from: number; to: number }
 
-/** What a student has to prepare for a lesson: الجديد (new), الماضي القريب (recent review), الماضي البعيد (older review), anything else in words. */
-export type Task = { memorize?: Range; recite?: Range; far?: Range; text?: string }
+export type PartKey = 'memorize' | 'recite' | 'far'
+
+/**
+ * What a student has to prepare for a lesson: الجديد (new), الماضي القريب (recent review), الماضي البعيد (older review),
+ * anything else in words. Each part may have several passages: the first in its own field, the others in `more`.
+ */
+export type Task = { memorize?: Range; recite?: Range; far?: Range; more?: Partial<Record<PartKey, Range[]>>; text?: string }
+
+/** Every passage of one part of «المطلوب», in the order the teacher wrote them. */
+export function partRanges(t: Pick<Task, PartKey | 'more'> | undefined, k: PartKey): Range[] {
+  const first = t?.[k]
+  return first ? [first, ...(t?.more?.[k] ?? [])] : []
+}
+
+/** The parts as the task stores them (the first passage of each in its own field), leaving out empty ones. */
+export function taskParts(parts: Partial<Record<PartKey, Range[]>>): Pick<Task, PartKey | 'more'> {
+  const out: Pick<Task, PartKey | 'more'> = {}
+  const more: Partial<Record<PartKey, Range[]>> = {}
+  for (const k of ['memorize', 'recite', 'far'] as const) {
+    const list = parts[k] ?? []
+    if (!list.length) continue
+    out[k] = list[0]
+    if (list.length > 1) more[k] = list.slice(1)
+  }
+  if (Object.keys(more).length) out.more = more
+  return out
+}
 
 /** The three parts of «المطلوب», in order. */
 export const TASK_PARTS = [
@@ -55,7 +80,7 @@ export type LessonNote = {
   /** Homework given for the next lesson, in words. */
   homework?: string
   /** Homework given for the next lesson: what to memorise and what to recite. */
-  next?: { memorize?: Range; recite?: Range; far?: Range }
+  next?: Pick<Task, PartKey | 'more'>
   /** How the previous homework went, checked in this lesson. */
   homeworkStatus?: HomeworkStatus
   mistakes?: Mistake[]
@@ -195,7 +220,16 @@ export function noteTask(note: Pick<LessonNote, 'homework' | 'next'> | undefined
 export const hasTask = (t: Task | undefined): boolean => !!(t?.memorize || t?.recite || t?.far || t?.text)
 
 /** «الجديد النبأ ٢١–٣٠، الماضي القريب النبأ ١–٢٠، الماضي البعيد عبس، التجويد» */
-export const taskText = (t: Task): string => [...TASK_PARTS.map(([k, label]) => t[k] && `${label} ${rangeText(t[k])}`), t.text].filter(Boolean).join('، ')
+export const taskText = (t: Task): string =>
+  [
+    ...TASK_PARTS.map(([k, label]) => {
+      const list = partRanges(t, k)
+      return list.length > 0 && `${label} ${list.map(rangeText).join(' و')}`
+    }),
+    t.text,
+  ]
+    .filter(Boolean)
+    .join('، ')
 
 /**
  * What the student has to prepare for the lesson on `date`: the latest homework given in a lesson before it,

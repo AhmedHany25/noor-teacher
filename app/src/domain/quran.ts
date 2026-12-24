@@ -26,6 +26,8 @@ export function rangeText(r: Range): string {
     if (from.a === to.a) return `${surahName(from.s)} ${ar(from.a)}`
     return `${surahName(from.s)} ${ar(from.a)}–${ar(to.a)}`
   }
+  // Whole surahs, one to another: «من العصر لحد الناس».
+  if (from.a === 1 && to.a === ayahCount(to.s)) return `من ${surahName(from.s)} لحد ${surahName(to.s)}`
   return `${surahName(from.s)} ${ar(from.a)} – ${surahName(to.s)} ${ar(to.a)}`
 }
 

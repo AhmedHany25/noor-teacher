@@ -108,7 +108,7 @@ button.task-line {
   gap: 0.4rem;
 }
 /* The narrow card on today's timeline: the surah on its own line, the ayahs under it. */
-.tl-tasks .task-editor .range-row {
+.tl-tasks .task-editor .range-row:not(.is-suwar) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

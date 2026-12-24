@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Session } from './attendance'
-import { missingTasks, taskFor, taskText, suggestedStart, toggleWordMistake, wordMistakeCounts, type LessonNote, type Task } from './notes'
+import { missingTasks, partRanges, taskFor, taskParts, taskText, suggestedStart, toggleWordMistake, wordMistakeCounts, type LessonNote, type Task } from './notes'
 
 const ses = (date: string, note: LessonNote, sid = 's1'): Session => ({
   id: `g_${date}`,
@@ -157,5 +157,20 @@ describe('«المطلوب» not written', () => {
   it('counts «المطلوب» written by hand after the lesson, and only the latest lesson', () => {
     const sessions = [at('2026-12-18', 's1', 'p'), at('2026-12-20', 's1', 'p', { homework: 'التجويد' }), at('2026-12-20', 's2', 'p')]
     expect(missingTasks(sessions, [st('s1'), st('s2', { date: '2026-12-22', far: r })], '2026-12-15', '2026-12-21')).toEqual([])
+  })
+})
+
+describe('several passages in a part of «المطلوب»', () => {
+  it('keeps them in order and writes them all in the message', () => {
+    const t = taskParts({
+      far: [
+        { from: { s: 103, a: 1 }, to: { s: 114, a: 6 } },
+        { from: { s: 78, a: 1 }, to: { s: 84, a: 25 } },
+      ],
+      memorize: [{ from: { s: 78, a: 16 }, to: { s: 78, a: 20 } }],
+    })
+    expect(partRanges(t, 'far')).toHaveLength(2)
+    expect(partRanges(t, 'recite')).toEqual([])
+    expect(taskText(t)).toBe('الجديد النبأ ١٦–٢٠، الماضي البعيد من العصر لحد الناس ومن النبأ لحد الانشقاق')
   })
 })
