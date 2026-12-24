@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { Session } from '../../domain/attendance'
 import type { Group } from '../../domain/schedule'
 import type { Student } from '../../domain/student'
+import { pickSurah } from '../../test/pickSurah'
 import { renderApp } from '../../test/renderApp'
 
 const yusuf: Student = { id: 's1', name: 'يوسف', academyId: null, status: 'active', createdAt: 1 }
@@ -57,7 +58,7 @@ describe('Lesson notes', () => {
     renderApp(`/lessons/g1/${FRI}`, seed, { now: NOW })
     const card = screen.getByRole('region', { name: 'ملاحظات يوسف' })
     const mem = within(card).getByRole('group', { name: 'حفظ جديد' })
-    expect(within(mem).getByLabelText('السورة')).toHaveValue('78')
+    expect(within(mem).getByRole('button', { name: 'السورة' })).toHaveTextContent('النبأ')
     expect(within(mem).getByLabelText('من آية')).toHaveValue(11)
   })
 
@@ -113,9 +114,9 @@ describe('Lesson notes', () => {
     await userEvent.click(within(card).getByRole('button', { name: 'إضافة مراجعة' }))
     const rev = within(card).getByRole('group', { name: 'مراجعة' })
     await userEvent.click(within(rev).getByRole('button', { name: 'من سورة لسورة' }))
-    await userEvent.selectOptions(within(rev).getByLabelText('من سورة'), '78')
+    await pickSurah(rev, 'من سورة', 78)
     await userEvent.type(within(rev).getByLabelText('من آية'), '30')
-    await userEvent.selectOptions(within(rev).getByLabelText('لحد سورة'), '79')
+    await pickSurah(rev, 'لحد سورة', 79)
     await userEvent.type(within(rev).getByLabelText('لحد آية'), '5')
     await userEvent.click(within(card).getByRole('button', { name: 'حفظ، والتالي: الحصة الجاية' }))
     expect(repos.sessions.all().find((s) => s.id === `g1_${FRI}`)?.notes?.s1.reviewed).toEqual({
@@ -144,7 +145,7 @@ describe('Mistakes', () => {
     const { repos } = renderApp(`/lessons/g1/${FRI}`, { ...seed, sessions: [earlier, today] }, { now: NOW })
     const card = screen.getByRole('region', { name: 'ملاحظات يوسف' })
     const add = within(card).getByRole('group', { name: 'إضافة خطأ' })
-    await userEvent.selectOptions(within(add).getByLabelText('سورة الخطأ'), '78')
+    await pickSurah(add, 'سورة الخطأ', 78)
     await userEvent.type(within(add).getByLabelText('آية الخطأ'), '12')
     await userEvent.click(within(add).getByRole('button', { name: 'إضافة' }))
 

@@ -3162,3 +3162,7 @@ body.mushaf-focus .shell {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* The student's lessons: show all, or only حضر / غاب / اعتذر */
+.stu-lesson-filter { margin: 0.6rem 0; }
+.stu-lesson-filter .segment span { white-space: nowrap; }

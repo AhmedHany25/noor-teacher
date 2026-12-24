@@ -23,8 +23,9 @@ import type { Student } from '../domain/student'
 import { ayahWords } from '../domain/mushaf'
 import { longDate, toArabicDigits } from '../lib/format'
 import { useQuran } from '../lib/quranText'
-import { SURAH_OPTIONS, draftOf, emptyDraft, partsDraft, partsOf, rangeOf, type PartsDraft, type RangeDraft } from '../lib/rangeDraft'
+import { draftOf, emptyDraft, partsDraft, partsOf, rangeOf, type PartsDraft, type RangeDraft } from '../lib/rangeDraft'
 import { PartField, RangeField } from './RangeField'
+import { SurahPicker } from './SurahPicker'
 import { memoMap, suggestions } from '../domain/memoMap'
 import { wholeSurah } from '../domain/gamePlaces'
 
@@ -169,7 +170,7 @@ export function LessonNotes({
         <div className="card lesson-card lesson-row">
           <p className="lesson-hint">المطلوب للحصة الجاية. بيظهر في «اليوم» وفي الرسالة.</p>
           {TASK_PARTS.map(([k, label]) => (
-            <PartField key={k} legend={label} value={nextParts[k]} onChange={(v) => setNextParts({ ...nextParts, [k]: v })} />
+            <PartField key={k} legend={label} several={k !== 'memorize'} value={nextParts[k]} onChange={(v) => setNextParts({ ...nextParts, [k]: v })} />
           ))}
           {!nextParts.far.some((d) => d.fs) && (
             <FarSuggestion student={student} sessions={sessions} date={session.date} onPick={(n) => setNextParts({ ...nextParts, far: [draftOf(wholeSurah(n))] })} />
@@ -260,10 +261,7 @@ function MistakesField({
           </ul>
         )}
         <div className="range-row mistake-row">
-          <select aria-label="سورة الخطأ" value={surah || defaultSurah} onChange={(e) => setSurah(e.target.value)}>
-            <option value="">اختر السورة</option>
-            {SURAH_OPTIONS}
-          </select>
+          <SurahPicker ariaLabel="سورة الخطأ" value={Number(surah || defaultSurah) || undefined} onChange={(n) => setSurah(String(n))} />
           <input aria-label="آية الخطأ" type="number" inputMode="numeric" min={1} placeholder="آية" value={ayah} onChange={(e) => setAyah(e.target.value)} />
         </div>
         <div className="mistake-row2">

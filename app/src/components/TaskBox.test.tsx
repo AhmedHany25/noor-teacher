@@ -6,6 +6,7 @@ import type { LessonNote } from '../domain/notes'
 import type { Group } from '../domain/schedule'
 import type { Student } from '../domain/student'
 import { renderApp } from '../test/renderApp'
+import { pickSurah } from '../test/pickSurah'
 import raw from '../../public/quran.txt?raw'
 
 beforeAll(() => {
@@ -50,7 +51,7 @@ describe('What is asked of the student', () => {
     const { repos } = renderApp('/', { students: [yusuf], groups: [group], sessions: [] }, { now: NOW })
     await userEvent.click(within(await box()).getByRole('button', { name: 'اكتب المطلوب من يوسف' }))
     const rec = within(await box()).getByRole('group', { name: 'الماضي القريب' })
-    await userEvent.selectOptions(within(rec).getByLabelText('السورة'), '112')
+    await pickSurah(rec, 'السورة', 112)
     await userEvent.click(within(await box()).getByRole('button', { name: 'حفظ المطلوب' }))
     expect(within(await box()).getByRole('alert')).toHaveTextContent('السورة كلها')
     await userEvent.click(within(rec).getByRole('button', { name: 'السورة كلها' }))

@@ -5,6 +5,7 @@ import type { GameContent } from '../../domain/gameContent'
 import type { Group } from '../../domain/schedule'
 import type { Student } from '../../domain/student'
 import { renderApp } from '../../test/renderApp'
+import { pickSurah } from '../../test/pickSurah'
 import raw from '../../../public/quran.txt?raw'
 
 beforeAll(() => {
@@ -47,7 +48,7 @@ describe('Games', () => {
 
     await userEvent.click(within(ayahs).getByRole('button', { name: '+ ضيف آيات أو سور تانية' }))
     const sheet = screen.getByRole('dialog', { name: 'ضيف آيات' })
-    await userEvent.selectOptions(within(sheet).getByLabelText('السورة'), '٨٠. عبس')
+    await pickSurah(sheet, 'السورة', 80)
     await userEvent.click(within(sheet).getByRole('button', { name: 'السورة كلها' }))
     expect(within(ayahs).getByRole('checkbox', { name: /عبس كاملة/ })).toBeChecked()
     expect(ayahs).toHaveTextContent('في ٢ سور')
@@ -103,7 +104,7 @@ describe('Games', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'الإعدادات' }))
     await userEvent.click(screen.getByRole('button', { name: '+ ضيف آيات أو سور تانية' }))
     const sheet = screen.getByRole('dialog', { name: 'ضيف آيات' })
-    await userEvent.selectOptions(within(sheet).getByLabelText('السورة'), '١١٢. الإخلاص')
+    await pickSurah(sheet, 'السورة', 112)
     await userEvent.click(within(sheet).getByRole('button', { name: 'السورة كلها' }))
     await userEvent.click(screen.getByRole('button', { name: '٥' }))
     await userEvent.click(screen.getByRole('tab', { name: /^الألعاب/ }))
@@ -191,7 +192,7 @@ describe('Games', () => {
     await userEvent.click(screen.getByRole('button', { name: '+ إضافة' }))
     await userEvent.click(screen.getByRole('button', { name: 'اكتب كلمة بإيدك' }))
     const form = screen.getByRole('form', { name: 'إضافة' })
-    await userEvent.selectOptions(within(form).getByLabelText('السورة'), '٧٨. النبأ')
+    await pickSurah(form, 'السورة', 78)
     await userEvent.type(within(form).getByLabelText('الكلمة'), 'سُبَاتًا')
     await userEvent.type(within(form).getByLabelText('رقم الآية (اختياري)'), '9')
     await userEvent.type(within(form).getByLabelText('المعنى'), 'راحة')
@@ -207,7 +208,7 @@ describe('Games', () => {
       await userEvent.click(screen.getByRole('tab', { name: /معاني الكلمات/ }))
       await userEvent.click(screen.getByRole('button', { name: '+ إضافة' }))
       const box = screen.getByRole('region', { name: 'ضيف كلمات من الآيات' })
-      await userEvent.selectOptions(within(box).getByLabelText('السورة'), '٧٨. النبأ')
+      await pickSurah(box, 'السورة', 78)
       await userEvent.type(within(box).getByLabelText('الآية أو من–لـ'), '14-20')
       await userEvent.click(await within(box).findByRole('checkbox', { name: 'ضيف سَرَابًا' }))
       const meaning = within(box).getByLabelText('معنى ثَجَّاجࣰا')

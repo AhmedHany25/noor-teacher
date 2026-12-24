@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SurahPicker } from '../../components/SurahPicker'
 import { DEFAULT_PHRASES, LETTERS, ayahPieces, ayahRangeText } from '../../domain/board'
 import { GHUNNA, NO_GHUNNA } from '../../domain/boardLessons'
 import { BOARD_THEMES } from '../../domain/boardThemes'
@@ -235,21 +236,15 @@ export function AyahSheet({ quran, onPick, onClose }: { quran?: QuranText; onPic
       <div className="board-ayah-pick">
         <label>
           السورة
-          <select
+          <SurahPicker
             value={s}
-            onChange={(e) => {
-              setS(+e.target.value)
+            onChange={(n) => {
+              setS(n)
               setA(1)
               setTo(1)
               setMarks([])
             }}
-          >
-            {SURAHS.map(([name], i) => (
-              <option key={name} value={i + 1}>
-                {toArabicDigits(i + 1)}. {name}
-              </option>
-            ))}
-          </select>
+          />
         </label>
         <label>
           من آية

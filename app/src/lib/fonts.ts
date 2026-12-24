@@ -3,12 +3,28 @@
  * (each one is its own small file set); Amiri, the default, ships with the app.
  * Some fonts draw smaller or larger than others at the same size, so each has a scale that makes them read alike.
  */
-export type FontId = 'amiri' | 'alexandria' | 'cairo' | 'tajawal' | 'plex' | 'naskh'
+export type FontId = 'amiri' | 'naskh-classic' | 'ruqaa' | 'alexandria' | 'cairo' | 'tajawal' | 'plex' | 'naskh'
 
 export type FontChoice = { id: FontId; label: string; hint: string; family: string; scale: number; load: () => Promise<unknown> }
 
 export const FONTS: FontChoice[] = [
   { id: 'amiri', label: 'أميري', hint: 'نسخ كلاسيكي، قريب من خط المصحف', family: "'Amiri', 'Traditional Arabic', serif", scale: 1.12, load: () => Promise.resolve() },
+  {
+    id: 'naskh-classic',
+    label: 'نسخ',
+    hint: 'نسخ تقليدي واضح، زي خط الكتب',
+    family: "'Scheherazade New', 'Traditional Arabic', serif",
+    scale: 1.08,
+    load: () => Promise.all([import('@fontsource/scheherazade-new/arabic-400.css'), import('@fontsource/scheherazade-new/arabic-700.css')]),
+  },
+  {
+    id: 'ruqaa',
+    label: 'رقعة',
+    hint: 'خط اليد المعروف، حلو للعناوين',
+    family: "'Aref Ruqaa', 'Traditional Arabic', serif",
+    scale: 1.2,
+    load: () => Promise.all([import('@fontsource/aref-ruqaa/arabic-400.css'), import('@fontsource/aref-ruqaa/arabic-700.css')]),
+  },
   {
     id: 'alexandria',
     label: 'Alexandria',
@@ -43,8 +59,8 @@ export const FONTS: FontChoice[] = [
   },
   {
     id: 'naskh',
-    label: 'نوتو نسخ',
-    hint: 'نسخ هادي وسهل',
+    label: 'نسخ حديث',
+    hint: 'نسخ هادي وسهل على الشاشة',
     family: "'Noto Naskh Arabic', 'Traditional Arabic', serif",
     scale: 1.02,
     load: () => Promise.all([import('@fontsource/noto-naskh-arabic/arabic-400.css'), import('@fontsource/noto-naskh-arabic/arabic-700.css')]),

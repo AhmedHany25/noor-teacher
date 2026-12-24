@@ -62,6 +62,17 @@ describe('Student file', () => {
     expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', '/lessons/g1/2026-11-20')
     expect(rows[1]).toHaveTextContent('غاب')
 
+    // Only the absences, then only حضر, then all again.
+    const show = within(month).getByRole('group', { name: 'اعرض' })
+    expect(show).toHaveTextContent('الكل ٣')
+    await userEvent.click(within(show).getByRole('radio', { name: 'غاب ١' }))
+    expect(within(within(month).getByRole('list', { name: 'الحصص' })).getAllByRole('listitem').map((r) => r.textContent)).toEqual([expect.stringContaining('١٣ نوفمبر')])
+    await userEvent.click(within(show).getByRole('radio', { name: 'حضر ٢' }))
+    expect(within(within(month).getByRole('list', { name: 'الحصص' })).getAllByRole('listitem')).toHaveLength(2)
+    await userEvent.click(within(show).getByRole('radio', { name: 'اعتذر ٠' }))
+    expect(month).toHaveTextContent('مفيش حصص «اعتذر» في الشهر ده.')
+    await userEvent.click(within(show).getByRole('radio', { name: 'الكل ٣' }))
+
     // An earlier month: nothing recorded.
     await userEvent.click(within(month).getByRole('button', { name: 'الشهر السابق' }))
     expect(month).toHaveTextContent('أكتوبر')

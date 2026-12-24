@@ -1,6 +1,7 @@
 import { ayahCount } from '../domain/quran'
 import { toArabicDigits } from '../lib/format'
-import { emptyDraft, SURAH_OPTIONS, type RangeDraft } from '../lib/rangeDraft'
+import { emptyDraft, type RangeDraft } from '../lib/rangeDraft'
+import { SurahPicker } from './SurahPicker'
 
 /**
  * One passage, picked one of two ways: ayahs of one surah («آيات من سورة»: surah, from, to), or a run of surahs
@@ -25,18 +26,12 @@ export function RangeField({ legend, value, onChange, onRemove }: { legend: stri
         <>
           <div className="range-row is-suwar">
             <span className="range-word">من</span>
-            <select aria-label="من سورة" value={value.fs} onChange={(e) => set({ fs: e.target.value })}>
-              <option value="">اختر السورة</option>
-              {SURAH_OPTIONS}
-            </select>
+            <SurahPicker ariaLabel="من سورة" value={Number(value.fs) || undefined} onChange={(n) => set({ fs: String(n) })} />
             <input aria-label="من آية" type="number" inputMode="numeric" min={1} max={max} placeholder="أولها" value={value.fa} onChange={(e) => set({ fa: e.target.value })} />
           </div>
           <div className="range-row is-suwar">
             <span className="range-word">لحد</span>
-            <select aria-label="لحد سورة" value={value.ts} onChange={(e) => set({ ts: e.target.value })}>
-              <option value="">اختر السورة</option>
-              {SURAH_OPTIONS}
-            </select>
+            <SurahPicker ariaLabel="لحد سورة" value={Number(value.ts) || undefined} onChange={(n) => set({ ts: String(n) })} />
             <input
               aria-label="لحد آية"
               type="number"
@@ -51,10 +46,7 @@ export function RangeField({ legend, value, onChange, onRemove }: { legend: stri
         </>
       ) : (
         <div className="range-row">
-          <select className="range-surah" aria-label="السورة" value={value.fs} onChange={(e) => set({ fs: e.target.value, ts: e.target.value })}>
-            <option value="">اختر السورة</option>
-            {SURAH_OPTIONS}
-          </select>
+          <SurahPicker className="range-surah" value={Number(value.fs) || undefined} onChange={(n) => set({ fs: String(n), ts: String(n) })} />
           <input aria-label="من آية" type="number" inputMode="numeric" min={1} max={max} placeholder="من" value={value.fa} onChange={(e) => set({ fa: e.target.value })} />
           <input aria-label="إلى آية" type="number" inputMode="numeric" min={1} max={max} placeholder="إلى" value={value.ta} onChange={(e) => set({ ta: e.target.value })} />
         </div>
@@ -75,8 +67,8 @@ export function RangeField({ legend, value, onChange, onRemove }: { legend: stri
   )
 }
 
-/** One part of «المطلوب» (الجديد، الماضي القريب، الماضي البعيد): one passage or more, each its own way. */
-export function PartField({ legend, value, onChange }: { legend: string; value: RangeDraft[]; onChange: (d: RangeDraft[]) => void }) {
+/** One part of «المطلوب» (الجديد، الماضي القريب، الماضي البعيد): one passage, or more when `several`. */
+export function PartField({ legend, value, onChange, several = true }: { legend: string; value: RangeDraft[]; onChange: (d: RangeDraft[]) => void; several?: boolean }) {
   const list = value.length ? value : [emptyDraft]
   const at = (i: number, d: RangeDraft) => onChange(list.map((x, j) => (j === i ? d : x)))
   return (
@@ -90,7 +82,7 @@ export function PartField({ legend, value, onChange }: { legend: string; value: 
           onRemove={() => onChange(list.length > 1 ? list.filter((_, j) => j !== i) : [emptyDraft])}
         />
       ))}
-      {list.at(-1)!.fs && (
+      {several && (
         <button type="button" className="link-btn part-add" onClick={() => onChange([...list, emptyDraft])}>
           + مقطع تاني في {legend}
         </button>

@@ -399,7 +399,7 @@ function TextSection() {
         <legend className="field-label">الخط</legend>
         <div className="font-choices">
           {FONTS.map((f) => (
-            <label key={f.id} className="font-choice" style={{ fontFamily: f.family }}>
+            <label key={f.id} className="font-choice" style={{ fontFamily: f.family, fontSize: `${f.scale / fontScale()}em` }}>
               <input
                 type="radio"
                 name="app-font"

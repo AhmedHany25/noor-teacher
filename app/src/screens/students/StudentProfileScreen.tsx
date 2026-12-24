@@ -309,6 +309,14 @@ export function StudentProfileScreen() {
   )
 }
 
+type LessonFilter = 'all' | 'p' | 'a' | 'e'
+const LESSON_FILTERS: [LessonFilter, string][] = [
+  ['all', 'الكل'],
+  ['p', 'حضر'],
+  ['a', 'غاب'],
+  ['e', 'اعتذر'],
+]
+
 /** The month's lessons: attendance against the student's month, then each lesson, cancelled ones included. */
 function LessonsTab({ student, month, onMonth, today }: { student: Student; month: string; onMonth: (m: string) => void; today: string }) {
   const { items: groups } = useGroups()
@@ -320,15 +328,34 @@ function LessonsTab({ student, month, onMonth, today }: { student: Student; mont
     ...recorded.map((x) => ({ key: x.id, date: x.date, session: x, owed: undefined })),
     ...owed.map((o) => ({ key: `${o.groupId}_${o.date}`, date: o.date, session: undefined, owed: o })),
   ].sort((a, b) => b.date.localeCompare(a.date))
+  const [show, setShow] = useState<LessonFilter>('all')
+  // A lesson the student cancelled with notice and that is still owed counts as «اعتذر».
+  const statusOf = (r: (typeof rows)[number]) => (r.session ? r.session.attendance[student.id]?.status : r.owed?.why === 'excused' ? 'e' : undefined)
+  const count = (f: LessonFilter) => (f === 'all' ? rows.length : rows.filter((r) => statusOf(r) === f).length)
+  const shown = show === 'all' ? rows : rows.filter((r) => statusOf(r) === show)
   return (
     <section aria-label={`حصص ${student.name}`}>
       <MonthNav month={month} max={today.slice(0, 7)} onChange={onMonth} />
       {lessons ? <LessonsBar l={lessons} past={month < today.slice(0, 7)} /> : null}
+      {rows.length > 0 && (
+        <div className="segmented stu-lesson-filter" role="group" aria-label="اعرض">
+          {LESSON_FILTERS.map(([f, label]) => (
+            <label key={f} className="segment">
+              <input type="radio" name="lesson-filter" checked={show === f} onChange={() => setShow(f)} />
+              <span>
+                {label} {toArabicDigits(count(f))}
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
       {rows.length === 0 ? (
         <p className="field-hint">مفيش حصص في الشهر ده.</p>
+      ) : shown.length === 0 ? (
+        <p className="field-hint">مفيش حصص «{LESSON_FILTERS.find(([f]) => f === show)![1]}» في الشهر ده.</p>
       ) : (
         <ul className="card stu-lessons" aria-label="الحصص">
-          {rows.map((r) => {
+          {shown.map((r) => {
             if (r.owed) {
               const o = r.owed
               return (

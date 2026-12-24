@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { RECITERS, ayahAudioUrl, saveReciter, savedReciter, type AyahRange } from '../domain/recitation'
 import { ayahCount, surahName } from '../domain/quran'
-import { SURAH_OPTIONS } from '../lib/rangeDraft'
+import { SurahPicker } from './SurahPicker'
 import { Muyassar } from './Muyassar'
 import { toArabicDigits } from '../lib/format'
 
@@ -187,9 +187,7 @@ function PassagePicker({ range, onPick }: { range: AyahRange; onPick: (r: AyahRa
   const num = (v: string) => Number(v.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))))
   return (
     <div className="ap-pick">
-      <select aria-label="السورة" value={s} onChange={(e) => (setS(Number(e.target.value)), setFrom('1'), setTo(String(ayahCount(Number(e.target.value)))))}>
-        {SURAH_OPTIONS}
-      </select>
+      <SurahPicker value={s} onChange={(n) => (setS(n), setFrom('1'), setTo(String(ayahCount(n))))} />
       <label>
         من آية <input inputMode="numeric" aria-label="من آية" value={from} onChange={(e) => setFrom(e.target.value)} />
       </label>

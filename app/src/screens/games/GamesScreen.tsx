@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { SurahPicker } from '../../components/SurahPicker'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
 import { useData, useGameContent, useProfile, useSessions, useStudents } from '../../data/data'
@@ -12,7 +13,6 @@ import { TASK_PARTS, partRanges, taskFor } from '../../domain/notes'
 import { isSurahLevel, type QuizType } from '../../domain/quiz'
 import { ayahCount, rangeText, surahName, type Range } from '../../domain/quran'
 import { playStyleOf, type PlayStyle, type Student } from '../../domain/student'
-import { SURAHS } from '../../domain/surahs'
 import { useClock } from '../../lib/clock'
 import { toArabicDigits } from '../../lib/format'
 
@@ -395,16 +395,10 @@ function AddPassage({ onAdd, onClose }: { onAdd: (r: Range) => void; onClose: ()
     <div className="sheet-overlay" onClick={onClose}>
       <div className="sheet-body lesson-sheet" role="dialog" aria-label="ضيف آيات" onClick={(e) => e.stopPropagation()}>
         <h2 className="lesson-sub">ضيف آيات أو سور</h2>
-        <label className="field">
+        <div className="field">
           <span className="field-label">السورة</span>
-          <select aria-label="السورة" value={s} onChange={(e) => pickSurah(Number(e.target.value))}>
-            {SURAHS.map(([name], i) => (
-              <option key={i} value={i + 1}>
-                {toArabicDigits(i + 1)}. {name}
-              </option>
-            ))}
-          </select>
-        </label>
+          <SurahPicker value={s} onChange={pickSurah} />
+        </div>
         <div className="gm-ayahs">
           <label className="field">
             <span className="field-label">من آية</span>

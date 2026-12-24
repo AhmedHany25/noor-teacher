@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { SurahPicker } from '../../components/SurahPicker'
 import { Link, useSearchParams } from 'react-router'
 import { CelebrationsTab } from './CelebrationsTab'
 import { Muyassar } from '../../components/Muyassar'
@@ -7,7 +8,6 @@ import { PageHeader } from '../../components/PageHeader'
 import { useData, useGameContent } from '../../data/data'
 import { CONTENT_KIND_TEXT, contentFor, surahsWith, type ContentKind, type GameContent, type GameContentInput } from '../../domain/gameContent'
 import { ayahCount, surahName } from '../../domain/quran'
-import { SURAHS } from '../../domain/surahs'
 import { toArabicDigits } from '../../lib/format'
 import { useSeedGameContent } from './gameHooks'
 
@@ -185,17 +185,10 @@ function ContentTab({ first }: { first: ContentKind }) {
 
       {editing && d && !(kind === 'word' && !editing.id && !byHand) && (
         <form className="card content-form" onSubmit={save} aria-label={editing.id ? 'تعديل' : 'إضافة'} noValidate>
-          <label className="field">
+          <div className="field">
             <span>السورة</span>
-            <select value={d.s} onChange={(e) => set('s', e.target.value)}>
-              <option value="">اختار…</option>
-              {SURAHS.map(([name], i) => (
-                <option key={i} value={i + 1}>
-                  {toArabicDigits(i + 1)}. {name}
-                </option>
-              ))}
-            </select>
-          </label>
+            <SurahPicker value={Number(d.s) || undefined} placeholder="اختار…" onChange={(n) => set('s', String(n))} />
+          </div>
           {kind === 'pic' && (
             <>
               <label className="field">
@@ -363,17 +356,10 @@ function WordsFromAyahs({ first, have, onAdd, onByHand, onCancel }: { first: num
   return (
     <section className="card content-form" aria-label="ضيف كلمات من الآيات">
       <div className="form-row">
-        <label className="field">
+        <div className="field">
           <span>السورة</span>
-          <select value={s || ''} onChange={(e) => setS(Number(e.target.value))}>
-            <option value="">اختار…</option>
-            {SURAHS.map(([name], i) => (
-              <option key={i} value={i + 1}>
-                {toArabicDigits(i + 1)}. {name}
-              </option>
-            ))}
-          </select>
-        </label>
+          <SurahPicker value={s || undefined} placeholder="اختار…" onChange={setS} />
+        </div>
         <label className="field">
           <span>الآية أو من–لـ</span>
           <input inputMode="numeric" value={span} onChange={(e) => setSpan(e.target.value)} placeholder="١٤ أو ١٤–٢٠" />

@@ -89,7 +89,7 @@ export function TaskEditor({ task, start = emptyDraft, onSave, onCancel }: { tas
   return (
     <div className="task-editor">
       {TASK_PARTS.map(([k, label]) => (
-        <PartField key={k} legend={label} value={parts[k]} onChange={(v) => setParts({ ...parts, [k]: v })} />
+        <PartField key={k} legend={label} several={k !== 'memorize'} value={parts[k]} onChange={(v) => setParts({ ...parts, [k]: v })} />
       ))}
       <label className="field">
         <span>حاجة تانية مطلوبة</span>
