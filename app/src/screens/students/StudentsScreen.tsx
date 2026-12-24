@@ -139,7 +139,7 @@ export function StudentsScreen() {
               {shown.map((s) => {
                 const wa = s.guardianPhone ? whatsappNumber(s.guardianPhone, s.timeZone, DEFAULT_TIME_ZONE) : null
                 const next = s.status === 'active' ? nextLessonOf(groups, sessions, s.id, today, nowTime) : undefined
-                const unrecorded = s.status === 'active' && missed.some((o) => inLesson(groups, o, s.id))
+                const unrecorded = s.status === 'active' ? missed.filter((o) => inLesson(groups, o, s.id)).length : 0
                 const makeup = s.status === 'active' && owed.some((o) => inLesson(groups, o, s.id) && o.why === 'teacher' && !o.noMakeup)
                 const m = s.status === 'active' ? monthLessons(groups, sessions, s.id, month, monthSize(s, groups, today)) : undefined
                 return (
@@ -147,7 +147,7 @@ export function StudentsScreen() {
                     <Link to={`/students/${s.id}`} className="stu-main">
                       <span className="stu-name">
                         {s.name}
-                        {unrecorded && <span className="tag tag-warn">ناقص تسجيل</span>}
+                        {unrecorded > 0 && <span className="tag tag-warn">ناقص تسجيل {toArabicDigits(unrecorded)}</span>}
                         {makeup && <span className="tag tag-warn">تعويض عليك</span>}
                         {noTask.has(s.id) && <span className="tag tag-warn">مالوش مطلوب</span>}
                       </span>

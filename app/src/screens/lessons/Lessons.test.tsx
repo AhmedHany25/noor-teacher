@@ -165,17 +165,15 @@ describe('Lesson page', () => {
 })
 
 describe('Missed lessons', () => {
-  it('counts them on Today and lists them on the attendance page for quick recording', async () => {
+  it('counts them on Today and lists exactly those lessons for quick recording', async () => {
     const { repos } = renderApp('/', { students: [yusuf], groups: [group()] }, { now: NOW })
     // Three earlier Fridays this month (6, 13, 20) are unrecorded; today's lesson is on screen already.
     await userEvent.click(screen.getByRole('link', { name: /٣ حصص فاتت من غير تسجيل/ }))
-    expect(screen.getByRole('heading', { level: 1, name: 'الحضور والغياب' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /لم تُسجَّل/ })).toHaveAttribute('aria-pressed', 'true')
-    const region = screen.getByRole('region', { name: 'الحصص' })
-    expect(within(region).getAllByRole('listitem')).toHaveLength(4) // the three plus today's
-    await userEvent.click(within(region).getAllByRole('button', { name: 'يوسف: غاب' })[0])
+    const region = screen.getByRole('region', { name: 'ناقص تسجيل' })
+    expect(within(region).getAllByRole('listitem')).toHaveLength(4) // the three plus today's, its time passed
+    await userEvent.click(within(within(region).getAllByRole('group', { name: /^حضور/ })[0]).getByRole('button', { name: 'غاب' }))
     expect(repos.sessions.all()).toHaveLength(1)
-    expect(within(screen.getByRole('region', { name: 'الحصص' })).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(screen.getByRole('region', { name: 'ناقص تسجيل' })).getAllByRole('listitem')).toHaveLength(3)
   })
 
   it('says all caught up when nothing is missing (old /review link still works)', () => {
@@ -194,6 +192,6 @@ describe('Missed lessons and the current batch', () => {
       },
       { now: NOW },
     )
-    expect(screen.getByRole('link', { name: /١ حصص فاتت من غير تسجيل/ })).toBeInTheDocument() // only Nov 20
+    expect(screen.getByRole('link', { name: /حصة واحدة فاتت من غير تسجيل/ })).toBeInTheDocument() // only Nov 20
   })
 })

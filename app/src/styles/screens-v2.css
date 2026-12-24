@@ -3166,3 +3166,23 @@ body.mushaf-focus .shell {
 /* The student's lessons: show all, or only حضر / غاب / اعتذر */
 .stu-lesson-filter { margin: 0.6rem 0; }
 .stu-lesson-filter .segment span { white-space: nowrap; }
+
+/* Reciting what was asked, in order: the list in the lesson, and the bar in the mushaf with «خلص» */
+.recite-plan { list-style: none; margin: 0.6rem 0 0.2rem; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.recite-plan .btn { width: 100%; justify-content: flex-start; gap: 0.5rem; }
+.recite-plan small { opacity: 0.8; font-weight: 400; }
+.recite-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  margin-bottom: 0.5rem;
+  border: 1.5px solid var(--emerald);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.recite-step > span { display: flex; flex-direction: column; min-width: 0; }
+.recite-step small { color: var(--ink-muted); }
+.recite-step .btn { flex-shrink: 0; }
+.mushaf-screen.is-focus .recite-step { position: sticky; bottom: 0.5rem; z-index: 5; box-shadow: var(--shadow-sheet); }

@@ -96,9 +96,9 @@ describe('Today next lesson and what needs the teacher', () => {
     expect(brief).toHaveTextContent('لسه مابدأتش')
     // Where the day is now, and the free time until the next lesson, between the two lessons.
     expect(screen.getByText(/^دلوقتي .*، اللي جاي بعد/)).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'محتاج منك' })).getByRole('link', { name: /حصص فاتت من غير تسجيل/ })).toHaveAttribute(
+    expect(within(screen.getByRole('region', { name: 'محتاج منك' })).getByRole('link', { name: /فاتت من غير تسجيل/ })).toHaveAttribute(
       'href',
-      '/attendance?status=none&preset=month',
+      '/schedule?panel=missed',
     )
   })
 })

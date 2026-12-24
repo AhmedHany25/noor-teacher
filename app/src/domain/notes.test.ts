@@ -174,3 +174,17 @@ describe('several passages in a part of «المطلوب»', () => {
     expect(taskText(t)).toBe('الجديد النبأ ١٦–٢٠، الماضي البعيد من العصر لحد الناس ومن النبأ لحد الانشقاق')
   })
 })
+
+describe('recitePlan', () => {
+  it('lists the passages asked for in the order they are recited', async () => {
+    const { recitePlan, passageQuery } = await import('./notes')
+    const plan = recitePlan({
+      far: { from: { s: 103, a: 1 }, to: { s: 114, a: 6 } },
+      memorize: { from: { s: 78, a: 16 }, to: { s: 78, a: 20 } },
+      more: { far: [{ from: { s: 78, a: 1 }, to: { s: 84, a: 25 } }] },
+    })
+    expect(plan.map((x) => `${x.label}: ${x.text}`)).toEqual(['الجديد: النبأ ١٦–٢٠', 'الماضي البعيد: من العصر لحد الناس', 'الماضي البعيد: من النبأ لحد الانشقاق'])
+    expect(passageQuery(plan[0].range)).toEqual({ s: '78', a: '16', to: '20' })
+    expect(passageQuery(plan[1].range)).toEqual({ s: '103', a: '1' })
+  })
+})

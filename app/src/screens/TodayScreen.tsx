@@ -14,6 +14,7 @@ import { lessonLink } from '../domain/student'
 import { datedDay } from '../domain/dayPlan'
 import { asOn, groupTitle, membersOn, occurrencesOn, studentLocalTime, time12, type Occurrence } from '../domain/schedule'
 import { DEFAULT_WORK } from './schedule/scheduleSettings'
+import { lessonsWord } from '../domain/ratings'
 import { dateOf, useClock } from '../lib/clock'
 import { formatDayName, formatGregorian, formatHijri, hoursWords, toArabicDigits, untilText } from '../lib/format'
 
@@ -226,8 +227,8 @@ export function TodayScreen() {
 
       {missed > 0 && (
         <section className="td-need" aria-label="محتاج منك">
-          <Link to="/attendance?status=none&preset=month" aria-label={`${toArabicDigits(missed)} حصص فاتت من غير تسجيل`}>
-            <b>{toArabicDigits(missed)} حصص ناقصة تسجيل</b>
+          <Link to="/schedule?panel=missed" aria-label={`ناقص تسجيل: ${lessonsWord(missed)} فاتت من غير تسجيل`}>
+            <b>ناقص تسجيل: {lessonsWord(missed)}</b>
             <span aria-hidden="true">‹</span>
           </Link>
         </section>

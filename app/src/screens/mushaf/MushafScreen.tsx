@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AyahPlayer } from '../../components/AyahPlayer'
 import { ayahCount } from '../../domain/quran'
 import type { AyahRange } from '../../domain/recitation'
@@ -25,6 +25,9 @@ import {
   taskText,
   hasTask,
   reviewKey,
+  recitePlan,
+  passageQuery,
+  taskFor,
   toggleWordMistake,
   wordMistakeCounts,
   type LessonNote,
@@ -51,6 +54,7 @@ import { draftOf } from '../../lib/rangeDraft'
  */
 export function MushafScreen() {
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const { repos, notify } = useData()
   const { today } = useClock()
   const { quran, failed } = useQuran()
@@ -247,6 +251,29 @@ export function MushafScreen() {
   const pair = tapped && !pop ? neighbourMistake(lessonMistakes, tapped.s, tapped.a, tapped.w) : undefined
 
   const back = session ? `/lessons/${session.groupId}/${session.date}` : undefined
+  // Reciting what was asked, passage by passage: «خلص» opens the next one, and after the last goes back to the lesson.
+  const plan = student && session ? recitePlan(taskFor(sessions, student, session.date)) : []
+  const qi = params.get('q') === null ? -1 : Number(params.get('q'))
+  const step = qi >= 0 ? plan[qi] : undefined
+  const stepBar = step && (
+    <div className="recite-step" role="region" aria-label="التسميع بالترتيب">
+      <span>
+        <small>
+          {toArabicDigits(qi + 1)} من {toArabicDigits(plan.length)}: {step.label}
+        </small>
+        <b>{step.text}</b>
+      </span>
+      {plan[qi + 1] ? (
+        <button type="button" className="btn btn-primary" onClick={() => setParam({ to: undefined, ...passageQuery(plan[qi + 1].range), q: String(qi + 1) })}>
+          خلص، افتح {plan[qi + 1].label === step.label ? 'اللي بعده' : plan[qi + 1].label}
+        </button>
+      ) : (
+        <button type="button" className="btn btn-primary" onClick={() => (focus && toggleFocus(false), navigate(back!))}>
+          خلص، ارجع للحصة
+        </button>
+      )}
+    </div>
+  )
   const choices = students.filter((x) => x.status === 'active' || x.id === studentId).sort((a, b) => a.name.localeCompare(b.name, 'ar'))
 
   const pages = quran ? (
@@ -341,6 +368,7 @@ export function MushafScreen() {
           <FontSize size={prefs.size} onSize={(size) => setPrefs({ size })} />
         </div>
         {pages ?? loadingText}
+        {stepBar}
         {popover}
       </div>
     )
@@ -537,6 +565,7 @@ export function MushafScreen() {
 
       {(student || listen) && (
         <div className="mushaf-dock">
+          {stepBar}
           {listen && (
             <div className="mushaf-player">
               <AyahPlayer

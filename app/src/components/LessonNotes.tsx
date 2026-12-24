@@ -12,6 +12,9 @@ import {
   repeatRule,
   suggestedStart,
   taskFor,
+  recitePlan,
+  passageQuery,
+  type ReciteStep,
   taskText,
   type HomeworkStatus,
   type LessonNote,
@@ -121,6 +124,7 @@ export function LessonNotes({
               <p>
                 <b>المطلوب منه: {taskText(prevHw)}</b>
               </p>
+              <RecitePlan session={session} studentId={student.id} plan={recitePlan(prevHw)} onOpen={() => persist(true)} />
               <div className="segmented">
                 {(Object.keys(HOMEWORK_TEXT) as HomeworkStatus[]).map((k) => (
                   <label key={k} className="segment">
@@ -192,6 +196,23 @@ export function LessonNotes({
         {part === 'today' ? 'حفظ، والتالي: الحصة الجاية' : 'حفظ، والتالي: الرسالة'}
       </button>
     </section>
+  )
+}
+
+/** What was asked, passage by passage: each opens the mushaf on it, and «خلص» there opens the next. */
+function RecitePlan({ session, studentId, plan, onOpen }: { session: Session; studentId: string; plan: ReciteStep[]; onOpen: () => boolean }) {
+  if (!plan.length) return null
+  const href = (i: number) => `/mushaf?${new URLSearchParams({ session: session.id, student: studentId, ...passageQuery(plan[i].range), q: String(i) })}`
+  return (
+    <ol className="recite-plan" aria-label="سمّع بالترتيب">
+      {plan.map((x, i) => (
+        <li key={i}>
+          <Link to={href(i)} className={i === 0 ? 'btn btn-primary' : 'btn btn-quiet'} onClick={(e) => !onOpen() && e.preventDefault()}>
+            <small>{x.label}</small> {x.text}
+          </Link>
+        </li>
+      ))}
+    </ol>
   )
 }
 

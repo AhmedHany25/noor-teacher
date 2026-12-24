@@ -340,3 +340,22 @@ describe('Mushaf', () => {
     localStorage.removeItem('noor-mushaf')
   })
 })
+
+describe('Reciting what was asked, in order', () => {
+  it('«خلص» opens the next passage, and after the last goes back to the lesson', async () => {
+    const asked = lesson('2026-11-20', {
+      notes: { s1: { next: { memorize: { from: { s: 112, a: 1 }, to: { s: 112, a: 4 } }, far: { from: { s: 113, a: 1 }, to: { s: 113, a: 5 } }, more: { far: [{ from: { s: 114, a: 1 }, to: { s: 114, a: 6 } }] } } } },
+    })
+    renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112&a=1&to=4&q=0', { students: [yusuf], groups: [group], sessions: [asked, lesson('2026-11-27')] }, { now: NOW })
+    const bar = await screen.findByRole('region', { name: 'التسميع بالترتيب' })
+    expect(bar).toHaveTextContent('١ من ٣: الجديد')
+    await userEvent.click(within(bar).getByRole('button', { name: 'خلص، افتح الماضي البعيد' }))
+    expect(await screen.findByRole('article', { name: 'نص سورة الفلق' })).toBeInTheDocument()
+    const bar2 = screen.getByRole('region', { name: 'التسميع بالترتيب' })
+    expect(bar2).toHaveTextContent('٢ من ٣: الماضي البعيد')
+    await userEvent.click(within(bar2).getByRole('button', { name: 'خلص، افتح اللي بعده' }))
+    await userEvent.click(within(screen.getByRole('region', { name: 'التسميع بالترتيب' })).getByRole('button', { name: 'خلص، ارجع للحصة' }))
+    expect(screen.queryByRole('region', { name: 'التسميع بالترتيب' })).not.toBeInTheDocument()
+  })
+})
+

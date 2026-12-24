@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { MoreIcon, WhatsAppIcon } from '../../components/icons'
 import { LessonsBar } from '../../components/LessonsBar'
+import { MissedList } from '../../components/MissedList'
+import { useMissedLessons } from '../../data/useMissed'
 import { PageHeader } from '../../components/PageHeader'
 import { MonthNav, RatingBar } from '../../components/RatingBar'
 import { TaskBox } from '../../components/TaskBox'
@@ -136,6 +138,8 @@ export function StudentProfileScreen() {
       </section>
 
       <StudentMoney student={s} />
+
+      <StudentMissed student={s} />
 
       <div className="seg-tabs" role="tablist" aria-label={`عن ${s.name}`}>
         {TABS.map((t) => (
@@ -390,6 +394,22 @@ function LessonsTab({ student, month, onMonth, today }: { student: Student; mont
           })}
         </ul>
       )}
+    </section>
+  )
+}
+
+/** The student's lessons whose time passed with nothing recorded, each recorded right here or opened. */
+function StudentMissed({ student }: { student: Student }) {
+  const { missed } = useMissedLessons()
+  const { items: groups } = useGroups()
+  if (student.status !== 'active') return null
+  const mine = missed.filter((o) => inLesson(groups, o, student.id))
+  if (!mine.length) return null
+  return (
+    <section className="stu-missed" aria-label="ناقص تسجيل">
+      <h2 className="lesson-sub">ناقص تسجيل: {lessonsWord(mine.length)}</h2>
+      <p className="field-hint">عدّى معادها ولسه ماتسجلش حضورها. سجّلها هنا أو افتح الحصة.</p>
+      <MissedList lessons={mine} showTitle={false} />
     </section>
   )
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { MoreIcon, PlusIcon } from '../../components/icons'
+import { MissedList } from '../../components/MissedList'
 import { PageHeader } from '../../components/PageHeader'
 import { useAllStudents, useCommitments, useData, useGroups, useProfile, useSessions } from '../../data/data'
 import { useMissedLessons } from '../../data/useMissed'
@@ -50,7 +51,7 @@ export function ScheduleScreen() {
   const { missed } = useMissedLessons()
   const release = useReleaseTimes()
   const [sheet, setSheet] = useState<Sheet>('none')
-  const [panel, setPanel] = useState<'' | 'missed' | 'owed'>('')
+  const [panel, setPanel] = useState<'' | 'missed' | 'owed'>(() => (params.get('panel') === 'missed' ? 'missed' : ''))
   const [hidden, setHidden] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(HIDE_KEY) ?? '[]') as string[]
@@ -267,25 +268,7 @@ export function ScheduleScreen() {
       {panel === 'missed' && (
         <section aria-label="ناقص تسجيل">
           <p className="lesson-hint">{lessonsWord(missed.length)} عدّى معادها ولسه ماتسجلش حضورها.</p>
-          <ul className="card sched-list">
-            {missed.map((o) => (
-              <li key={`${o.groupId}-${o.date}-${o.time}`} className="sched-row sk-lesson">
-                <Link to={`/lessons/${o.groupId}/${o.date}`}>
-                  <b>{titleOf(o.groupId, o.date)}</b>
-                  <small>
-                    {longDate(o.date)}، {time12(o.time)}
-                  </small>
-                </Link>
-                <div className="sched-att" role="group" aria-label={`حضور ${titleOf(o.groupId, o.date)}`}>
-                  {(['p', 'a', 'e'] as const).map((k) => (
-                    <button key={k} type="button" className="btn btn-quiet" onClick={() => record(o, k)}>
-                      {STATUS_TEXT[k]}
-                    </button>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
+          <MissedList lessons={missed} />
         </section>
       )}
 

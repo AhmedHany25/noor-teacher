@@ -381,3 +381,16 @@ export function missingTasks<S extends { id: string; status: string; task?: Task
   }
   return out.sort((a, b) => b.session.date.localeCompare(a.session.date) || a.student.id.localeCompare(b.student.id))
 }
+
+/** One passage to recite in a lesson, in order: الجديد first, then الماضي القريب, then الماضي البعيد. */
+export type ReciteStep = { k: PartKey; label: string; range: Range; text: string }
+
+/** What was asked for this lesson, passage by passage, in the order it is recited. */
+export function recitePlan(t: Pick<Task, PartKey | 'more'> | undefined): ReciteStep[] {
+  return TASK_PARTS.flatMap(([k, label]) => partRanges(t, k).map((range) => ({ k, label, range, text: rangeText(range) })))
+}
+
+/** The mushaf's address for a passage: its first ayah, and its last when it is in one surah. */
+export function passageQuery(r: Range): Record<string, string> {
+  return { s: String(r.from.s), a: String(r.from.a), ...(r.to.s === r.from.s ? { to: String(r.to.a) } : {}) }
+}

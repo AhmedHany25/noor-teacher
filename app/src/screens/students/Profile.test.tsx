@@ -53,25 +53,33 @@ describe('Student file', () => {
     expect(within(next).getByRole('link', { name: 'ادخل الحصة' })).toHaveAttribute('href', '/lessons/g1/2026-12-04')
     expect(screen.getByRole('link', { name: /^الحساب: شهره الماشي: ٣ من ٤ حصص/ })).toHaveAttribute('href', '/academies')
 
+    // This morning's lesson passed with nothing recorded: listed on top, and recorded from there.
+    const missed = screen.getByRole('region', { name: 'ناقص تسجيل' })
+    expect(missed).toHaveTextContent('ناقص تسجيل: حصة واحدة')
+    expect(within(missed).getByRole('link', { name: /٢٧ نوفمبر/ })).toHaveAttribute('href', '/lessons/g1/2026-11-27')
+    await userEvent.click(within(within(missed).getByRole('group', { name: /^حضور/ })).getByRole('button', { name: 'حضر' }))
+    expect(screen.queryByRole('region', { name: 'ناقص تسجيل' })).not.toBeInTheDocument()
+
     const month = screen.getByRole('region', { name: 'حصص يوسف' })
-    expect(month).toHaveTextContent('٤ حصص في الشهر، حضر منهم ٢')
-    expect(within(month).getByRole('img', { name: 'حضر ٢، غاب ١، لسه ١' })).toBeInTheDocument()
+    expect(month).toHaveTextContent('٤ حصص في الشهر، حضر منهم ٣')
+    expect(within(month).getByRole('img', { name: 'حضر ٣، غاب ١' })).toBeInTheDocument()
     const rows = within(within(month).getByRole('list', { name: 'الحصص' })).getAllByRole('listitem')
-    expect(rows[0]).toHaveTextContent('الجمعة، ٢٠ نوفمبر')
-    expect(rows[0]).toHaveTextContent('غلطة واحدة')
-    expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', '/lessons/g1/2026-11-20')
-    expect(rows[1]).toHaveTextContent('غاب')
+    expect(rows[0]).toHaveTextContent('الجمعة، ٢٧ نوفمبر')
+    expect(rows[1]).toHaveTextContent('الجمعة، ٢٠ نوفمبر')
+    expect(rows[1]).toHaveTextContent('غلطة واحدة')
+    expect(within(rows[1]).getByRole('link')).toHaveAttribute('href', '/lessons/g1/2026-11-20')
+    expect(rows[2]).toHaveTextContent('غاب')
 
     // Only the absences, then only حضر, then all again.
     const show = within(month).getByRole('group', { name: 'اعرض' })
-    expect(show).toHaveTextContent('الكل ٣')
+    expect(show).toHaveTextContent('الكل ٤')
     await userEvent.click(within(show).getByRole('radio', { name: 'غاب ١' }))
     expect(within(within(month).getByRole('list', { name: 'الحصص' })).getAllByRole('listitem').map((r) => r.textContent)).toEqual([expect.stringContaining('١٣ نوفمبر')])
-    await userEvent.click(within(show).getByRole('radio', { name: 'حضر ٢' }))
-    expect(within(within(month).getByRole('list', { name: 'الحصص' })).getAllByRole('listitem')).toHaveLength(2)
+    await userEvent.click(within(show).getByRole('radio', { name: 'حضر ٣' }))
+    expect(within(within(month).getByRole('list', { name: 'الحصص' })).getAllByRole('listitem')).toHaveLength(3)
     await userEvent.click(within(show).getByRole('radio', { name: 'اعتذر ٠' }))
     expect(month).toHaveTextContent('مفيش حصص «اعتذر» في الشهر ده.')
-    await userEvent.click(within(show).getByRole('radio', { name: 'الكل ٣' }))
+    await userEvent.click(within(show).getByRole('radio', { name: 'الكل ٤' }))
 
     // An earlier month: nothing recorded.
     await userEvent.click(within(month).getByRole('button', { name: 'الشهر السابق' }))
