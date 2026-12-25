@@ -1,6 +1,7 @@
 import type { Board } from '../domain/board'
 import type { Commitment } from '../domain/commitment'
 import type { CardDesign } from '../domain/cardDesign'
+import type { TafsirPic } from '../domain/tafsirPics'
 import type { GameContent } from '../domain/gameContent'
 import { createContext, useContext, useEffect, useState, useMemo } from 'react'
 import type { Academy } from '../domain/academy'
@@ -69,6 +70,7 @@ export const useDevices = (): Live<Device> => useLive(useData().repos.devices)
 export const useReminderMarks = (): Live<ReminderMark> => useLive(useData().repos.reminderMarks)
 export const useGameContent = (): Live<GameContent> => useLive(useData().repos.gameContent)
 export const useCardDesigns = (): Live<CardDesign> => useLive(useData().repos.cardDesigns)
+export const useTafsirPics = (): Live<TafsirPic> => useLive(useData().repos.tafsirPics)
 export const useCommitments = (): Live<Commitment> => useLive(useData().repos.commitments)
 export const useBoards = (): Live<Board> => useLive(useData().repos.boards)
 

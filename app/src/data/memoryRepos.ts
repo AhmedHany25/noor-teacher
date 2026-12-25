@@ -1,6 +1,7 @@
 import type { Board, BoardInput } from '../domain/board'
 import type { Commitment, CommitmentInput } from '../domain/commitment'
 import type { CardDesign, CardDesignInput } from '../domain/cardDesign'
+import type { TafsirPic, TafsirPicInput } from '../domain/tafsirPics'
 import type { GameContent, GameContentInput } from '../domain/gameContent'
 import type { Academy } from '../domain/academy'
 import type { Session } from '../domain/attendance'
@@ -79,6 +80,7 @@ export function memoryRepos(
     sheet?: SheetEntry[]
     gameContent?: GameContent[]
     cardDesigns?: CardDesign[]
+    tafsirPics?: TafsirPic[]
     commitments?: Commitment[]
     boards?: Board[]
     profile?: Profile
@@ -100,6 +102,7 @@ export function memoryRepos(
     reminderMarks: memRepo<ReminderMark, Omit<ReminderMark, 'id'>>('r', []),
     gameContent: memRepo<GameContent, GameContentInput>('c', seed.gameContent ?? []),
     cardDesigns: memRepo<CardDesign, CardDesignInput>('cd', seed.cardDesigns ?? []),
+    tafsirPics: memRepo<TafsirPic, TafsirPicInput>('tp', seed.tafsirPics ?? []),
     commitments: memRepo<Commitment, CommitmentInput>('k', seed.commitments ?? []),
     boards: memRepo<Board, BoardInput>('b', seed.boards ?? []),
   }

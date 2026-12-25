@@ -8,7 +8,9 @@ import { PageHeader } from '../../components/PageHeader'
 import { MoreIcon, SearchIcon } from '../../components/icons'
 import { parseGoTo } from '../../domain/goTo'
 import { MushafTabs } from './MushafTabs'
-import { useData, useGroups, useProfile, useSessions, useStudents } from '../../data/data'
+import { useData, useGroups, useProfile, useSessions, useStudents, useTafsirPics } from '../../data/data'
+import { slidesIn, surahHasPics, type PicSlide } from '../../domain/tafsirPics'
+import { PicViewer } from '../../components/PicViewer'
 import type { Session } from '../../domain/attendance'
 import { findLessonTarget, noteWrite } from '../../domain/lessonTarget'
 import { ayahWords } from '../../domain/mushaf'
@@ -99,6 +101,9 @@ export function MushafScreen() {
   const [goError, setGoError] = useState('')
   /** Full-screen recitation: the mushaf alone. */
   const [focus, setFocus] = useState(false)
+  /** The illustrated tafsir open on the whole screen. */
+  const [pics, setPics] = useState<PicSlide[] | null>(null)
+  const { items: myPics } = useTafsirPics()
 
   const lessonMistakes: Mistake[] = useMemo(() => (student ? (session?.notes?.[student.id]?.mistakes ?? []) : []), [student, session])
   const wordCounts = useMemo(() => (student ? wordMistakeCounts(sessions, student.id, session?.id, student.clearedWords) : new Map<string, number>()), [sessions, student, session])
@@ -263,6 +268,11 @@ export function MushafScreen() {
         </small>
         <b>{step.text}</b>
       </span>
+      {slidesIn(step.range, myPics).length > 0 && (
+        <button type="button" className="icon-btn recite-pics" aria-label="صور المقطع" onClick={() => setPics(slidesIn(step.range, myPics))}>
+          <span aria-hidden="true">🖼</span>
+        </button>
+      )}
       {plan[qi + 1] ? (
         <button type="button" className="btn btn-primary" onClick={() => setParam({ to: undefined, ...passageQuery(plan[qi + 1].range), q: String(qi + 1) })}>
           خلص، افتح {plan[qi + 1].label === step.label ? 'اللي بعده' : plan[qi + 1].label}
@@ -370,6 +380,7 @@ export function MushafScreen() {
         {pages ?? loadingText}
         {stepBar}
         {popover}
+        {pics && <PicViewer slides={pics} onClose={() => setPics(null)} />}
       </div>
     )
   }
@@ -412,6 +423,11 @@ export function MushafScreen() {
           >
             <span aria-hidden="true">🎧</span>
           </button>
+          {surahHasPics(s, myPics) && (
+            <button type="button" className="icon-btn" aria-label="التفسير المصوّر" onClick={() => setPics(slidesIn(step ? step.range : { from: { s, a: from || 1 }, to: { s, a: to || ayahCount(s) } }, myPics))}>
+              <span aria-hidden="true">🖼</span>
+            </button>
+          )}
           <button type="button" className="icon-btn" aria-label="خيارات المصحف" onClick={() => setMenu(true)}>
             <MoreIcon />
           </button>
@@ -596,10 +612,15 @@ export function MushafScreen() {
         </div>
       )}
 
+      {pics && <PicViewer slides={pics} onClose={() => setPics(null)} />}
+
       {menu && (
         <div className="sheet-overlay" onClick={(e) => e.target === e.currentTarget && setMenu(false)}>
           <div className="sheet-body lesson-sheet" role="dialog" aria-label="خيارات المصحف">
             <h2 className="lesson-sub">المصحف</h2>
+            <p>
+              <Link to={`/tafsir-pics?s=${s}`}>🖼 التفسير المصوّر: غيّر الصور والكلام</Link>
+            </p>
             <fieldset className="field">
               <legend>شكل الصفحات</legend>
               <div className="segmented" role="group" aria-label="تقسيم الصفحات">

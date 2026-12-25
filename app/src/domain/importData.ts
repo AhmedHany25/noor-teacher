@@ -1,6 +1,7 @@
 import type { Academy } from './academy'
 import type { Board } from './board'
 import type { CardDesign } from './cardDesign'
+import type { TafsirPic } from './tafsirPics'
 import type { Commitment } from './commitment'
 import type { GameContent } from './gameContent'
 import type { AttendanceStatus, Session } from './attendance'
@@ -23,6 +24,7 @@ export type BackupData = {
   commitments?: Commitment[]
   gameContent?: GameContent[]
   cardDesigns?: CardDesign[]
+  tafsirPics?: TafsirPic[]
   boards?: Board[]
   lessonLog?: LessonChange[]
   sheet?: SheetEntry[]
@@ -31,7 +33,7 @@ export type BackupData = {
 }
 
 /** Collections written as they are by a backup, in order. */
-export const BACKUP_COLLECTIONS = ['students', 'academies', 'groups', 'sessions', 'payments', 'commitments', 'gameContent', 'cardDesigns', 'boards', 'lessonLog', 'sheet'] as const
+export const BACKUP_COLLECTIONS = ['students', 'academies', 'groups', 'sessions', 'payments', 'commitments', 'gameContent', 'cardDesigns', 'boards', 'lessonLog', 'sheet', 'tafsirPics'] as const
 
 export type ImportSummary = { students: number; academies: number; groups: number; sessions: number; payments: number }
 

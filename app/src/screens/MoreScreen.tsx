@@ -6,6 +6,7 @@ const LINKS = [
   { to: '/academies', label: 'الحساب', hint: 'الأكاديميات والمستحقات والمبالغ المستلمة', icon: <AcademyIcon /> },
   { to: '/mistakes', label: 'سجل الأخطاء', hint: 'غلطات كل طالب في أي فترة، بالحصص أو بالسور، وابعتها لولي الأمر', icon: <LogIcon /> },
   { to: '/commitments', label: 'التزاماتي', hint: 'تسميع على شيخ، شغل، دراسة…', icon: <CircleIcon /> },
+  { to: '/tafsir-pics', label: 'التفسير المصوّر', hint: 'صورة لكل آية تشرحها للطالب، وتقدر تغيّرها أو تضيف صورك وكلامك', icon: <PictureIcon /> },
   { to: '/board', label: 'السبورة', hint: 'اشرح بالقلم والآيات والصور، من غير كيبورد', icon: <BoardIcon /> },
   { to: '/games', label: 'الألعاب', hint: 'ألعاب الحفظ والمعاني للحصة، ومحتواها', icon: <GamesIcon /> },
   { to: '/designs', label: 'صورة الأخطاء', hint: 'شكلها حسب عدد الغلطات، وتصميماتك', icon: <PictureIcon /> },

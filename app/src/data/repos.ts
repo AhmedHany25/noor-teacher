@@ -7,6 +7,7 @@ import type { Session, SessionInput } from '../domain/attendance'
 import type { CalendarSettings, CalendarStatus } from '../domain/calendarSync'
 import type { Board, BoardInput } from '../domain/board'
 import type { CardDesign, CardDesignInput } from '../domain/cardDesign'
+import type { TafsirPic, TafsirPicInput } from '../domain/tafsirPics'
 import type { Commitment, CommitmentInput } from '../domain/commitment'
 import type { Payment, PaymentInput } from '../domain/dues'
 import type { WorkDays } from '../domain/freeTime'
@@ -126,6 +127,8 @@ export type Repos = {
   reminderMarks: CollectionRepo<ReminderMark, Omit<ReminderMark, 'id'>>
   gameContent: CollectionRepo<GameContent, GameContentInput>
   cardDesigns: CollectionRepo<CardDesign, CardDesignInput>
+  /** The teacher's own pictures and words for the illustrated tafsir (id = «s:a»). */
+  tafsirPics: CollectionRepo<TafsirPic, TafsirPicInput>
   commitments: CollectionRepo<Commitment, CommitmentInput>
   /** Whiteboards, one per student (id = student id) and «general». */
   boards: CollectionRepo<Board, BoardInput>

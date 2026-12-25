@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { TafsirPicsScreen } from './screens/mushaf/TafsirPicsScreen'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from './auth/auth'
 import { AppShell } from './components/AppShell'
@@ -106,6 +107,7 @@ function SignedInApp({ uid, makeRepos }: { uid: string; makeRepos: (uid: string)
           <Route path="more" element={<MoreScreen />} />
           <Route path="mushaf" element={<MushafScreen />} />
           <Route path="mistakes" element={<MistakesScreen />} />
+          <Route path="tafsir-pics" element={<TafsirPicsScreen />} />
           <Route path="schedule" element={<ScheduleScreen />} />
           <Route path="reschedule" element={<RescheduleScreen />} />
           <Route path="commitments" element={<CommitmentsScreen />} />

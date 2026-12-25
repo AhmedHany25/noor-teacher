@@ -1,7 +1,9 @@
 import { noteText } from '../domain/tajweed'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { useData, useProfile } from '../data/data'
+import { useData, useProfile, useTafsirPics } from '../data/data'
+import { slidesIn, type PicSlide } from '../domain/tafsirPics'
+import { PicViewer } from './PicViewer'
 import type { Session } from '../domain/attendance'
 import {
   HOMEWORK_TEXT,
@@ -201,18 +203,31 @@ export function LessonNotes({
 
 /** What was asked, passage by passage: each opens the mushaf on it, and «خلص» there opens the next. */
 function RecitePlan({ session, studentId, plan, onOpen }: { session: Session; studentId: string; plan: ReciteStep[]; onOpen: () => boolean }) {
+  const { items: myPics } = useTafsirPics()
+  const [pics, setPics] = useState<PicSlide[] | null>(null)
   if (!plan.length) return null
   const href = (i: number) => `/mushaf?${new URLSearchParams({ session: session.id, student: studentId, ...passageQuery(plan[i].range), q: String(i) })}`
   return (
-    <ol className="recite-plan" aria-label="سمّع بالترتيب">
-      {plan.map((x, i) => (
-        <li key={i}>
-          <Link to={href(i)} className={i === 0 ? 'btn btn-primary' : 'btn btn-quiet'} onClick={(e) => !onOpen() && e.preventDefault()}>
-            <small>{x.label}</small> {x.text}
-          </Link>
-        </li>
-      ))}
-    </ol>
+    <>
+      <ol className="recite-plan" aria-label="سمّع بالترتيب">
+        {plan.map((x, i) => {
+          const slides = slidesIn(x.range, myPics)
+          return (
+            <li key={i}>
+              <Link to={href(i)} className={i === 0 ? 'btn btn-primary' : 'btn btn-quiet'} onClick={(e) => !onOpen() && e.preventDefault()}>
+                <small>{x.label}</small> {x.text}
+              </Link>
+              {slides.length > 0 && (
+                <button type="button" className="icon-btn" aria-label={`التفسير المصوّر: ${x.text}`} onClick={() => setPics(slides)}>
+                  <span aria-hidden="true">🖼</span>
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+      {pics && <PicViewer slides={pics} onClose={() => setPics(null)} />}
+    </>
   )
 }
 

@@ -70,6 +70,7 @@ export function firestoreRepos(db: Firestore, uid: string, onWriteError: (e: Err
     reminderMarks: repo(db, [...base, 'studentReminders'], onWriteError),
     gameContent: repo(db, [...base, 'gameContent'], onWriteError),
     cardDesigns: repo(db, [...base, 'cardDesigns'], onWriteError),
+    tafsirPics: repo(db, [...base, 'tafsirPics'], onWriteError),
     commitments: repo(db, [...base, 'commitments'], onWriteError),
     boards: repo(db, [...base, 'boards'], onWriteError),
     notifications: {

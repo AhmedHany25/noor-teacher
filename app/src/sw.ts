@@ -15,6 +15,21 @@ cleanupOutdatedCaches()
 
 // Every page of the app is the same index.html, except Firebase's reserved /__/ paths
 // (the Google sign-in handler lives at /__/auth/handler and must come from the network).
+// The illustrated tafsir pictures: kept on the device after the first look, so they open without internet.
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url)
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith('/tafsir/')) return
+  event.respondWith(
+    caches.open('tafsir-pics').then(async (cache) => {
+      const hit = await cache.match(event.request)
+      if (hit) return hit
+      const res = await fetch(event.request)
+      if (res.ok) cache.put(event.request, res.clone())
+      return res
+    }),
+  )
+})
+
 registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/__\//] }))
 
 type Payload = { title?: string; body?: string; url?: string; tag?: string }
