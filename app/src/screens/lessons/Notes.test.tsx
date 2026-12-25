@@ -194,3 +194,18 @@ describe('Parent message', () => {
     expect((within(box).getByLabelText('نص الرسالة') as HTMLTextAreaElement).value).toContain('افتقدنا عمر')
   })
 })
+
+describe('Reciting what was asked', () => {
+  it('lists each passage to recite, and fills the new memorisation as asked with one tap', async () => {
+    const asked: Session = { ...lastWeek, notes: { s1: { next: { memorize: { from: { s: 78, a: 11 }, to: { s: 78, a: 15 } }, recite: { from: { s: 78, a: 1 }, to: { s: 78, a: 10 } } } } } }
+    const { repos } = renderApp(`/lessons/g1/${FRI}`, { ...seed, sessions: [asked, today] }, { now: NOW })
+    const card = screen.getByRole('region', { name: 'ملاحظات يوسف' })
+    const plan = within(card).getByRole('list', { name: 'سمّع بالترتيب' })
+    const rows = within(plan).getAllByRole('link')
+    expect(rows[0]).toHaveTextContent('الجديدالنبأ ١١–١٥')
+    expect(rows[0].getAttribute('href')).toContain('q=0')
+    await userEvent.click(within(card).getByRole('button', { name: 'الحفظ الجديد زي المطلوب: النبأ ١١–١٥' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'حفظ، والتالي: الحصة الجاية' }))
+    expect(repos.sessions.all().find((s) => s.id === `g1_${FRI}`)?.notes?.s1.memorized).toEqual({ from: { s: 78, a: 11 }, to: { s: 78, a: 15 } })
+  })
+})

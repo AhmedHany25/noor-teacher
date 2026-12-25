@@ -239,10 +239,12 @@ export function MushafScreen() {
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
 
+  /** Opened from the lesson to recite: the mushaf fills the screen, with only the passages and «خلص». */
+  const reciting = !!student && marking && !!params.get('session') && (params.has('q') || params.get('recite') === '1')
   useEffect(() => {
-    document.body.classList.toggle('mushaf-focus', focus)
+    document.body.classList.toggle('mushaf-focus', focus || reciting)
     return () => document.body.classList.remove('mushaf-focus')
-  }, [focus])
+  }, [focus, reciting])
 
   function fixMistake(m: Mistake, text: string) {
     saveNote({ mistakes: lessonMistakes.map((x) => (x.s === m.s && x.a === m.a && x.w === m.w ? (({ note: _n, ...y }) => (text ? { ...y, note: text } : y))(x) : x)) })
@@ -288,7 +290,7 @@ export function MushafScreen() {
 
   const pages = quran ? (
     <Pages
-      key={prefs.layout === 'madinah' ? `madinah-${focus}` : `${s}-${from}-${atEnd}-${focus}`}
+      key={prefs.layout === 'madinah' ? `madinah-${focus || reciting}` : `${s}-${from}-${atEnd}-${focus || reciting}`}
       quran={quran}
       s={s}
       from={from}
@@ -297,7 +299,7 @@ export function MushafScreen() {
       passage={passage}
       layout={prefs.layout}
       onPlace={(ns, na) => setParam({ s: String(ns), a: String(na), to: undefined, t: '1' })}
-      tall={focus}
+      tall={focus || reciting}
       atEnd={atEnd}
       fontPx={SIZES[prefs.size]}
       marking={marking}
@@ -362,6 +364,168 @@ export function MushafScreen() {
     </p>
   )
 
+  const player = listen && (
+    <div className="mushaf-player">
+      <AyahPlayer
+        key={`${listen.s}-${listen.from}-${listen.to}`}
+        range={listen}
+        // Most students are children: only one known to be older starts on الميسّر.
+        young={!student || (student.playStyle ? playStyleOf(student) === 'kid' : (student.age ?? 0) < 10)}
+        onRange={(r) => {
+          setListen(r)
+          setParam({ s: String(r.s), a: String(r.from), to: String(r.to), t: undefined })
+        }}
+        onAyah={(ps, a) => {
+          setPlaying(a ? { s: ps, a } : null)
+          if (!a) return
+          const el = document.getElementById(`ayah-${ps}-${a}`)
+          // Not on the page shown: the mushaf turns to it.
+          if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+          else setParam({ s: String(ps), a: String(a), to: undefined, t: '1' })
+        }}
+      />
+    </div>
+  )
+  const menuSheet = menu && (
+        <div className="sheet-overlay" onClick={(e) => e.target === e.currentTarget && setMenu(false)}>
+          <div className="sheet-body lesson-sheet" role="dialog" aria-label="خيارات المصحف">
+            <h2 className="lesson-sub">المصحف</h2>
+            {reciting && (
+              <button type="button" className="btn btn-quiet btn-block" onClick={() => (setMenu(false), setParam({ recite: undefined, q: undefined }))}>
+                المصحف كامل: سجل الغلطات والمراجعة والمطلوب
+              </button>
+            )}
+            <p>
+              <Link to={`/tafsir-pics?s=${s}`}>🖼 التفسير المصوّر: غيّر الصور والكلام</Link>
+            </p>
+            <fieldset className="field">
+              <legend>شكل الصفحات</legend>
+              <div className="segmented" role="group" aria-label="تقسيم الصفحات">
+                {(
+                  [
+                    ['madinah', 'صفحات مصحف المدينة'],
+                    ['fit', 'على قد الشاشة'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className="segment-btn"
+                    aria-pressed={(prefs.layout ?? 'fit') === id}
+                    onClick={() => {
+                      if ((prefs.layout ?? 'fit') === id) return
+                      setPrefs({ layout: id })
+                      // Stays on what is being read.
+                      if (id === 'madinah') setParam({ s: String(prefs.s), a: String(prefs.a), to: undefined, t: '1' })
+                      setMenu(false)
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="field-hint">صفحات المدينة: نفس صفحات المصحف المطبوع. على قد الشاشة: السورة ورا بعضها، أحسن مع خط كبير.</p>
+            </fieldset>
+            <fieldset className="field">
+              <legend>حجم الخط</legend>
+              <FontSize size={prefs.size} onSize={(size) => setPrefs({ size })} />
+            </fieldset>
+            <button type="button" className="btn btn-quiet btn-block" onClick={() => setMenu(false)}>
+              قفل
+            </button>
+          </div>
+        </div>
+      )
+
+  const listenBtn = (
+    <button
+      type="button"
+      className="icon-btn"
+      aria-label={listen ? 'اقفل صوت القارئ' : 'استمع للقارئ'}
+      aria-pressed={!!listen}
+      onClick={() => {
+        const ps = usePassage ? passage!.s : s
+        setListen(listen ? null : { s: ps, from: from || 1, to: to || ayahCount(ps) })
+      }}
+    >
+      <span aria-hidden="true">🎧</span>
+    </button>
+  )
+
+  if (reciting && !focus) {
+    const stepPics = slidesIn(step ? step.range : { from: { s, a: from || 1 }, to: { s, a: to || ayahCount(s) } }, myPics)
+    return (
+      <div className="mushaf-screen is-recite">
+        <header className="recite-top">
+          <Link to={back ?? '/'} className="icon-btn recite-back" aria-label="ارجع للحصة">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </Link>
+          <div className="recite-title">
+            <b>تسميع {student!.name.split(' ')[0]}</b>
+            <small>غلطات الحصة: {toArabicDigits(lessonMistakes.length)}</small>
+          </div>
+          <button type="button" className="icon-btn" aria-label="خيارات المصحف" onClick={() => setMenu(true)}>
+            <MoreIcon />
+          </button>
+        </header>
+        {plan.length > 1 && (
+          <nav className="recite-parts" aria-label="مقاطع التسميع">
+            {plan.map((x, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-current={i === qi ? 'step' : undefined}
+                className={i === qi ? 'is-on' : i < qi ? 'is-done' : undefined}
+                onClick={() => setParam({ to: undefined, ...passageQuery(x.range), q: String(i) })}
+              >
+                <small>
+                  {i < qi && <span aria-label="خلص">✓ </span>}
+                  {x.label}
+                </small>
+                <b>{x.text}</b>
+              </button>
+            ))}
+          </nav>
+        )}
+        <p className="recite-hint">دوسة على الكلمة تسجّلها غلطة، ودوسة طويلة ملاحظة.</p>
+        {failed ? <p className="field-error">تعذّر تحميل المصحف. اتأكد من النت وافتح الصفحة تاني.</p> : (pages ?? loadingText)}
+        {popover}
+        <div className="recite-dock">
+          {player}
+          <div className="recite-bar" {...(step ? { role: 'region', 'aria-label': 'التسميع بالترتيب' } : {})}>
+            {listenBtn}
+            {stepPics.length > 0 && (
+              <button type="button" className="icon-btn" aria-label="صور المقطع" onClick={() => setPics(stepPics)}>
+                <span aria-hidden="true">🖼</span>
+              </button>
+            )}
+            {step && (
+              <span className="recite-now">
+                <small>
+                  {toArabicDigits(qi + 1)} من {toArabicDigits(plan.length)}: {step.label}
+                </small>
+                <b>{step.text}</b>
+              </span>
+            )}
+            {step && plan[qi + 1] ? (
+              <button type="button" className="btn btn-primary" onClick={() => setParam({ to: undefined, ...passageQuery(plan[qi + 1].range), q: String(qi + 1) })}>
+                خلص، افتح {plan[qi + 1].label === step.label ? 'اللي بعده' : plan[qi + 1].label}
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary" onClick={() => navigate(back!)}>
+                {step ? 'خلص، ارجع للحصة' : 'ارجع للحصة'}
+              </button>
+            )}
+          </div>
+        </div>
+        {pics && <PicViewer slides={pics} onClose={() => setPics(null)} />}
+        {menuSheet}
+      </div>
+    )
+  }
+
   if (focus) {
     return (
       <div className="mushaf-screen is-focus">
@@ -411,18 +575,7 @@ export function MushafScreen() {
               </option>
             ))}
           </select>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={listen ? 'اقفل صوت القارئ' : 'استمع للقارئ'}
-            aria-pressed={!!listen}
-            onClick={() => {
-              const ps = usePassage ? passage!.s : s
-              setListen(listen ? null : { s: ps, from: from || 1, to: to || ayahCount(ps) })
-            }}
-          >
-            <span aria-hidden="true">🎧</span>
-          </button>
+          {listenBtn}
           {surahHasPics(s, myPics) && (
             <button type="button" className="icon-btn" aria-label="التفسير المصوّر" onClick={() => setPics(slidesIn(step ? step.range : { from: { s, a: from || 1 }, to: { s, a: to || ayahCount(s) } }, myPics))}>
               <span aria-hidden="true">🖼</span>
@@ -582,28 +735,7 @@ export function MushafScreen() {
       {(student || listen) && (
         <div className="mushaf-dock">
           {stepBar}
-          {listen && (
-            <div className="mushaf-player">
-              <AyahPlayer
-                key={`${listen.s}-${listen.from}-${listen.to}`}
-                range={listen}
-                // Most students are children: only one known to be older starts on الميسّر.
-                young={!student || (student.playStyle ? playStyleOf(student) === 'kid' : (student.age ?? 0) < 10)}
-                onRange={(r) => {
-                  setListen(r)
-                  setParam({ s: String(r.s), a: String(r.from), to: String(r.to), t: undefined })
-                }}
-                onAyah={(ps, a) => {
-                  setPlaying(a ? { s: ps, a } : null)
-                  if (!a) return
-                  const el = document.getElementById(`ayah-${ps}-${a}`)
-                  // Not on the page shown: the mushaf turns to it.
-                  if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-                  else setParam({ s: String(ps), a: String(a), to: undefined, t: '1' })
-                }}
-              />
-            </div>
-          )}
+          {player}
           {student && (
             <button type="button" className="btn btn-primary btn-block" onClick={() => toggleFocus(true)}>
               سمّع لـ{student.name.split(' ')[0]}
@@ -614,51 +746,7 @@ export function MushafScreen() {
 
       {pics && <PicViewer slides={pics} onClose={() => setPics(null)} />}
 
-      {menu && (
-        <div className="sheet-overlay" onClick={(e) => e.target === e.currentTarget && setMenu(false)}>
-          <div className="sheet-body lesson-sheet" role="dialog" aria-label="خيارات المصحف">
-            <h2 className="lesson-sub">المصحف</h2>
-            <p>
-              <Link to={`/tafsir-pics?s=${s}`}>🖼 التفسير المصوّر: غيّر الصور والكلام</Link>
-            </p>
-            <fieldset className="field">
-              <legend>شكل الصفحات</legend>
-              <div className="segmented" role="group" aria-label="تقسيم الصفحات">
-                {(
-                  [
-                    ['madinah', 'صفحات مصحف المدينة'],
-                    ['fit', 'على قد الشاشة'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className="segment-btn"
-                    aria-pressed={(prefs.layout ?? 'fit') === id}
-                    onClick={() => {
-                      if ((prefs.layout ?? 'fit') === id) return
-                      setPrefs({ layout: id })
-                      // Stays on what is being read.
-                      if (id === 'madinah') setParam({ s: String(prefs.s), a: String(prefs.a), to: undefined, t: '1' })
-                      setMenu(false)
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <p className="field-hint">صفحات المدينة: نفس صفحات المصحف المطبوع. على قد الشاشة: السورة ورا بعضها، أحسن مع خط كبير.</p>
-            </fieldset>
-            <fieldset className="field">
-              <legend>حجم الخط</legend>
-              <FontSize size={prefs.size} onSize={(size) => setPrefs({ size })} />
-            </fieldset>
-            <button type="button" className="btn btn-quiet btn-block" onClick={() => setMenu(false)}>
-              قفل
-            </button>
-          </div>
-        </div>
-      )}
+      {menuSheet}
 
       <p className="mushaf-source">
         نص المصحف من{' '}

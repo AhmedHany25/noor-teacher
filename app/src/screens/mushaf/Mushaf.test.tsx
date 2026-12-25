@@ -357,5 +357,18 @@ describe('Reciting what was asked, in order', () => {
     await userEvent.click(within(screen.getByRole('region', { name: 'التسميع بالترتيب' })).getByRole('button', { name: 'خلص، ارجع للحصة' }))
     expect(screen.queryByRole('region', { name: 'التسميع بالترتيب' })).not.toBeInTheDocument()
   })
+  it('opened from the lesson, shows the mushaf alone with the passages on top', async () => {
+    const asked = lesson('2026-11-20', { notes: { s1: { next: { memorize: { from: { s: 112, a: 1 }, to: { s: 112, a: 4 } }, far: { from: { s: 113, a: 1 }, to: { s: 113, a: 5 } } } } } })
+    renderApp('/mushaf?session=g_2026-11-27&student=s1&s=112&a=1&to=4&q=0', { students: [yusuf], groups: [group], sessions: [asked, lesson('2026-11-27')] }, { now: NOW })
+    const parts = await screen.findByRole('navigation', { name: 'مقاطع التسميع' })
+    expect(within(parts).getAllByRole('button')).toHaveLength(2)
+    expect(screen.getByText('تسميع يوسف')).toBeInTheDocument()
+    // The student picker, the search and the side panels are not in the way.
+    expect(screen.queryByRole('combobox', { name: 'الطالب' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('search')).not.toBeInTheDocument()
+    await userEvent.click(within(parts).getAllByRole('button')[1])
+    expect(await screen.findByRole('article', { name: 'نص سورة الفلق' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'التسميع بالترتيب' })).toHaveTextContent('٢ من ٢: الماضي البعيد')
+  })
 })
 

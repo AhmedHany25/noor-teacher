@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Group } from '../domain/schedule'
+import type { LessonNote } from '../domain/notes'
 import type { Student } from '../domain/student'
 import { renderApp } from '../test/renderApp'
 
@@ -175,5 +176,34 @@ describe('Attendance page calendar', () => {
     const region = screen.getByRole('region', { name: 'الحصص' })
     expect(region).not.toHaveTextContent('يوسف')
     expect(screen.getByRole('button', { name: /^الكل/ })).toHaveTextContent('٨') // omar: 4 Thursdays + 4 Saturdays in November
+  })
+})
+
+describe('Today keeps the lesson on now in the card', () => {
+  const present = (notes?: Record<string, LessonNote>) => ({
+    id: 'fri_2026-11-27',
+    groupId: 'fri',
+    date: '2026-11-27',
+    time: '17:00',
+    kind: 'regular' as const,
+    attendance: { s1: { status: 'p' as const, billable: true } },
+    ...(notes ? { notes } : {}),
+    updatedAt: 1,
+  })
+
+  it('a few minutes after its time, a lesson started late is still the lesson on now', () => {
+    renderApp('/', { ...seed, sessions: [present()] }, { now: new Date(2026, 10, 27, 17, 35) })
+    expect(screen.getByRole('region', { name: 'الحصة دلوقتي: يوسف' })).toHaveTextContent('وقتها خلص ٥:٣٠ م')
+  })
+
+  it('leaves the card once what is asked next is written', () => {
+    renderApp('/', { ...seed, sessions: [present({ s1: { homework: 'النبأ ١–١٠' } })] }, { now: new Date(2026, 10, 27, 17, 35) })
+    expect(screen.queryByRole('region', { name: 'الحصة دلوقتي: يوسف' })).not.toBeInTheDocument()
+  })
+
+  it('long after its time, a lesson not recorded stays in front instead of «خلصت حصص النهارده»', () => {
+    renderApp('/', seed, { now: new Date(2026, 10, 27, 22, 0) })
+    expect(screen.getByRole('region', { name: 'لسه ما اتسجلتش: يوسف' })).toHaveTextContent('وقتها عدّى، ولسه ما اتسجلتش')
+    expect(screen.queryByText('خلصت حصص النهارده')).not.toBeInTheDocument()
   })
 })

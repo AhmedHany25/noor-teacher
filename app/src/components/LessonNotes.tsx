@@ -45,12 +45,15 @@ export function LessonNotes({
   sessions,
   part = 'today',
   onDone,
+  alone = false,
 }: {
   session: Session
   student: Pick<Student, 'id' | 'name' | 'task' | 'memorizedSurahs'>
   sessions: Session[]
   part?: 'today' | 'next'
   onDone?: () => void
+  /** The only student in the lesson: the name is already in the header, and the save button stays in sight. */
+  alone?: boolean
 }) {
   const { repos, notify } = useData()
   const { profile } = useProfile()
@@ -112,33 +115,54 @@ export function LessonNotes({
     if (persist()) onDone?.()
   }
 
+  const plan = prevHw ? recitePlan(prevHw) : []
+  const askedNew = plan.find((x) => x.k === 'memorize')
+
   return (
     <section className="notes" aria-label={`ملاحظات ${student.name}`}>
-      <h2 className="lesson-sub">{student.name}</h2>
+      {!alone && <h2 className="lesson-sub">{student.name}</h2>}
 
       {part === 'today' ? (
         <>
-          {prevHw && (
-            <div className="card lesson-card lesson-row prev-hw">
-              <p className="lesson-hint">
-                الحصة اللي فاتت ({longDate(prevHw.date)}) كان مطلوب
-              </p>
+          <div className="card lesson-card lesson-row recite-card">
+            <div className="recite-card-head">
+              <h3>سمّع المطلوب</h3>
+              {prevHw && <small>من حصة {longDate(prevHw.date)}</small>}
+            </div>
+            {prevHw && !plan.length && (
               <p>
                 <b>المطلوب منه: {taskText(prevHw)}</b>
               </p>
-              <RecitePlan session={session} studentId={student.id} plan={recitePlan(prevHw)} onOpen={() => persist(true)} />
-              <div className="segmented">
-                {(Object.keys(HOMEWORK_TEXT) as HomeworkStatus[]).map((k) => (
-                  <label key={k} className="segment">
-                    <input type="radio" name={`hw-${student.id}`} checked={hwStatus === k} onChange={() => setHwStatus(k)} />
-                    <span>{HOMEWORK_TEXT[k]}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          )}
+            )}
+            {plan.length > 0 && <RecitePlan session={session} studentId={student.id} plan={plan} onOpen={() => persist(true)} />}
+            {plan.length > 0 && prevHw?.text && <p className="recite-extra">وكمان: {prevHw.text}</p>}
+            {!plan.length && <MushafLink session={session} studentId={student.id} draft={mem.fs ? mem : (rev ?? mem)} onOpen={() => persist(true)} />}
+            {prevHw && (
+              <fieldset className="field hw-check">
+                <legend>عمل المطلوب؟</legend>
+                <div className="segmented">
+                  {(Object.keys(HOMEWORK_TEXT) as HomeworkStatus[]).map((k) => (
+                    <label key={k} className="segment">
+                      <input type="radio" name={`hw-${student.id}`} checked={hwStatus === k} onChange={() => setHwStatus(k)} />
+                      <span>{HOMEWORK_TEXT[k]}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+          </div>
 
           <div className="card lesson-card lesson-row">
+            <MistakesField mistakes={mistakes} onChange={setMistakes} defaultSurah={mem.fs || (rev?.fs ?? '')} repeated={isRepeated} repeatText={repeat.text} />
+          </div>
+
+          <div className="card lesson-card lesson-row">
+            <h3 className="notes-h">اتحفظ واتراجع النهارده</h3>
+            {askedNew && !rangeOf(mem) && (
+              <button type="button" className="btn btn-quiet as-asked" onClick={() => setMem(draftOf(askedNew.range))}>
+                الحفظ الجديد زي المطلوب: {askedNew.text}
+              </button>
+            )}
             <RangeField legend="حفظ جديد" value={mem} onChange={setMem} onRemove={() => setMem(emptyDraft)} />
             {rev ? (
               <RangeField legend="مراجعة" value={rev} onChange={setRev} onRemove={() => setRev(null)} />
@@ -147,11 +171,6 @@ export function LessonNotes({
                 إضافة مراجعة
               </button>
             )}
-            <MushafLink session={session} studentId={student.id} draft={mem.fs ? mem : (rev ?? mem)} onOpen={() => persist(true)} />
-          </div>
-
-          <div className="card lesson-card lesson-row">
-            <MistakesField mistakes={mistakes} onChange={setMistakes} defaultSurah={mem.fs || (rev?.fs ?? '')} repeated={isRepeated} repeatText={repeat.text} />
           </div>
 
           <div className="card lesson-card lesson-row">
@@ -194,9 +213,11 @@ export function LessonNotes({
         </p>
       )}
 
-      <button type="button" className="btn btn-primary btn-block" onClick={save}>
-        {part === 'today' ? 'حفظ، والتالي: الحصة الجاية' : 'حفظ، والتالي: الرسالة'}
-      </button>
+      <div className={alone ? 'notes-save is-sticky' : 'notes-save'}>
+        <button type="button" className="btn btn-primary btn-block" onClick={save}>
+          {part === 'today' ? 'حفظ، والتالي: الحصة الجاية' : 'حفظ، والتالي: الرسالة'}
+        </button>
+      </div>
     </section>
   )
 }
@@ -214,8 +235,12 @@ function RecitePlan({ session, studentId, plan, onOpen }: { session: Session; st
           const slides = slidesIn(x.range, myPics)
           return (
             <li key={i}>
-              <Link to={href(i)} className={i === 0 ? 'btn btn-primary' : 'btn btn-quiet'} onClick={(e) => !onOpen() && e.preventDefault()}>
-                <small>{x.label}</small> {x.text}
+              <Link to={href(i)} className={i === 0 ? 'recite-row is-first' : 'recite-row'} onClick={(e) => !onOpen() && e.preventDefault()}>
+                <small>{x.label}</small>
+                <b>{x.text}</b>
+                <span className="recite-go" aria-hidden="true">
+                  {i === 0 ? 'سمّع' : ''} ‹
+                </span>
               </Link>
               {slides.length > 0 && (
                 <button type="button" className="icon-btn" aria-label={`التفسير المصوّر: ${x.text}`} onClick={() => setPics(slides)}>
@@ -233,13 +258,13 @@ function RecitePlan({ session, studentId, plan, onOpen }: { session: Session; st
 
 /** Opens the mushaf on this lesson's passage, where tapping a word records a mistake. */
 function MushafLink({ session, studentId, draft, onOpen }: { session: Session; studentId: string; draft: RangeDraft; onOpen: () => boolean }) {
-  const q = new URLSearchParams({ session: session.id, student: studentId, s: draft.fs || '1' })
+  const q = new URLSearchParams({ session: session.id, student: studentId, s: draft.fs || '1', recite: '1' })
   if (draft.fa) q.set('a', draft.fa)
   if (draft.ta && draft.mode === 'ayat') q.set('to', draft.ta)
   return (
     <p className="mushaf-open">
-      <Link to={`/mushaf?${q}`} className="btn btn-quiet" onClick={(e) => !onOpen() && e.preventDefault()}>
-        افتح المصحف وسجّل الغلطات على الكلمات
+      <Link to={`/mushaf?${q}`} className="btn btn-primary btn-block" onClick={(e) => !onOpen() && e.preventDefault()}>
+        افتح المصحف وسمّع
       </Link>
     </p>
   )
@@ -277,9 +302,10 @@ function MistakesField({
 
   return (
     <div className="mistakes">
-      <fieldset className="range mistake-add" aria-label="إضافة خطأ">
-        <legend>الأخطاء</legend>
-        {mistakes.length > 0 && (
+      <h3 className="notes-h">
+        الأخطاء{mistakes.length > 0 && <span className="count"> {toArabicDigits(mistakes.length)}</span>}
+      </h3>
+        {mistakes.length > 0 ? (
           <ul className="mistake-list" aria-label="أخطاء الحصة">
             {mistakes.map((m, i) => (
               <li key={i} className="mistake">
@@ -295,7 +321,12 @@ function MistakesField({
               </li>
             ))}
           </ul>
+        ) : (
+          <p className="lesson-hint">بتتسجل وانت بتسمّع: دوسة على الكلمة في المصحف.</p>
         )}
+      <details className="mistake-manual">
+        <summary>ضيف غلطة بإيدك</summary>
+      <fieldset className="range mistake-add" aria-label="إضافة خطأ">
         <div className="range-row mistake-row">
           <SurahPicker ariaLabel="سورة الخطأ" value={Number(surah || defaultSurah) || undefined} onChange={(n) => setSurah(String(n))} />
           <input aria-label="آية الخطأ" type="number" inputMode="numeric" min={1} placeholder="آية" value={ayah} onChange={(e) => setAyah(e.target.value)} />
@@ -307,6 +338,7 @@ function MistakesField({
         </div>
         {error && <p className="field-error">{error}</p>}
       </fieldset>
+      </details>
     </div>
   )
 }

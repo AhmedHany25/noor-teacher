@@ -404,7 +404,6 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
                       {error}
                     </p>
                   )}
-                  <p className="lesson-hint">بعد «حضر» بتروح للتسميع. بعد «غاب» أو «اعتذر» بتروح للرسالة.</p>
                   <button type="button" className="btn btn-primary btn-block" onClick={save}>
                     حفظ الحضور
                   </button>
@@ -417,7 +416,7 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
             (present.length ? (
               <section className="lesson-panel" role="tabpanel" aria-label={STEPS[step]}>
                 {present.map((p) => (
-                  <LessonNotes key={`${session!.id}-${p.id}`} session={session!} student={p} sessions={sessions} part={step === 1 ? 'today' : 'next'} onDone={() => partSaved(p.id, step, step === 1 ? 2 : 3)} />
+                  <LessonNotes key={`${session!.id}-${p.id}`} session={session!} student={p} sessions={sessions} part={step === 1 ? 'today' : 'next'} alone={present.length === 1} onDone={() => partSaved(p.id, step, step === 1 ? 2 : 3)} />
                 ))}
                 {present.length > 1 && savedIn.step === step && savedIn.ids.length > 0 && (
                   <p className="lesson-hint" role="status">

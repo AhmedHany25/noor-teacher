@@ -56,13 +56,20 @@ export function TodayScreen() {
   }
   const next = active.find((o) => o.time >= nowTime && !isDone(o))
   const done = active.filter(isDone)
-  // Opening the lesson link records it; it stays in sight, with what is asked of the student, until its time is over.
-  const running = done.filter(
-    (o) =>
-      minutesOf(o.time) - 15 <= minutesOf(nowTime) &&
-      minutesOf(nowTime) < minutesOf(o.time) + o.durationMin &&
-      ['p', 'mixed'].includes(lessonStatus(sessions.find((s) => s.id === sessionId(o.groupId, o.date))) ?? ''),
-  )
+  /**
+   * Wrapped up: recorded for everyone, and either nobody came or what is asked next is written for each one who did.
+   * Until then the lesson keeps the card, also a while after its time (a late start runs over).
+   */
+  const wrapped = (o: Occurrence) => {
+    if (!isDone(o)) return false
+    const s = sessions.find((x) => x.id === sessionId(o.groupId, o.date))!
+    const found = groups.find((g) => g.id === o.groupId)
+    const ids = found ? membersOn(found, o.date) : []
+    return ids.filter((id) => s.attendance[id]?.status === 'p').every((id) => s.notes?.[id]?.next || s.notes?.[id]?.homework)
+  }
+  const nowMin = minutesOf(nowTime)
+  // A later lesson starting (5 minutes before its time) takes the card.
+  const laterStarted = (o: Occurrence) => active.some((x) => minutesOf(x.time) > minutesOf(o.time) && minutesOf(x.time) - 5 <= nowMin)
   // Earlier days only: today's lessons are already on screen.
   const missed = missedAll.filter((o) => o.date !== today).length
   // The group as it is that day: a sibling in place of the one they replace.
@@ -162,11 +169,14 @@ export function TodayScreen() {
     )
   }
 
-  // The running lesson keeps the card until its time is over, so what is asked and the mushaf stay in front.
-  // A lesson whose time has come and is not over yet, recorded or not.
-  const current =
-    running[0] ?? active.find((o) => !isDone(o) && minutesOf(o.time) <= minutesOf(nowTime) && minutesOf(nowTime) < minutesOf(o.time) + o.durationMin)
-  const hero = current ?? next
+  // The lesson on now keeps the card from 15 minutes before its time until it is wrapped up, up to 30 minutes after
+  // its time is over, so a late start does not lose it; a later lesson starting takes over.
+  const current = active.find(
+    (o) => !wrapped(o) && minutesOf(o.time) - 15 <= nowMin && nowMin < minutesOf(o.time) + o.durationMin + 30 && !laterStarted(o),
+  )
+  // Its time is over and it is still not recorded: it stays in front rather than «خلصت حصص النهارده».
+  const pending = active.find((o) => !isDone(o) && minutesOf(o.time) + o.durationMin <= nowMin)
+  const hero = current ?? next ?? pending
   const heroTitle = hero ? groupTitle(groupOf(hero), students) : ''
   const heroMeet = hero ? lessonLink(groupOf(hero).studentIds, students) : null
   const heroStatus = hero ? lessonStatus(sessions.find((s) => s.id === sessionId(hero.groupId, hero.date))) : undefined
@@ -175,11 +185,15 @@ export function TodayScreen() {
       {header}
 
       {hero ? (
-        <section className="td-hero" aria-label={current ? `الحصة دلوقتي: ${heroTitle}` : `الحصة الجاية: ${heroTitle}`}>
+        <section className="td-hero" aria-label={current ? `الحصة دلوقتي: ${heroTitle}` : hero === pending ? `لسه ما اتسجلتش: ${heroTitle}` : `الحصة الجاية: ${heroTitle}`}>
           <small>
             {current
-              ? `الحصة دلوقتي، لحد ${time12(endOf(hero))}`
-              : minutesOf(hero.time) <= minutesOf(nowTime)
+              ? nowMin < minutesOf(hero.time) + hero.durationMin
+                ? `الحصة دلوقتي، لحد ${time12(endOf(hero))}`
+                : `الحصة دلوقتي، وقتها خلص ${time12(endOf(hero))}`
+              : hero === pending
+                ? `وقتها عدّى، ولسه ما اتسجلتش`
+                : minutesOf(hero.time) <= minutesOf(nowTime)
                 ? 'الحصة الجاية: دلوقتي'
                 : `الحصة الجاية بعد ${untilText(minutesOf(hero.time) - minutesOf(nowTime))}`}
           </small>
