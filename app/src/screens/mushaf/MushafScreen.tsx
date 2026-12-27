@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AyahPlayer } from '../../components/AyahPlayer'
 import { ayahCount } from '../../domain/quran'
 import type { AyahRange } from '../../domain/recitation'
-import { playStyleOf } from '../../domain/student'
+import { firstName, playStyleOf } from '../../domain/student'
 import { PageHeader } from '../../components/PageHeader'
 import { MoreIcon, SearchIcon } from '../../components/icons'
 import { parseGoTo } from '../../domain/goTo'
@@ -463,7 +463,7 @@ export function MushafScreen() {
             </svg>
           </Link>
           <div className="recite-title">
-            <b>تسميع {student!.name.split(' ')[0]}</b>
+            <b>تسميع {firstName(student!.name)}</b>
             <small>غلطات الحصة: {toArabicDigits(lessonMistakes.length)}</small>
           </div>
           <button type="button" className="icon-btn" aria-label="خيارات المصحف" onClick={() => setMenu(true)}>
@@ -738,7 +738,7 @@ export function MushafScreen() {
           {player}
           {student && (
             <button type="button" className="btn btn-primary btn-block" onClick={() => toggleFocus(true)}>
-              سمّع لـ{student.name.split(' ')[0]}
+              سمّع لـ{firstName(student.name)}
             </button>
           )}
         </div>

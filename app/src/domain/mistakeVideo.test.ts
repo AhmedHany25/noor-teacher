@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  firstName,
   videoLookFor,
   audioUrl,
   partsRead,
@@ -20,13 +19,6 @@ import {
 } from './mistakeVideo'
 
 describe('the mistakes video', () => {
-  it('calls the child by the first name, two words for «عبد الرحمن»', () => {
-    expect(firstName('يوسف أحمد')).toBe('يوسف')
-    expect(firstName(' عبد الرحمن محمد ')).toBe('عبد الرحمن')
-    expect(firstName('أبو بكر سالم')).toBe('أبو بكر')
-    expect(firstName('عبد')).toBe('عبد')
-  })
-
   it("keeps each student's look; the first time young children get the blue sky", () => {
     expect(videoLookFor({})).toBe('blue')
     expect(videoLookFor({ age: 8 })).toBe('blue')

@@ -153,6 +153,16 @@ export function whatsappGroupUrl(raw: string | undefined): string | null {
   return m ? `https://chat.whatsapp.com/${m[1]}` : null
 }
 
+/**
+ * The name to call a student by: the first word, or the first two when they make one name together:
+ * «عبد الرحمن», «أبو بكر», «أم كلثوم», «نور الدين», «سيف الإسلام», «فتح الله».
+ */
+export function firstName(name: string): string {
+  const [first = '', second] = name.trim().split(/\s+/)
+  const joined = !!second && (/^(عبد|أبو|ابو|أبي|أم|ام)$/.test(first) || /^(الدين|الله|الإسلام|الاسلام)$/.test(second))
+  return joined ? `${first} ${second}` : first
+}
+
 /** Where the student's lesson reminder is sent: their group, a chosen number, or the guardian's number. */
 export function reminderTarget(s: Pick<Student, 'reminderTo' | 'guardianPhone' | 'timeZone'>, teacherTz: string): { group: string } | { phone: string } | null {
   const group = whatsappGroupUrl(s.reminderTo)

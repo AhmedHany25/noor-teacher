@@ -17,7 +17,6 @@ import {
 import {
   audioUrl,
   chapterUrl,
-  firstName,
   LONG_AYAH,
   partsRead,
   readWindow,
@@ -35,6 +34,7 @@ import {
   type VideoVoice,
 } from '../../domain/mistakeVideo'
 import { ayahWords, type QuranText } from '../../domain/mushaf'
+import { firstName } from '../../domain/student'
 import type { Mistake } from '../../domain/notes'
 import { drawFrame, loadFrameFonts, VH, VW, type FrameText } from './frames'
 import { byteRange, firstFrame, id3Size, mp3Layout, timeAt, type Mp3Layout } from './mp3'

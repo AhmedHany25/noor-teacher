@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterStudents, lessonLink, meetingUrl, normalizeArabic, validateStudent, whatsappNumber, type Student, type StudentInput } from './student'
+import { filterStudents, firstName, lessonLink, meetingUrl, normalizeArabic, validateStudent, whatsappNumber, type Student, type StudentInput } from './student'
 
 describe('lesson links', () => {
   it('accepts pasted links with or without https, and rejects junk', () => {
@@ -110,5 +110,20 @@ describe('where the lesson reminder goes', () => {
     expect(reminderTarget({ guardianPhone: '01012345678' }, 'Africa/Cairo')).toEqual({ phone: '201012345678' })
     expect(reminderTarget({}, 'Africa/Cairo')).toBeNull()
     expect(validateStudent({ name: 'يوسف', academyId: null, status: 'active', reminderTo: 'شات' }).reminderTo).toBeTruthy()
+  })
+})
+
+describe('the name to call a student by', () => {
+  it('is the first word, or two words that make one name', () => {
+    expect(firstName('يوسف أحمد')).toBe('يوسف')
+    expect(firstName(' عبد الرحمن محمد ')).toBe('عبد الرحمن')
+    expect(firstName('عبدالله سالم')).toBe('عبدالله')
+    expect(firstName('أبو بكر سالم')).toBe('أبو بكر')
+    expect(firstName('أم كلثوم علي')).toBe('أم كلثوم')
+    expect(firstName('نور الدين محمود')).toBe('نور الدين')
+    expect(firstName('سيف الإسلام أحمد')).toBe('سيف الإسلام')
+    expect(firstName('فتح الله عمر')).toBe('فتح الله')
+    expect(firstName('نور محمد')).toBe('نور')
+    expect(firstName('عبد')).toBe('عبد')
   })
 })

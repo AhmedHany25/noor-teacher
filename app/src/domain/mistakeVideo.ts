@@ -72,12 +72,6 @@ export function saveVideoChoice(choice: VideoChoice) {
   }
 }
 
-/** The name to call the child by in the video: the first word, or two for «عبد الرحمن», «أبو بكر». */
-export function firstName(name: string): string {
-  const [first = name, second] = name.trim().split(/\s+/)
-  return second && /^(عبد|أبو|ابو)$/.test(first) ? `${first} ${second}` : first
-}
-
 /** «مرة», «مرتين», «٣ مرات». */
 export function timesText(n: number): string {
   if (n === 1) return 'مرة واحدة'

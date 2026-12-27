@@ -19,7 +19,7 @@ import {
   type StudentAttendance,
 } from '../../domain/attendance'
 import { addDays, lessonTitle, membersOn, nextOwnLesson, occurrencesOn, time12, withSwap, type CancelledBy, type Group, type GroupException, type Occurrence } from '../../domain/schedule'
-import { siblingsOf, type Student } from '../../domain/student'
+import { firstName, siblingsOf, type Student } from '../../domain/student'
 import { useClock } from '../../lib/clock'
 import { paidMonthOf } from '../../domain/ledger'
 import { shortDate, useAccount } from '../account/useAccount'
@@ -420,7 +420,7 @@ function Lesson({ group, lesson, session, students, sessions }: { group: Group; 
                 ))}
                 {present.length > 1 && savedIn.step === step && savedIn.ids.length > 0 && (
                   <p className="lesson-hint" role="status">
-                    اتحفظ {present.filter((p) => savedIn.ids.includes(p.id)).map((p) => p.name.split(' ')[0]).join(' و')}. فاضل {present.filter((p) => !savedIn.ids.includes(p.id)).map((p) => p.name.split(' ')[0]).join(' و')}.
+                    اتحفظ {present.filter((p) => savedIn.ids.includes(p.id)).map((p) => firstName(p.name)).join(' و')}. فاضل {present.filter((p) => !savedIn.ids.includes(p.id)).map((p) => firstName(p.name)).join(' و')}.
                   </p>
                 )}
               </section>

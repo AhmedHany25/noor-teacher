@@ -727,6 +727,8 @@ html:root[data-look="paper"] .look-hd :is(.top-btn, .bell, .icon-btn, .band-acti
 .nav-link { color: var(--ink-muted); }
 .nav-link.active { color: var(--emerald); font-weight: 700; }
 .nav-link.active svg { background: none; }
+/* On the computer the active item is filled green (design-v2), so its words go light. */
+@media (min-width: 900px) { .nav-link.active { color: var(--on-emerald); } }
 
 .nav-link.rail-only {
   display: none;
@@ -1533,8 +1535,58 @@ html[data-theme='dark'] .schedule-screen { --sk-sheikh: #a99bf0; --sk-work: #7fb
 .sched-empty { padding: 1rem 0.85rem; color: var(--ink-muted); }
 .sched-off { margin-bottom: 0.6rem; }
 .sched-owed .log-tag { justify-self: start; }
-.sched-list-day h2 { margin: 0.8rem 0 0.35rem; font: 700 0.95rem var(--font-display); }
-.sched-list-day h2 button { border: 0; background: none; color: var(--ink); font: inherit; padding: 0; cursor: pointer; }
+/* A row: the start and the end in a first column, then the name with what became of it. */
+.sched-row > .sched-main { display: flex; align-items: center; gap: 0.7rem; }
+.sched-time { flex: none; inline-size: 4.4rem; display: grid; line-height: 1.25; }
+.sched-time b { font: 700 0.9rem var(--font-ui); color: var(--ink); }
+.sched-time small { font-size: 0.74rem; }
+.sched-what { flex: 1; min-width: 0; display: grid; gap: 0.2rem; justify-items: start; }
+.sched-tags { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.sched-tag { font: 700 0.72rem var(--font-ui); line-height: 1.5; padding: 0 0.5rem; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--ink) 8%, var(--surface)); color: var(--ink-muted); white-space: nowrap; }
+.sched-tag.is-green { background: var(--emerald-soft); color: var(--emerald-strong); }
+.sched-tag.is-warm { background: var(--warm); color: var(--warm-text); }
+.sched-tag.is-red { background: color-mix(in srgb, var(--red) 12%, var(--surface)); color: var(--red); }
+.sched-tag.is-blue { background: color-mix(in srgb, var(--sk-work) 13%, var(--surface)); color: color-mix(in srgb, var(--sk-work) 80%, var(--ink)); }
+.sched-row.sk-free .sched-what b { font-size: 0.9rem; }
+.sched-row > .sched-add { flex: none; }
+
+/* ----- The week as a card for each day ----- */
+/* The days stay in sight while the cards scroll. */
+.wk-strip { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; padding: 0.35rem 0 0.5rem; background: var(--paper); }
+.wk-strip button { display: grid; justify-items: center; gap: 0.05rem; min-height: 3.6rem; padding: 0.3rem 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink-muted); font: 600 0.72rem var(--font-ui); cursor: pointer; }
+.wk-strip b { font: 700 1rem var(--font-ui); color: var(--ink); }
+.wk-strip small { display: flex; gap: 2px; min-height: 0.6rem; align-items: center; font-size: 0.66rem; }
+.wk-strip small i { inline-size: 5px; block-size: 5px; border-radius: 50%; background: var(--emerald); }
+.wk-strip .is-past { opacity: 0.6; }
+.wk-strip .is-today { background: var(--emerald); border-color: var(--emerald); color: var(--on-emerald); opacity: 1; }
+.wk-strip .is-today b { color: var(--on-emerald); }
+.wk-strip .is-today small i { background: var(--gold); }
+.wk-cards { display: grid; gap: 0.7rem; margin-bottom: 0.75rem; }
+.wk-cards > * { scroll-margin-top: 4.8rem; }
+.wk-fold { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2.9rem; padding: 0.45rem 0.85rem; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); color: var(--ink-muted); font: 600 0.88rem var(--font-ui); text-align: start; cursor: pointer; }
+.wk-fold b { color: var(--ink); }
+.wk-day { padding: 0.75rem 0.85rem 0; margin: 0; overflow: hidden; }
+.wk-day.is-today { border: 2px solid var(--emerald); }
+.wk-day.is-off { background: color-mix(in srgb, var(--ink) 3%, var(--surface)); }
+.wk-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.wk-head h2 { margin: 0; font: 700 1rem var(--font-display); }
+.wk-head h2 button { border: 0; background: none; color: var(--ink); font: inherit; padding: 0; min-height: 2.2rem; cursor: pointer; text-align: start; }
+.wk-pill { flex: none; padding: 0.1rem 0.65rem; border-radius: var(--radius-pill); background: var(--emerald); color: var(--on-emerald); font: 700 0.75rem var(--font-ui); }
+.wk-pill.is-soft { background: var(--emerald-soft); color: var(--emerald-strong); }
+.wk-sub { margin: 0.1rem 0 0.5rem; color: var(--ink-muted); font-size: 0.82rem; }
+.wk-bar { position: relative; block-size: 10px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
+.wk-seg { position: absolute; inset-block: 0; border-radius: 5px; background: var(--sk, var(--emerald)); }
+.wk-seg.is-free { background: color-mix(in srgb, var(--emerald) 22%, var(--surface)); }
+.wk-seg.is-cancelled { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 25%, transparent) 0 3px, transparent 3px 6px); }
+.wk-seg.is-clash { background: var(--red); }
+.wk-now { position: absolute; inset-block: -4px; inline-size: 2px; margin-inline-start: -1px; background: var(--red); border-radius: 1px; }
+.wk-ticks { display: flex; justify-content: space-between; margin: 0.15rem 0 0.45rem; color: var(--ink-muted); font-size: 0.7rem; }
+.wk-rows { margin: 0 -0.85rem; border-top: 1px solid var(--line); }
+.wk-empty { margin: 0.2rem 0 0.75rem; }
+@media (min-width: 900px) {
+  .wk-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .wk-fold { grid-column: 1 / -1; }
+}
 .sched-settings .workday-list { list-style: none; padding: 0; display: grid; gap: 0.6rem; }
 .sched-settings .workday-list li { display: grid; gap: 0.3rem; }
 .sched-notes { padding-inline-start: 1.1rem; }

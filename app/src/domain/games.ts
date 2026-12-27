@@ -7,6 +7,7 @@ import type { Session } from './attendance'
 import { ayahWords, type QuranText } from './mushaf'
 import { repeatedMistakes } from './notes'
 import { ayahCount, type Range } from './quran'
+import { firstName } from './student'
 
 /** Passages are [surah, fromAyah, toAyah] inside one surah; weak ayahs are [surah, ayah]. */
 export type GamePlan = { n: string; p: [number, number, number][]; m: [number, number][] }
@@ -49,7 +50,7 @@ export function planFor(name: string, sessions: Session[], studentId: string): G
     .map((m): [number, number] => [m.s, m.a])
     .filter((m, i, all) => all.findIndex((x) => x[0] === m[0] && x[1] === m[1]) === i)
     .slice(0, MAX_WEAK)
-  return { n: name.split(' ')[0], p: passages, m: weak }
+  return { n: firstName(name), p: passages, m: weak }
 }
 
 /** URL-safe text for a plan (UTF-8, base64url). */

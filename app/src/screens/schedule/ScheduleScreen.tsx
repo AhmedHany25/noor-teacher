@@ -20,13 +20,18 @@ import { GroupsList } from './GroupsList'
 import { FreeMessage, WorkSettings } from './ScheduleSheets'
 import { DEFAULT_WORK } from './scheduleSettings'
 
-type View = 'day' | 'week' | 'month' | 'list'
+/**
+ * «أسبوع» is a card for each day, as «البطاقات» were before the redesign; «شبكة» is the week over the hours,
+ * made for the computer. The old «قايمة» became the cards (a saved or linked «list» opens the week).
+ */
+type View = 'day' | 'week' | 'grid' | 'month'
 const VIEWS: [View, string][] = [
   ['day', 'يوم'],
   ['week', 'أسبوع'],
+  ['grid', 'شبكة'],
   ['month', 'شهر'],
-  ['list', 'قايمة'],
 ]
+const asView = (v: string | null): View | null => (v === 'list' ? 'week' : VIEWS.some(([id]) => id === v) ? (v as View) : null)
 const VIEW_KEY = 'noor-schedule-v2'
 const HIDE_KEY = 'noor-schedule-hide'
 type Sheet = 'none' | 'menu' | 'add' | 'free' | 'hours' | 'groups' | 'off'
@@ -38,7 +43,7 @@ const dayNum = (d: string) => toArabicDigits(Number(d.slice(8)))
 const dayLabel = (d: string, today: string) => `${longDate(d)}${d === today ? '، النهارده' : d === addDays(today, 1) ? '، بكرة' : ''}`
 const span = (from: number, to: number) => `${time12(hhmm(from))} لـ ${time12(hhmm(to % 1440))}`
 
-/** Route: /schedule?v=day|week|month|list&d=2026-12-21 — the real days: lessons with what became of them, commitments, free time. */
+/** Route: /schedule?v=day|week|grid|month&d=2026-12-21 — the real days: lessons with what became of them, commitments, free time. */
 export function ScheduleScreen() {
   const { repos, notify } = useData()
   const { today, nowTime } = useClock()
@@ -60,7 +65,7 @@ export function ScheduleScreen() {
     }
   })
 
-  const view = (params.get('v') as View | null) ?? ((localStorage.getItem(VIEW_KEY) as View | null) || 'day')
+  const view = asView(params.get('v')) ?? asView(localStorage.getItem(VIEW_KEY)) ?? 'day'
   const cursor = params.get('d') ?? today
   const work = profile.workHours ?? DEFAULT_WORK
   const daysOff = profile.daysOff ?? []
@@ -133,25 +138,32 @@ export function ScheduleScreen() {
   const stopped = stoppedHolders(groups, students, today)
   const held = releaseTimes(groups, sessions, stopped, today, true).length
 
+  /** Lessons whose time came and that nobody recorded yet. */
+  const isDue = (x: Extract<DayItem, { type: 'lesson' }>) => !x.cancelled && !sessionOf(x.occ) && (x.occ.date < today || (x.occ.date === today && x.occ.time <= nowTime))
+  const dueOf = (d: DatedDay) => d.items.filter((x) => x.type === 'lesson' && isDue(x)).length
+  // `compact`: no attendance buttons (the week's cards show «ناقص تسجيل» and the lesson opens on a tap).
   const lessonRow = (x: Extract<DayItem, { type: 'lesson' }>, compact = false) => {
     const o = x.occ
-    const s = sessionOf(o)
-    const st = lessonStatus(s)
-    const due = !x.cancelled && !s && (o.date < today || (o.date === today && o.time <= nowTime))
-    const note = [
-      time12(o.time),
-      x.cancelled ? (o.cancelledBy === 'teacher' ? 'انت لغيتها' : 'الطالب لغاها') : st ? (st === 'mixed' ? 'اتسجلت' : STATUS_TEXT[st]) : due ? 'ناقص تسجيل' : '',
-      o.kind === 'makeup' || o.makeupFor ? 'تعويض' : o.kind === 'trial' ? 'تجريبية' : '',
-      o.movedFrom ? `اتنقلت من ${shortDate(o.movedFrom)}` : '',
-      x.clash ? 'تعارض' : '',
-    ]
-      .filter(Boolean)
-      .join('، ')
+    const st = lessonStatus(sessionOf(o))
+    const due = isDue(x)
+    // What became of the lesson, as small tags beside its name.
+    const tags: [string, Tone][] = []
+    if (x.cancelled) tags.push([o.cancelledBy === 'teacher' ? 'انت لغيتها' : 'الطالب لغاها', 'red'])
+    else if (st) tags.push([st === 'mixed' ? 'اتسجلت' : STATUS_TEXT[st], st === 'a' ? 'red' : st === 'e' ? 'warm' : 'green'])
+    else if (due) tags.push(['ناقص تسجيل', 'warm'])
+    if (o.kind === 'makeup' || o.makeupFor) tags.push(['تعويض', 'blue'])
+    else if (o.kind === 'trial') tags.push(['تجريبية', 'blue'])
+    if (o.movedFrom) tags.push([`اتنقلت من ${shortDate(o.movedFrom)}`, 'blue'])
+    if (o.swap) tags.push(['اتبدّلت', 'blue'])
+    if (x.clash) tags.push(['تعارض', 'red'])
     return (
       <li key={`${o.groupId}-${o.time}`} className={['sched-row', 'sk-lesson', x.cancelled ? 'is-cancelled' : '', x.clash ? 'is-clash' : ''].join(' ')}>
-        <Link to={`/lessons/${o.groupId}/${o.date}`}>
-          <b>{titleOf(o.groupId, o.date)}</b>
-          <small>{note}</small>
+        <Link to={`/lessons/${o.groupId}/${o.date}`} className="sched-main">
+          <Times from={x.from} to={x.to} />
+          <span className="sched-what">
+            <b>{titleOf(o.groupId, o.date)}</b>
+            <Tags list={tags} />
+          </span>
         </Link>
         {due && !compact && (
           <div className="sched-att" role="group" aria-label={`حضور ${titleOf(o.groupId, o.date)}`}>
@@ -167,23 +179,32 @@ export function ScheduleScreen() {
   }
   const commitRow = (x: Extract<DayItem, { type: 'commitment' }>) => (
     <li key={`c-${x.c.id}-${x.from}`} className={`sched-row sk-${x.kind}${x.clash ? ' is-clash' : ''}`}>
-      <Link to={`/commitments/${x.c.id}`}>
-        <b>{x.c.name}</b>
-        <small>{[span(x.from, x.to), x.clash ? 'تعارض' : ''].filter(Boolean).join('، ')}</small>
+      <Link to={`/commitments/${x.c.id}`} className="sched-main">
+        <Times from={x.from} to={x.to} />
+        <span className="sched-what">
+          <b>{x.c.name}</b>
+          <Tags list={x.clash ? [['تعارض', 'red']] : []} />
+        </span>
       </Link>
     </li>
   )
+  const now = mins(nowTime)
   const dayRows = (d: DatedDay, compact = false) => {
     type Row = { at: number; node: ReactNode }
     const rows: Row[] = d.items.filter(shows).map((x) => ({ at: x.from, node: x.type === 'lesson' ? lessonRow(x, compact) : commitRow(x) }))
-    if (showFree && !compact)
-      for (const f of d.free)
+    // Free time still to come: none on days gone, none before now today.
+    if (showFree)
+      for (const f of d.free.filter((f) => d.date > today || (d.date === today && f.to > now)))
         rows.push({
           at: f.from,
           node: (
             <li key={`f-${f.from}`} className="sched-row sk-free">
-              <span>
-                <b>فاضي {span(f.from, f.to)}</b>
+              <span className="sched-main">
+                <Times from={f.from} to={f.to} />
+                <span className="sched-what">
+                  <b>فاضي</b>
+                  <small>{hoursWords(f.to - f.from)}</small>
+                </span>
               </span>
               <Link className="sched-add" to={`/groups/new?day=${weekdayOf(d.date)}&time=${hhmm(f.from)}`} aria-label={`حصة جديدة ${span(f.from, f.to)}`}>
                 + حصة
@@ -309,24 +330,11 @@ export function ScheduleScreen() {
             </>
           )}
 
-          {view === 'week' && <WeekGrid plans={plans} today={today} nowTime={nowTime} shows={shows} showFree={showFree} titleOf={titleOf} onDay={(d) => go({ v: 'day', d })} />}
+          {view === 'week' && <WeekCards plans={plans} today={today} now={now} shows={shows} showFree={showFree} rowsOf={(d) => dayRows(d, true)} dueOf={dueOf} onDay={(d) => go({ v: 'day', d })} />}
+
+          {view === 'grid' && <WeekGrid plans={plans} today={today} nowTime={nowTime} shows={shows} showFree={showFree} titleOf={titleOf} onDay={(d) => go({ v: 'day', d })} />}
 
           {view === 'month' && <MonthGrid month={month} today={today} dayOf={dayOf} shows={shows} onDay={(d) => go({ v: 'day', d })} />}
-
-          {view === 'list' &&
-            plans.map((d) => {
-              const rows = dayRows(d, true)
-              return (
-                <section key={d.date} className="sched-list-day" aria-label={dayLabel(d.date, today)}>
-                  <h2>
-                    <button type="button" onClick={() => go({ v: 'day', d: d.date })}>
-                      {dayLabel(d.date, today)}
-                    </button>
-                  </h2>
-                  {d.daysOff ? <p className="lesson-hint">أجازة</p> : rows.length ? <ul className="card sched-list">{rows}</ul> : <p className="lesson-hint">مفيش حاجة.</p>}
-                </section>
-              )
-            })}
         </>
       )}
 
@@ -413,6 +421,160 @@ function OwedRow({ x, title, near }: { x: OwedLesson; title: string; near?: stri
         حدد موعد
       </Link>
     </li>
+  )
+}
+
+type Tone = 'green' | 'warm' | 'red' | 'blue'
+
+const clockOf = (m: number) => time12(hhmm(m % 1440))
+
+/** The start, and under it the end: the first column of every row. */
+function Times({ from, to }: { from: number; to: number }) {
+  return (
+    <span className="sched-time">
+      <b>{clockOf(from)}</b>
+      <small>لـ {clockOf(to)}</small>
+    </span>
+  )
+}
+
+function Tags({ list }: { list: [string, Tone][] }) {
+  if (!list.length) return null
+  return (
+    <span className="sched-tags">
+      {list.map(([text, tone]) => (
+        <span key={text} className={`sched-tag is-${tone}`}>
+          {text}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** Short day names for the strip, as said: «أحد», «اتنين», «تلات»… */
+const SHORT_DAYS = ['أحد', 'اتنين', 'تلات', 'أربع', 'خميس', 'جمعة', 'سبت']
+
+/** The day's hours as one bar: free time, lessons and commitments in place, and now on today. */
+function DayBar({ d, items, showFree, now, isToday }: { d: DatedDay; items: DayItem[]; showFree: boolean; now: number; isToday: boolean }) {
+  if (!items.length && !d.work) return null
+  const from = Math.floor(Math.min(d.work?.from ?? 1440, ...items.map((x) => x.from)) / 60) * 60
+  const to = Math.max(from + 60, Math.ceil(Math.max(d.work?.to ?? 0, ...items.map((x) => x.to)) / 60) * 60)
+  const pct = (m: number) => `${((Math.min(Math.max(m, from), to) - from) / (to - from)) * 100}%`
+  const pos = (a: number, b: number): CSSProperties => ({ insetInlineStart: pct(a), width: `calc(${pct(b)} - ${pct(a)})` })
+  const hour = (m: number) => clockOf(m).replace(':٠٠', '')
+  return (
+    <div className="wk-bar-wrap" aria-hidden="true">
+      <div className="wk-bar">
+        {showFree && d.free.map((f) => <span key={`f-${f.from}`} className="wk-seg is-free" style={pos(f.from, f.to)} />)}
+        {items.map((x) => (
+          <span
+            key={`${x.type === 'lesson' ? x.occ.groupId : x.c.id}-${x.from}`}
+            className={`wk-seg ${x.type === 'lesson' ? `sk-lesson${x.cancelled ? ' is-cancelled' : ''}` : `sk-${x.kind}`}${x.clash ? ' is-clash' : ''}`}
+            style={pos(x.from, x.to)}
+          />
+        ))}
+        {isToday && now >= from && now <= to && <span className="wk-now" style={{ insetInlineStart: pct(now) }} />}
+      </div>
+      <div className="wk-ticks">
+        <span>{hour(from)}</span>
+        <span>{hour(to)}</span>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The week as a card for each day, as «البطاقات» were: the day's bar, then its lessons, commitments and free time
+ * in order. Above, the days in a strip that stays in sight and takes you to a day. In this week, the days gone
+ * fold to a line (tap to open), so it starts from today.
+ */
+function WeekCards({
+  plans,
+  today,
+  now,
+  shows,
+  showFree,
+  rowsOf,
+  dueOf,
+  onDay,
+}: {
+  plans: DatedDay[]
+  today: string
+  now: number
+  shows: (x: DayItem) => boolean
+  showFree: boolean
+  rowsOf: (d: DatedDay) => ReactNode[]
+  dueOf: (d: DatedDay) => number
+  onDay: (d: string) => void
+}) {
+  const [opened, setOpened] = useState<string[]>([])
+  const thisWeek = plans.some((d) => d.date === today)
+  const folded = (date: string) => thisWeek && date < today && !opened.includes(date)
+  const lessons = (d: DatedDay) => d.items.filter((x) => x.type === 'lesson' && !x.cancelled && shows(x)).length
+  function goTo(date: string) {
+    setOpened((o) => (o.includes(date) ? o : [...o, date]))
+    const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    requestAnimationFrame(() => document.getElementById(`day-${date}`)?.scrollIntoView?.({ behavior: calm ? 'auto' : 'smooth', block: 'start' }))
+  }
+  return (
+    <div className="wk">
+      <div className="wk-strip" role="group" aria-label="أيام الأسبوع">
+        {plans.map((d) => {
+          const n = lessons(d)
+          return (
+            <button
+              key={d.date}
+              type="button"
+              className={[d.date === today ? 'is-today' : '', d.date < today ? 'is-past' : '', d.daysOff ? 'is-off' : ''].filter(Boolean).join(' ')}
+              aria-current={d.date === today ? 'date' : undefined}
+              aria-label={`${longDate(d.date)}: ${d.daysOff ? 'أجازة' : lessonsWord(n)}`}
+              onClick={() => goTo(d.date)}
+            >
+              <span>{SHORT_DAYS[weekdayOf(d.date)]}</span>
+              <b>{dayNum(d.date)}</b>
+              <small aria-hidden="true">{d.daysOff ? 'أجازة' : n > 4 ? toArabicDigits(n) : Array.from({ length: n }, (_, i) => <i key={i} />)}</small>
+            </button>
+          )
+        })}
+      </div>
+      <div className="wk-cards">
+        {plans.map((d) => {
+          const label = dayLabel(d.date, today)
+          const n = lessons(d)
+          const due = dueOf(d)
+          if (folded(d.date))
+            return (
+              <button key={d.date} id={`day-${d.date}`} type="button" className="wk-fold" aria-expanded="false" onClick={() => goTo(d.date)}>
+                <span>
+                  <b>{longDate(d.date).split('،')[0]} {dayNum(d.date)}</b>، {d.daysOff ? 'أجازة' : lessonsWord(n)}
+                </span>
+                {due > 0 ? <span className="sched-tag is-warm">ناقص تسجيل {toArabicDigits(due)}</span> : n > 0 && <span className="sched-tag is-green">اتسجلت ✓</span>}
+              </button>
+            )
+          const rows = rowsOf(d)
+          const freeMin = d.free.filter((f) => d.date > today || (d.date === today && f.to > now)).reduce((m, f) => m + f.to - f.from, 0)
+          const sub = [d.daysOff ? 'أجازة' : lessonsWord(n), d.minutes ? `${hoursWords(d.minutes)} تدريس` : '', showFree && freeMin ? `فاضي ${hoursWords(Math.round(freeMin / 15) * 15)}` : '']
+            .filter(Boolean)
+            .join('، ')
+          return (
+            <section key={d.date} id={`day-${d.date}`} className={['card', 'wk-day', d.date === today ? 'is-today' : '', d.daysOff ? 'is-off' : ''].filter(Boolean).join(' ')} aria-label={label}>
+              <div className="wk-head">
+                <h2>
+                  <button type="button" onClick={() => onDay(d.date)} aria-label={`${label}، افتح اليوم`}>
+                    {longDate(d.date)}
+                  </button>
+                </h2>
+                {d.date === today ? <span className="wk-pill">النهارده</span> : d.date === addDays(today, 1) ? <span className="wk-pill is-soft">بكرة</span> : null}
+              </div>
+              <p className="wk-sub">{sub}</p>
+              {d.daysOff?.note && <p className="lesson-hint">أجازة: {d.daysOff.note}</p>}
+              <DayBar d={d} items={d.items.filter(shows)} showFree={showFree && d.date >= today} now={now} isToday={d.date === today} />
+              {rows.length ? <ul className="sched-list wk-rows">{rows}</ul> : <p className="lesson-hint wk-empty">{d.off ? 'يوم أجازة من الحصص.' : 'مفيش حاجة اليوم ده.'}</p>}
+            </section>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 

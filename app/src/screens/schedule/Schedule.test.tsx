@@ -53,15 +53,38 @@ describe('الجدول', () => {
     localStorage.removeItem('noor-schedule-hide')
   })
 
-  it('the week: a lesson opens, a day opens the day view, and the view is remembered', async () => {
+  it('the week: a card for each day with its rows; its name opens the day view; the grid; the view is remembered', async () => {
     localStorage.removeItem('noor-schedule-v2')
     renderApp('/schedule?v=week&d=2026-11-28', { students: [yusuf], groups: [group()], commitments: [sheikh] }, { now: NOW })
-    expect(screen.getByRole('link', { name: 'يوسف ٣:٠٠ م' })).toHaveAttribute('href', '/lessons/g1/2026-11-28')
-    await userEvent.click(screen.getByRole('button', { name: /^السبت، ٢٨ نوفمبر:/ }))
+    const sat = screen.getByRole('region', { name: 'السبت، ٢٨ نوفمبر، بكرة' })
+    expect(within(sat).getByRole('link', { name: /يوسف/ })).toHaveAttribute('href', '/lessons/g1/2026-11-28')
+    expect(within(sat).getByRole('link', { name: /يوسف/ })).toHaveTextContent('تعارض')
+    expect(sat).toHaveTextContent('تسميع على الشيخ')
+    expect(within(sat).getByRole('link', { name: 'حصة جديدة ٢:٠٠ م لـ ٣:٠٠ م' })).toBeInTheDocument()
+    expect(sat).toHaveTextContent('بكرة')
+    await userEvent.click(within(sat).getByRole('button', { name: 'السبت، ٢٨ نوفمبر، بكرة، افتح اليوم' }))
     expect(screen.getByRole('list', { name: 'السبت، ٢٨ نوفمبر، بكرة' })).toBeInTheDocument()
     expect(localStorage.getItem('noor-schedule-v2')).toBe('day')
-    await userEvent.click(screen.getByRole('button', { name: 'قايمة' }))
-    expect(screen.getByRole('region', { name: 'السبت، ٢٨ نوفمبر، بكرة' })).toHaveTextContent('يوسف')
+    await userEvent.click(screen.getByRole('button', { name: 'شبكة' }))
+    expect(screen.getByRole('link', { name: 'يوسف ٣:٠٠ م' })).toHaveAttribute('href', '/lessons/g1/2026-11-28')
+    localStorage.removeItem('noor-schedule-v2')
+  })
+
+  it('in this week the days gone fold to a line, the strip opens any day, and the old «قايمة» opens the week', async () => {
+    localStorage.setItem('noor-schedule-v2', 'list')
+    renderApp('/schedule?d=2026-11-27', { students: [yusuf], groups: [group()] }, { now: NOW })
+    expect(screen.getByRole('button', { name: 'أسبوع' })).toHaveAttribute('aria-pressed', 'true')
+    // Saturday 21 is gone and nobody recorded it: one line, with what is missing.
+    const fold = screen.getByRole('button', { name: /^السبت ٢١، حصة واحدة/ })
+    expect(fold).toHaveTextContent('ناقص تسجيل ١')
+    expect(screen.queryByRole('region', { name: 'السبت، ٢١ نوفمبر' })).not.toBeInTheDocument()
+    await userEvent.click(fold)
+    expect(within(screen.getByRole('region', { name: 'السبت، ٢١ نوفمبر' })).getByRole('link', { name: /يوسف/ })).toHaveTextContent('ناقص تسجيل')
+    const strip = screen.getByRole('group', { name: 'أيام الأسبوع' })
+    expect(within(strip).getByRole('button', { name: 'الجمعة، ٢٧ نوفمبر: مفيش حصص' })).toHaveAttribute('aria-current', 'date')
+    await userEvent.click(within(strip).getByRole('button', { name: 'الخميس، ٢٦ نوفمبر: مفيش حصص' }))
+    expect(screen.getByRole('region', { name: 'الخميس، ٢٦ نوفمبر' })).toHaveTextContent('مفيش حاجة اليوم ده.')
+    expect(screen.getByRole('region', { name: 'الجمعة، ٢٧ نوفمبر، النهارده' })).toHaveTextContent('النهارده')
     localStorage.removeItem('noor-schedule-v2')
   })
 
