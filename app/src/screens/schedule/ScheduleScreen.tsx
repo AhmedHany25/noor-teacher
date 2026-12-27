@@ -12,7 +12,7 @@ import { DEFAULT_TIME_ZONE } from '../../domain/countries'
 import { datedDay, owedLessons, planDaysOff, undoDaysOff, type DatedDay, type DayItem, type DaysOff, type OwedLesson } from '../../domain/dayPlan'
 import { hhmm, weekSchedule } from '../../domain/freeTime'
 import { WEEKDAY_NAMES, addDays, addMonths, asOn, groupTitle, membersOn, monthGrid, monthLabel, time12, weekDates, weekdayOf, type Group, type Occurrence } from '../../domain/schedule'
-import { whatsappNumber, type Student } from '../../domain/student'
+import { firstName, whatsappNumber, type Student } from '../../domain/student'
 import { releaseTimes, stoppedHolders } from '../../domain/studentExit'
 import { useClock } from '../../lib/clock'
 import { hoursWords, longDate, toArabicDigits } from '../../lib/format'
@@ -643,7 +643,7 @@ function WeekGrid({
                   style={pos(x.from, x.to)}
                   aria-label={`${titleOf(x.occ.groupId, x.occ.date)} ${time12(x.occ.time)}${x.cancelled ? '، اتلغت' : ''}`}
                 >
-                  <b>{titleOf(x.occ.groupId, x.occ.date).split(' ')[0]}</b>
+                  <b>{firstName(titleOf(x.occ.groupId, x.occ.date))}</b>
                   {x.to - x.from >= 45 && <small>{clock(x.from).replace(/ [صم]$/, '')}</small>}
                 </Link>
               ) : (
@@ -731,7 +731,7 @@ function DaysOffForm({ groups, students, sessions, today, list }: { groups: Grou
           {done.ids.map((id) => {
             const s = students.find((x) => x.id === id)
             if (!s) return null
-            const text = `السلام عليكم ورحمة الله، حبيت أبلغ حضرتك إن حصص ${s.name.split(' ')[0]} ${when} مش هتكون عشان عندي أجازة، وهنتفق على مواعيد التعويض إن شاء الله.`
+            const text = `السلام عليكم ورحمة الله، حبيت أبلغ حضرتك إن حصص ${firstName(s.name)} ${when} مش هتكون عشان عندي أجازة، وهنتفق على مواعيد التعويض إن شاء الله.`
             const phone = s.guardianPhone ? whatsappNumber(s.guardianPhone, s.timeZone, DEFAULT_TIME_ZONE) : null
             return (
               <li key={id} className="sched-row">
