@@ -88,7 +88,7 @@ describe('Mistakes log', () => {
     expect(message).toContain('السبت، ١٢ ديسمبر')
     expect(message).toContain('سورة الإخلاص من آية ٢ لآية ٣ تحتاج مراجعة')
     expect(message).not.toContain('الناس')
-    await userEvent.click(screen.getByRole('link', { name: 'إرسال على واتساب' }))
+    await userEvent.click(screen.getByRole('link', { name: 'إرسال الرسالة على واتساب' }))
     expect(repos.sessions.all().find((x) => x.id === 's1_2026-12-12')?.sent?.s1).toBeTruthy()
   })
 
@@ -99,6 +99,6 @@ describe('Mistakes log', () => {
     expect(text).toContain('الحصص: حصتين')
     expect(text).toContain('إدغام')
     expect(text).toContain('سورة الإخلاص من آية ٢ لآية ٣')
-    expect(screen.getByRole('link', { name: 'إرسال على واتساب' })).toHaveAttribute('href', expect.stringContaining('wa.me'))
+    expect(screen.getByRole('link', { name: 'إرسال التقرير على واتساب' })).toHaveAttribute('href', expect.stringContaining('wa.me'))
   })
 })

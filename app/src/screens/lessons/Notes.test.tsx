@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Session } from '../../domain/attendance'
 import type { Group } from '../../domain/schedule'
 import type { Student } from '../../domain/student'
@@ -170,11 +170,27 @@ describe('Parent message', () => {
     expect(text.value).toContain('⭐ التقييم: ممتاز')
     expect(text.value).toContain('🏠 الواجب للحصة الجاية: حفظ النبأ ١١–٢٠')
 
-    const link = within(box).getByRole('link', { name: 'إرسال على واتساب' })
+    const link = within(box).getByRole('link', { name: 'إرسال الرسالة على واتساب' })
     expect(link.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/201012345678\?text=/)
     await userEvent.click(link)
     expect(repos.sessions.all().find((s) => s.id === `g1_${FRI}`)?.sent?.s1).toBeTypeOf('number')
     expect(box).toHaveTextContent('اتبعت')
+  })
+
+  it("sends to the student's group: the message is copied and the group opens", async () => {
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const inGroup = { ...seed, students: [{ ...yusuf, guardianPhone: '01012345678', reminderTo: 'https://chat.whatsapp.com/AbC123' }, omar] }
+    const noted: Session = { ...today, notes: { s1: { rating: 'excellent' } } }
+    renderApp(`/lessons/g1/${FRI}`, { ...inGroup, sessions: [lastWeek, noted] }, { now: NOW })
+    await userEvent.click(screen.getByRole('tab', { name: 'الرسالة' }))
+    const box = screen.getByRole('region', { name: 'رسالة ولي أمر يوسف' })
+    expect(box).toHaveTextContent('بيتبعت على: جروب الطالب')
+    const link = within(box).getByRole('link', { name: 'إرسال الرسالة على واتساب' })
+    expect(link).toHaveAttribute('href', 'https://chat.whatsapp.com/AbC123')
+    await userEvent.click(link)
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('⭐ التقييم: ممتاز'))
+    expect(box).toHaveTextContent('الرسالة اتنسخت ✓')
   })
 
   it('lets the teacher edit the text before sending', async () => {
@@ -184,7 +200,7 @@ describe('Parent message', () => {
     const text = within(box).getByLabelText('نص الرسالة')
     await userEvent.clear(text)
     await userEvent.type(text, 'رسالة خاصة')
-    expect(decodeURIComponent(within(box).getByRole('link', { name: 'إرسال على واتساب' }).getAttribute('href')!)).toContain('رسالة خاصة')
+    expect(decodeURIComponent(within(box).getByRole('link', { name: 'إرسال الرسالة على واتساب' }).getAttribute('href')!)).toContain('رسالة خاصة')
   })
 
   it('also offers a message for an absent student', async () => {

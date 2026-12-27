@@ -59,6 +59,12 @@ export function markOf(m: Pick<Mistake, 'note' | 'rule'>, kinds: NoteKind[]): No
   return m.rule ? LEGACY_RULES[m.rule] : undefined
 }
 
+/** A mistake's note without labels: an old rule mark's name, then the teacher's note («غنة، مدها حركتين»). */
+export function plainNote(m: Pick<Mistake, 'rule' | 'note'>): string | undefined {
+  const rule = m.rule ? LEGACY_RULES[m.rule]?.text : undefined
+  return [rule, m.note?.trim()].filter(Boolean).join('، ') || undefined
+}
+
 /** What to show under a mistake: an old rule mark («خد بالك: غنة»), then the teacher's note. */
 export function noteText(m: Pick<Mistake, 'rule' | 'note'>): string | undefined {
   const note = m.note?.trim()

@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import type { Session } from '../../domain/attendance'
-import { DEFAULT_TIME_ZONE } from '../../domain/countries'
 import { mistakeReport, reportMessage } from '../../domain/mistakeReport'
 import { mistakesWord } from '../../domain/ratings'
 import { addDays } from '../../domain/schedule'
-import { whatsappNumber, type Student } from '../../domain/student'
+import type { Student } from '../../domain/student'
 import type { NoteKind } from '../../domain/tajweed'
 import { longDate, toArabicDigits } from '../../lib/format'
+import { sendTarget } from '../../lib/whatsappSend'
+import { SendMessageButton, SendTargetLine } from '../../components/WhatsAppSend'
 
 /** One message to the parent about the mistakes between two days: how many, what keeps coming back, what was fixed. */
 export function PeriodReport({
@@ -40,7 +41,7 @@ export function PeriodReport({
   const ok = !!range.from && !!range.to && range.from <= range.to
   const report = useMemo(() => mistakeReport(sessions, student, range.from, range.to, kinds), [sessions, student, range, kinds])
   const text = custom ?? reportMessage({ name: student.name, fromText: longDate(range.from || today), toText: longDate(range.to || today), report, wordOf })
-  const phone = student.guardianPhone ? whatsappNumber(student.guardianPhone, student.timeZone, DEFAULT_TIME_ZONE) : null
+  const target = sendTarget(student)
 
   return (
     <section className="card period-report" aria-label="تقرير فترة">
@@ -70,11 +71,9 @@ export function PeriodReport({
             الحصص: <b>{toArabicDigits(report.lessons)}</b>، {mistakesWord(report.mistakes)}
           </p>
           <textarea aria-label="نص التقرير" className="message-text" rows={10} value={text} onChange={(e) => setCustom(e.target.value)} />
-          {!phone && <p className="field-hint">مفيش رقم واتساب لولي الأمر. هتختار المحادثة بنفسك، أو ضيف الرقم من بيانات الطالب.</p>}
+          <SendTargetLine target={target} />
           <div className="log-day-actions">
-            <a className="btn btn-primary" href={`https://wa.me/${phone ?? ''}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
-              إرسال على واتساب
-            </a>
+            <SendMessageButton target={target} text={text} label="إرسال التقرير على واتساب" />
             <button type="button" className="btn btn-quiet" onClick={() => void navigator.clipboard?.writeText(text)}>
               نسخ
             </button>

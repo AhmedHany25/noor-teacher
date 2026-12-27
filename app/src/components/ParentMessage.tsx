@@ -1,21 +1,24 @@
 import { useState } from 'react'
 import { useCardDesigns, useData, useProfile, useSessions } from '../data/data'
 import type { Session } from '../domain/attendance'
-import { DEFAULT_TIME_ZONE } from '../domain/countries'
 import { parentMessage } from '../domain/message'
 import { previousMistakeCount, repeatChecker, repeatRule } from '../domain/notes'
 import { noteKinds } from '../domain/tajweed'
 import { ayahWords } from '../domain/mushaf'
-import { whatsappNumber, type Student } from '../domain/student'
+import type { Student } from '../domain/student'
+import { videoLookFor, type VideoLook } from '../domain/mistakeVideo'
 import { longDate, toArabicDigits } from '../lib/format'
 import { CARD_STYLES, levelFor, studentCard, toneFor, TONES, type CardStyle, type Tone } from '../lib/cards'
 import { Link } from 'react-router'
 import { useQuran } from '../lib/quranText'
+import { MistakeVideo } from './MistakeVideo'
+import { sendTarget } from '../lib/whatsappSend'
+import { SendFileButton, SendMessageButton, SendTargetLine } from './WhatsAppSend'
 
 const sentAt = new Intl.DateTimeFormat('ar-EG', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' })
 
 /** The parent's WhatsApp message for one student in one lesson: editable, then sent with one tap. */
-export function ParentMessage({ session, student }: { session: Session; student: Pick<Student, 'id' | 'name' | 'guardianPhone' | 'timeZone' | 'age' | 'cardStyle' | 'cardTone'> }) {
+export function ParentMessage({ session, student }: { session: Session; student: Pick<Student, 'id' | 'name' | 'guardianPhone' | 'reminderTo' | 'timeZone' | 'age' | 'cardStyle' | 'cardTone' | 'videoLook'> }) {
   const { repos } = useData()
   const status = session.attendance[student.id]?.status ?? 'p'
   const { quran } = useQuran()
@@ -45,8 +48,8 @@ export function ParentMessage({ session, student }: { session: Session; student:
   // Follow the saved notes until the teacher edits the text by hand.
   const [custom, setCustom] = useState<string | null>(null)
   const text = custom ?? generated
-  const phone = student.guardianPhone ? whatsappNumber(student.guardianPhone, student.timeZone, DEFAULT_TIME_ZONE) : null
-  const href = `https://wa.me/${phone ?? ''}?text=${encodeURIComponent(text)}`
+  // The group (or number) in the student's details gets the message, the picture and the video.
+  const target = sendTarget(student)
   const sent = session.sent?.[student.id]
 
   async function makeCard(look: { style: string; tone: Tone } = { style, tone }) {
@@ -84,13 +87,9 @@ export function ParentMessage({ session, student }: { session: Session; student:
     void makeCard(look)
   }
 
-  async function shareCard() {
-    if (!card) return
-    try {
-      await navigator.share({ files: [card.file], title: card.file.name })
-    } catch {
-      // Closed the share sheet, or sharing failed: the download link stays there.
-    }
+  /** Changes this student's video look and remembers it. */
+  function setVideoLook(look: VideoLook) {
+    repos.students.patch(student.id, { videoLook: look })
   }
 
   function markSent() {
@@ -112,11 +111,9 @@ export function ParentMessage({ session, student }: { session: Session; student:
           رجّع النص من الملاحظات
         </button>
       )}
-      {!phone && <p className="field-hint">مفيش رقم واتساب لولي الأمر. هتختار المحادثة بنفسك، أو ضيف الرقم من بيانات الطالب.</p>}
+      <SendTargetLine target={target} />
       <div className="form-actions">
-        <a href={href} target="_blank" rel="noreferrer" className="btn btn-primary btn-wa-send" onClick={markSent}>
-          إرسال على واتساب
-        </a>
+        <SendMessageButton target={target} text={text} onSent={markSent} />
         <button type="button" className="btn btn-quiet" onClick={() => void navigator.clipboard?.writeText(text)}>
           نسخ
         </button>
@@ -153,17 +150,11 @@ export function ParentMessage({ session, student }: { session: Session; student:
             </div>
           )}
           <img src={card.url} alt={`مراجعة أخطاء ${student.name}`} />
-          <div className="form-actions">
-            {typeof navigator.canShare === 'function' && navigator.canShare({ files: [card.file] }) && (
-              <button type="button" className="btn btn-primary" onClick={() => void shareCard()}>
-                مشاركة الصورة (واتساب)
-              </button>
-            )}
-            <a className="btn btn-quiet" href={card.url} download={card.file.name}>
-              تنزيل الصورة
-            </a>
-          </div>
+          <SendFileButton target={target} file={card.file} url={card.url} label="إرسال الصورة على واتساب" it={{ name: 'الصورة', feminine: true }} />
         </div>
+      )}
+      {hasMarks && !perfect && quran && (
+        <MistakeVideo name={student.name} dateText={longDate(session.date)} mistakes={note?.mistakes ?? []} quran={quran} look={videoLookFor(student)} onLook={setVideoLook} target={target} />
       )}
     </section>
   )

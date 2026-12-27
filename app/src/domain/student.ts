@@ -67,6 +67,8 @@ export type Student = {
   /** A built-in design (notebook, stars, mushaf) or the id of one of the teacher's own designs. */
   cardStyle?: string
   cardTone?: 'playful' | 'calm'
+  /** How this student's mistakes video looks (see domain/mistakeVideo). */
+  videoLook?: 'green' | 'blue'
 }
 
 /** The editable part of a student (what the form produces). */

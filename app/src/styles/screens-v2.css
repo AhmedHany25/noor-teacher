@@ -3326,3 +3326,24 @@ body.mushaf-focus .shell {
 }
 @media (min-width: 900px) { .notes-save.is-sticky { bottom: 0.8rem; } }
 .notes-save.is-sticky .btn { box-shadow: var(--shadow-sheet); }
+
+/* «فيديو الأخطاء»: the button, its progress while it is made, then the video to share. */
+.mistake-video { margin-top: 0.75rem; }
+.mistake-video-options { display: grid; gap: 0.75rem; margin-block-end: 0.75rem; }
+.mistake-video-options .field { margin: 0; }
+.mistake-video-reps { display: flex; align-items: center; gap: 0.5rem; }
+.mistake-video-reps .chip { min-width: 2.75rem; min-height: 2.75rem; justify-content: center; font-size: 1.2rem; }
+.mistake-video-reps b { min-width: 5.5rem; text-align: center; }
+.mistake-video-making { display: grid; gap: 0.4rem; justify-items: start; }
+.mistake-video-making progress { width: 100%; accent-color: var(--emerald); }
+.mistake-video video { display: block; width: 100%; max-width: 320px; margin: 0.5rem auto; border-radius: 14px; background: #000; aspect-ratio: 9 / 16; }
+.mistake-video-options .card-look { justify-content: flex-start; }
+.mistake-video-options .card-look button { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; padding-inline: 0.9rem; }
+.video-look-dot { inline-size: 1rem; block-size: 1rem; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); }
+.video-look-green { background: #0a6b54; }
+.video-look-blue { background: #2a80d0; }
+.send-to { margin: 0.25rem 0 0.5rem; font-size: 0.9rem; color: var(--ink); }
+.send-hint { margin-block: 0.35rem 0; }
+/* In a row of buttons, the hint goes on its own line under them all. */
+.form-actions:has(.send-hint) { flex-wrap: wrap; }
+.form-actions .send-hint, .log-day-actions .send-hint { order: 99; flex-basis: 100%; }
